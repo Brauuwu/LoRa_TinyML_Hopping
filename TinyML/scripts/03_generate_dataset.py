@@ -153,7 +153,7 @@ def build_sliding_window_dataset(files, target_dir, channels_cfg):
         2. rssi (cường độ tín hiệu, -120 dBm nếu mất gói)
         3. snr (tỷ số tín hiệu trên nhiễu, -20 dB nếu mất gói)
         4. payload_size (30..250 byte)
-        5. rolling_loss_5 (tỷ lệ mất gói 5 bước gần nhất)
+        5. rolling_loss_10 (tỷ lệ mất gói 10 bước gần nhất)
         6. consecutive_losses (số gói mất liên tiếp)
         7. delta_rssi (độ biến thiên RSSI so với gói trước)
         8. delta_snr (độ biến thiên SNR so với gói trước)
@@ -202,7 +202,7 @@ def build_sliding_window_dataset(files, target_dir, channels_cfg):
                 snr_arr = np.where(cur_df['SNR'] <= -900, -20.0, cur_df['SNR'].astype(float).values)
                 sz_arr = cur_df['size_of_message'].astype(float).values
 
-                rolling_loss = pd.Series(is_loss_arr).rolling(window=5, min_periods=1).mean().values
+                rolling_loss = pd.Series(is_loss_arr).rolling(window=WINDOW_SIZE, min_periods=1).mean().values
                 consec_losses = np.zeros(len(common_pids))
                 count = 0
                 for idx, l in enumerate(is_loss_arr):

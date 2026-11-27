@@ -1,66 +1,127 @@
 <mxfile host="app.diagrams.net" agent="Antigravity" version="21.0.0" type="device">
   <diagram id="diagram_page" name="11_kien_truc_freertos_da_nhiem">
-    <mxGraphModel dx="2750" dy="1250" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2750" pageHeight="1250" background="#ffffff" math="0" shadow="0">
+    <mxGraphModel dx="2178" dy="858" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2178" pageHeight="858" background="#ffffff" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="2" value="KIẾN TRÚC FIRMWARE ĐA NHIỆM FREERTOS TRÊN ESP32" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0f172a;strokeColor=none;fontColor=#ffffff;fontStyle=1;fontSize=32;shadow=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="60" y="25" width="2630" height="65" as="geometry" />
+        <mxCell id="2" value="CORE 0 (PRO_CPU): VÔ TUYẾN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0ea5e9;strokeWidth=3.0;verticalAlign=top;spacingTop=13;fontStyle=1;fontSize=26;fontColor=#0369a1;arcSize=6;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="41" y="33" width="627" height="792" as="geometry" />
 </mxCell>
-        <mxCell id="3" value="CORE 0: THU THẬP &amp; HIỂN THỊ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#38bdf8;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=26;fontColor=#0369a1;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="80" y="110" width="1150" height="1050" as="geometry" />
+        <mxCell id="3" value="ĐỒNG BỘ LIÊN TÁC VỤ (IPC)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=2.6;verticalAlign=top;spacingTop=13;fontStyle=1;fontSize=25;fontColor=#334155;arcSize=6;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="817" y="33" width="512" height="792" as="geometry" />
 </mxCell>
-        <mxCell id="4" value="Task_Sampler (Ưu tiên 1)&#xa;Đọc cảm biến -&gt; Cập nhật bộ đệm trượt 10x9" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="140" y="210" width="1010" height="210" as="geometry" />
+        <mxCell id="4" value="CORE 1 (APP_CPU): TINYML &amp; UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#22c55e;strokeWidth=3.0;verticalAlign=top;spacingTop=13;fontStyle=1;fontSize=26;fontColor=#15803d;arcSize=6;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1477" y="33" width="660" height="792" as="geometry" />
 </mxCell>
-        <mxCell id="5" value="Task_OLED (Ưu tiên 1)&#xa;Quét bus I2C -&gt; Hiển thị trạng thái kênh, RSSI, SNR" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="140" y="510" width="1010" height="210" as="geometry" />
+        <mxCell id="5" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=3.0;fontColor=#0c4a6e;fontSize=25;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="82" y="198" width="544" height="190" as="geometry" />
 </mxCell>
-        <mxCell id="6" value="historyMutex&#xa;Khóa bảo vệ truy cập bộ đệm trượt 10x9" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=2;fontColor=#92400e;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="140" y="810" width="1010" height="210" as="geometry" />
+        <mxCell id="6" value="" style="shape=image;html=1;imageAspect=0;aspect=fixed;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iMTAiIHk9IjE2IiB3aWR0aD0iNDQiIGhlaWdodD0iNDIiIHJ4PSI0IiBmaWxsPSIjMDY1ZjQ2IiBzdHJva2U9IiMxMGI5ODEiIHN0cm9rZS13aWR0aD0iMiIvPjxyZWN0IHg9IjE4IiB5PSIyNCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iI2QxZDVkYiIgc3Ryb2tlPSIjNmI3MjgwIiBzdHJva2Utd2lkdGg9IjEuNSIvPjx0ZXh0IHg9IjMyIiB5PSIzOCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmb250LXNpemU9IjcuNSIgZmlsbD0iIzExMTgyNyI+U1gxMjc4PC90ZXh0PjxwYXRoIGQ9Ik0zMiAxNiBMMzIgNCBNMjYgOCBDMjkgNSwgMzUgNSwgMzggOCBNMjIgNSBDMjcgMSwgMzcgMSwgNDIgNSIgc3Ryb2tlPSIjMDI4NGM3IiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMjIiIHI9IjEuNSIgZmlsbD0iI2ZiYmYyNCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMjkiIHI9IjEuNSIgZmlsbD0iI2ZiYmYyNCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMzYiIHI9IjEuNSIgZmlsbD0iI2ZiYmYyNCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iNDMiIHI9IjEuNSIgZmlsbD0iI2ZiYmYyNCIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iNTAiIHI9IjEuNSIgZmlsbD0iI2ZiYmYyNCIvPjwvc3ZnPg==;" vertex="1" parent="1">
+  <mxGeometry x="106" y="251" width="82" height="82" as="geometry" />
 </mxCell>
-        <mxCell id="7" value="CORE 1: SUY LUẬN AI &amp; TRUYỀN SÓNG RF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#4ade80;strokeWidth=2;verticalAlign=top;fontStyle=1;fontSize=26;fontColor=#15803d;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="1570" y="110" width="1100" height="1050" as="geometry" />
+        <mxCell id="7" value="vTaskLoRaRadio (Prio 3)&#xa;SPI SX1278 • Ngắt DIO0" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#0c4a6e;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="208" y="203" width="409" height="180" as="geometry" />
 </mxCell>
-        <mxCell id="8" value="Task_TinyML (Ưu tiên 2)&#xa;Z-Score -&gt; Suy luận TFLM -&gt; ArgMax chọn kênh" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;fontColor=#15803d;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="1630" y="210" width="960" height="210" as="geometry" />
+        <mxCell id="8" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=3.0;fontColor=#0f172a;fontSize=25;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="82" y="561" width="544" height="165" as="geometry" />
 </mxCell>
-        <mxCell id="9" value="Task_LoRaTX (Ưu tiên 3)&#xa;Cấu hình tần số -&gt; Phát sóng RF (+17 dBm)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=2;fontColor=#15803d;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="1630" y="510" width="960" height="210" as="geometry" />
+        <mxCell id="9" value="" style="shape=image;html=1;imageAspect=0;aspect=fixed;image=data:image/png,iVBORw0KGgoAAAANSUhEUgAAAE4AAAB4CAMAAABrVzSfAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAAAlwSFlzAAADigAAA4oBp4z1HwAAAwBQTFRFR3BMtOn9q+f8TcvyncvdT8vzatP1wO3/Ws/0iNz5Xc/1v+z8kN/6Uszzc9b3V83zuuv+0PH+g9v4b9X3vuz+zfD9p+X8vuz8yO/9sun9iNz5eNj3S8nzwez+y/D9oOD4neL7peX8i935we38r+j8tur+s+n7oeT70PL+nOL7Y9H1fdn4meL6SMPsgNr4kt33we38XdL11PP+adf4V8z1k9/2xu/9we38uuv+k+D6uOr8xO79v+z8YdT2YdH0aNH1xOXyZNL2j+D6xO78leD6ZdL2p+X6u+v9tur8m+H5vOv7ZtX2qeb8VszyXND0X9H1v+z8ZNH3tur8sej7w+7+we3+dNX7v+z8Vc71ZtL3btj4sOj6uuv8v+z9UsvzSMz0c9b2atj4s+r8YtT2ten8wO38Rcz0edj2muH6YdP2j974n+P5sun7XNP2ZdH0bNT1btj4it34zOr2nuP7t+r8vOv8PcrzSMz1gdDtp+b8h935hdv3gtz6g936tOn8j5iiQrzlVdH1p+b7ULngSbvjcMfnSLnjdtn4etj5leH7ruj8ctf4mOH6lOH7oOP5XtP2tOj7QcrzmJ+kWMPoV77kRLniiY6UnuH52vT+dNn4b9n4j974ctb3oeT5kMjcQMn1RLTcacXnTbbektj0en6HhYyTter9v+z8ZdP2fNn5Wc/3OsfxNDhCn6SqXr7iWLzgZMHklZuhUcfvU1lkcHV9bXJ6SlBbQcX21/P/pKuwoamvqOb9MjdBYWZuvb/Fm6KqT7fdd4CKl5yhYdP1ter8UFZfrK+1gpOhbnN7cnh9tcTOrr/GSE9dUFdjpMLNQEZPWF5mOD9IO0NMbHJ6R05XYmhxZmx0XmVtQ0pTfYKKUFdgipCYaW94NTxFhYuTW2FqgYaOVMX+cnh/TFJbuOn8lJifeH6GYsv+b3V+dHqDcdH9VVtkLTU/Q8D7MThCjpScteLzh9n9reb/f9b+KS44ouL+jpumld7/nKOrfYiTdoCKqdvuIiUvtNjmptfpg6q/2cA3OAAAAPx0Uk5TAOXbYgFnifRzrXext2uUb+7qp47w4tW71+ISmV3+3Q3K0bOn3ugXzeTGfp3DdqICoO7v2kAH0MfrvEfCrOR6If6BCsvAhJkvY5W379g5L1LAF3ylIOAFje4owJ9OhUmcdMo8uiiVgnmGqIyNrdNnbu5v/qpudI2U3OlkfufVV8iEx7q9m9imz1zqw6Sk17Ofy7sSi7GSbuL5suSCgzX9sLPBxN8IPdfYmqvd0Jhz0c3VVX3Efpc438zOpvHTTvvpzMqUkNJj/urHH91E+Jbr///////////////////////////////////////////////////////+///+EHmlSQAAD8BJREFUaN6kl1lMW+kVx29i7BhfbDeYxMR2WHyBgI2xJ5jNGCMTvJbF2GDjhS0GsxkYxKawFSwEJBAISlEKISVS1YTAW9SKSNU8VJmq6lPnpWpfkSIhISENoAip0XR6ru93bTIJSaY9luDCvf59Z/l/5zsXwz5vMRkmjc+UEYP9v1bmcxHFiZeuh+1SXbHWNZn8v7JEZqLwUtgSEi6RH+oaN2f8fFbGoLXwF2CF5Cd8FbGEBOHQzyOWDaalp6dfQHbnzp27YPDrQnrYCgsv2L886LzBB9coS7v26O74179E9jXY+N0718JrfGt2fhnNXJCWlnaRtEeA+uqMUczx8UfwQNq1e5ovgNUW11VUVFwFu78eZtWftTBz/evxRxXkco7PpvB20vPUsN1fLykp+aqkvse/zOqrrqqqZr/u9PeQwJKS9fX18fuwYMU906cFa858duPGjZSUlIkS0vwyN3VDqaREXKqfrq8n76yvT9yHRW98KmClK/NZVlZWdvZEbm5uib9P9LGHavr8gMvNXc+dSIGlzeduljwi83l2dnl5+RzQPNXnL1s9vQ283NwJWDulI+8c3/ArieVFYC1zc5555aeSouyd3gbc3Fx5dna25eOKaUtKKoqLi5N6WlpkZZ/Vpq4HbG6uqKi8vP9jDwwlJYWkUmmsx+Nv/Om9ZJPpg12gnu7paWlpAQeKfB/SNImJD2JjY+PXPAulZ2utUb3KvPkbsJuZrwjf2RS4/UBr8UilcdLWD9R7Kz8/Nj4+/sWa4Ew9J7WXSVBCQgK1+S/VqXzRSoqWp1s8nrXYWGl8zfs0J56fH8oBW2iPJlbz6ubNm5cLL5y19HTh7WhFWJAZz4v42Niu98s7dOtWQY5cLpZvRP5vwi9fvlyXdrHiImy6i5SlhTerNxKbc8vv96/lQFTz74VaUFAwIBaLeaxIpEOZmZl1V1Pvg6XEGTvsxoEscu+RW6uiwhyJt9O/trYgh7DOSr6hoFgo5vF4AroKyrYrV5JSUyZyJ9b6I5XJmLRkpZA7ITW1g06Ju7Ozc0Esl8tHo7TWYpttQABWSS+KJyU9z4LNIfhJjpNHi0C4sBeMtDdqEseDyKJPumxCIY/FYtEJSBYmJn5b3rO97P5IA2vIJqWbvUgLsXd5a0sAkfVFki60WoMsg0FPL6DKz3/g2e45Z9f6hHGkdjuQBkWvt3gQGI9HJ8VlxXGLQa+nvz6Uf6vAsz1ddW6H1YZAa1I6W9WvITCWQNBHJwoPBjdkOg5yXwOi8e+u1Jy/YZOJpXgQGxJgmcwABkAqnb5gMGjU6ThqdFdYULy2uxOl5WlchK2YcPmifSEDXwJxxKNyVMpkej0AKUBD0OHo4rD5SMCDxbalnZ3KyEDRVhc+IuE8vOatjWhBOCCWL6BwnXyODoiG3nCsDofDu8HmozaSYbUJV3YZtP7szy5eRQZ7oyLSKzXCRR5vAYWgZnN0OvCQdF/j8HqNOj4fFcYuFMbubNJJcqSSvR4ZqeEB+vBqsIoFWyj7pXx2GEgWb9BrNFr4XCalc5HViq/soDQmB7OgnUrl/dVut6bfQsqjXIoS1ooHWYJl6g8lk89nczg6UhrdQOviMlGsPiues9OE8mYMxcfn5MzX1tbOz0PZn8ihnlI52l8NIK4t9K1GbpjHcWI1QOseYzLd9EP4Mu2cOSSHpnBbE/rTmzfHb+++cIrG5PKcF81I/NqgjMVB0TJJHptTg5kslu6udiaDUoGT0Do2V5QobrGAZTANkbDjt6dHR+Nq7DHIv5MqQEybtku2RWnVyWRyucBzY7eB1tHMkKAhQKu1rAwjxQwYZCMm89tjcO305GD/4OBALTLqWTwZcp4wspuQoCQM4CnYVZgGaI+bGWiDmbUEawUlJLjBeSlpHQfcmzfA29vb3992arp0smXK+9sEwR5B32tkgH8KfiU2CbSxPglCDBJEYIWSjCnI5w47eUdvj69fB/+O9vfARmK8fPYI5VKGimgfQQJVM4CnAO2OAq29T4KybydUgU2qdGYLkxHAtk9Oj99ch+ydHgDvcBcbGuO+VIRzl6dSdQyz0T6TAE/Br8b6H4+NtfdKUA5chHcYycTeBflQ7h0chaM9JrN3eHhY5utmcAPoYVV3AF1WUTgJ1g+05l4J6kZthHEYVcI1JlE0Vh7un5ySvDBu7/Cw0WSUMKknYuwqS2AE9fgwTsEAXHsz4JDsVER3gMa1S6bU6kPEOz49CuMkrQ4ah9lVxgAKpVQiIXFMbLS9vbkv4p2L6FZQC8YMPWYomHmHh3v7J0enp6dHlHc1k0YJHWyDKhIKFaxCgs0DDXCoFA2EhdtEdY1RKMUwtkvyDk6OEG0Xsz9mBpgoMyrLSCBaCq5CUY01Ao7PpHVnJ4zcEUr1TxbZ3CasaY/UGyj4YJ9UyiamauYjoThVqu4mtMvUgFMoFI1YpY4N7YTRT8vYyx2hAs9zyDgj6uR6ErO/H4bt19c8sbI5yP1aFdG1yaVlDLFOKdRYFYXrppSu0WrZAbTh7DyDvilZQjpGKngPLrh5QYGeZUDzEEHwNlFU1YCbmlJUYaXQ1rlcppFqi8k4vsFG+chY4gleBzAOJO7oJPzDgA0NsASdbrpsRNMmlRgl0LhTUy/dmAhwwFOhEbwNt3AMdGOOl4sX+M7Sibdh+51baQ6JxQt6dABqtd5NSifKGqApAFeKKdkcNgCJQZQ8q0NGH7jJA+TEt1WFJf/1xx9/JcJavUswLL0Q0WnGc1ZQjSuhn0ytTr2EpFbrSB7hpZKXIbSy9PQcVRsqIpt7++i///GvP5s7QnAdF4cUKiJwvHMF/SGB7rm6+pDsB1VwYHPYDu0TlBHhYnRYaQ2lZJGvBr8FgxcEOH2K6PecQas1dgXtiRqgvQQcKaAyvQyADu0Q6tk2K4wc9LyR4YDXs9SrJC483EUOslqr0OqfRo2jEhrx6szqw3BQvQYAOnAVOkJdBYti3kbkxNfY4Mx+9+4/7+C9854vOlbYbNJp5BzGgGNxZmZGQbHJ4cmL4z56ErXBWNscHZFN9gc/fP/9D7aGJ9Epu81mC01PI8W44UxcnZ2ZoVqwSMBiGSxW3IsIg7eW4DgcjX435pvv/vn37/52ZuaxFxTYPD16+hUIRopZwKEMNQsELJ7Vap1Et1X5cfCC0R8dxv9A4n4fnYFcMGN5ejrRgFcF48TM09nZh8gBNznuWYVCrYgePvOLQBNdovdw30TGJwKmyaIeD7rt5MDwBLRZekrCmmEWDQqFQjsKrjb/ObzrxS1q0Pp/JHF/Qb6bi4FWnttDT5NqmBVnnz799cNIdkr/26zZhjZ1RnG8StkQixg1a8pGrFpqnWKk09aZDxYV3KAyqUbZXBgrFrYJG8YJKtOCpThLJ1JLBjo/tLa6QW0rbQW1tipa37bd9+Te3OQmJE1ISLnxQwhJN3XneW7e6mtumw/7F1oK5dfnnHvOuc/5t3BTbt2+fXt6A9m6+RK66Wxprc/gBpM3WZ3u0ukTH319PrXe/rZw4VdAa9+WSe1+2FCKgTc3WVaGcuMlvHWvOLB/a2HBA7ebIIdgBJqNer3+bunRs1+kCnPTh3Arbmpqaj+TbcKsXr3yQLXRaNyRqrdNy0xwpcOuwPE9fz+PJZ4/mlul1WpNF5f88tPZP1I/Zvhh3rz32zsBl32TNhyBXq9G2p3OwCdVSf+jtvYZ6OkTk6msrBa5IUczRfQzpOnbTsCdmeo3rZyz4BQ8/urquozVYzbhra6kBJriGbQF0uGTJ89l7shrYd1Z3Qm49hcu5p/DLtuyGakus7OWm6vx4vkEa/36GzduLNmX8U4Mn8F1e0HTrVudHdteMlCKlhbBTgu8PdmL9c4fixe9O65ofktd9h68bj9kaEHHrb6+vg9etlCOFBWtqsIqfmF57pYkMZFIvGDplH8HAc1BtN4zr3Ifvtny8WmdTge8zVOX+24v5yBI5uHUZf/AUlBHX29vb/srrY/FratWIR7Ssmw36IqC687OwZrj6OLd0dvb39/xmv2ovHXFirt6vQJsSK8kBVYv55uCKzdXtaC1sbkf1LHxdbvWrn3LS4Gn1SPpdidTaLB6bQhnTa+gVbrlaM840dzf3Pz74jdZWjDB9VD8Wsw0mnHP3snCba0rhs25FDaW0kPNoHfe6AYVbljyXq2pokKbUtWag8euJZws4Z68fuxgA+ozLTLRlpceQvr+bW7Q3pbZs8u0mgpNRUrampqap0/hk/ILTLXIX7iAaWtzsVEvlpWVVGjSqrDUYFnQN6bZyAWpvYB0Ljc7tdyM3NL1mspKDfrQWCwIaAGcqQQ7KWW/gj7dmLM3u3cH9nMXaQBZWWmxYOCTtPM76/DhU+dVOcf1a0xp27kG+v8fPAMUzZ+1Y0OBWq3b0GBSfHHofoCNjy/CMjV8ualgWiqsNxtN2MAfH0+a+LvrDTP7q4DhcTwWjyE9niEpOQFEr5OArvB054NWcDmFu/J/xN1J4S7nBXc9r7hCwNkw7k5eTncthbuel9OlcY15Od1oXnGGOOB4HnD384Fri0uAY92MEMlLj8WkoI3FuKszZXUPPgj5PQwHOGdAdA33zIDYNnjby9gCEYGxsyxpC0m8TBED97qmVyBWSQgEnTZBCtjcgOO8gs9F86xjYBonLOxqlDxCKOjkBI+XI1k2bGcCYcD5HKR9SPUB2xpFyRMIMTZOCDD2MM873DavmyJYX9jNOR+o5HU1+kWIFVJnnwza3A6e95F2p50mWEfYzjHe223qhpI/InpQ6jh7CGg+Ajgkxymx2pjQ5G1VE9PvjyRT52bcYR9Po2dAcgSPYw2GhIRVReL8fj9KHYqVtDtYgqYoFKc7mbpgQJDu554+KxxOVMrETso8TblAFO0j0BEhVu+kR4rkPuobs2INRwlKngDJlM+lpC4YmkyIkdznix/jcJm4wxOyC/Fk2sHLmVhF/6i61CllQoZlmYIHytLAdOEycXoDEGssnuuAa4unygRwDpQ1ngWcS6ZTZQKxxkZz/reDsazUOSiMQ89DJtJlIvpjueduJF0mUHO4SHgCPV4+k7pYbChn3KN4OnUOBUfQ8IXiM2USY27m3hQjohJrEkfRNMLRbCZ14p8qmmxkLFUm0BKUIppOp04SRXZAzT1ixJ8sE1QhuCcAB6lLlonEEw9VvfnHRKVMfPiRyi6laZOxegh5UNUs3nVtzM+gWAHnQj2BqyVMctBhQoiYGFA5jbtG4/4QlAmLcNGo7KJT04QJU6ppeB5HIgH0JFwT0egEfumg9uf4Cfmv6bzKrNBnkiTYqSQu7AyFbHQ0SkzzXWsYCjIcaRM8ggDvHyfJAzc6fG8Gt4CbA2iyy9F/saLoFjDTbeBmT0/P8HBPz72rhW9l/QemCKNUZcxtwAAAAABJRU5ErkJggg==;" vertex="1" parent="1">
+  <mxGeometry x="106" y="606" width="76" height="76" as="geometry" />
 </mxCell>
-        <mxCell id="10" value="channelQueue (Độ dài 1)&#xa;Hàng đợi truyền mã kênh sang Task TX" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#7c3aed;strokeWidth=2;fontColor=#5b21b6;fontSize=24;arcSize=8;fontFamily=Helvetica;" vertex="1" parent="1">
-  <mxGeometry x="1630" y="810" width="960" height="210" as="geometry" />
+        <mxCell id="10" value="Kênh RF 433 MHz&#xa;Đổi tần theo kênh k*" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#334155;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="201" y="566" width="416" height="155" as="geometry" />
 </mxCell>
-        <mxCell id="11" value="Ghi dữ liệu" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0f172a;strokeWidth=2.5;endArrow=block;endFill=1;fontColor=#0f172a;fontSize=22;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="4" target="6">
+        <mxCell id="11" value="SPI0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#0369a1;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="5" target="8">
   <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="110" y="315" />
-          <mxPoint x="110" y="915" />
-        </Array>
-        <mxPoint as="offset" x="-18" y="0" />
+    <mxPoint as="offset" x="46" y="0" />
   </mxGeometry>
 </mxCell>
-        <mxCell id="12" value="Đọc bộ đệm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2.5;endArrow=block;endFill=1;fontColor=#15803d;fontSize=22;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="6" target="8">
+        <mxCell id="12" value="xTxQueue&#xa;Hàng đợi gói phát" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=3.0;fontColor=#0c4a6e;fontSize=24;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="858" y="135" width="429" height="135" as="geometry" />
+</mxCell>
+        <mxCell id="13" value="xHistoryMutex&#xa;Bộ đệm trượt 10×9" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;strokeWidth=3.0;fontColor=#78350f;fontSize=24;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="858" y="370" width="429" height="135" as="geometry" />
+</mxCell>
+        <mxCell id="14" value="xHopDecisionQueue&#xa;Chỉ số kênh tối ưu k*" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c3aed;strokeWidth=3.0;fontColor=#4c1d95;fontSize=24;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="858" y="604" width="429" height="135" as="geometry" />
+</mxCell>
+        <mxCell id="15" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#16a34a;strokeWidth=3.0;fontColor=#14532d;fontSize=25;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1518" y="129" width="578" height="148" as="geometry" />
+</mxCell>
+        <mxCell id="16" value="" style="shape=image;html=1;imageAspect=0;aspect=fixed;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjYiIGZpbGw9IiNkY2ZjZTciIHN0cm9rZT0iIzE2YTM0YSIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48cmVjdCB4PSIyMSIgeT0iMjMiIHdpZHRoPSIyMiIgaGVpZ2h0PSIyMiIgcng9IjMiIGZpbGw9IiMxNTgwM2QiLz48cmVjdCB4PSIyNSIgeT0iMjciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjEiIGZpbGw9IiM4NmVmYWMiLz48cGF0aCBkPSJNMzIgMjMgTDMyIDExIE0yNSAxNCBDMjggMTAsIDM2IDEwLCAzOSAxNCIgc3Ryb2tlPSIjMDI4NGM3IiBzdHJva2Utd2lkdGg9IjIuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMyIgZmlsbD0iIzE0NTMyZCIvPjwvc3ZnPg==;" vertex="1" parent="1">
+  <mxGeometry x="1541" y="167" width="73" height="73" as="geometry" />
+</mxCell>
+        <mxCell id="17" value="vTaskSensorApp (P1)&#xa;Đọc dữ liệu &amp; Đóng gói" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#14532d;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1634" y="134" width="452" height="139" as="geometry" />
+</mxCell>
+        <mxCell id="18" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#16a34a;strokeWidth=3.0;fontColor=#14532d;fontSize=25;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1518" y="363" width="578" height="148" as="geometry" />
+</mxCell>
+        <mxCell id="19" value="" style="shape=image;html=1;imageAspect=0;aspect=fixed;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMC4zMSAzMi41Ij48cGF0aCBmaWxsPSIjZTU1YjJkIiBkPSJNMTcuMzIgNXY1bDguNjYgNXYtNXpNMCAxMHY1bDQuMzMgMi41di01em0xMi45OSAyLjVMOC42NTkgMTV2MTVsNC4zMyAyLjV2LTEwbDQuMzMgMi41di01bC00LjMzLTIuNXoiLz48cGF0aCBmaWxsPSIjZWQ4ZTI0IiBkPSJNMTcuMzIgNWwtMTIuOTkgNy41djVsOC42Ni01djVsNC4zMy0yLjV6bTEyLjk5IDIuNUwyNS45OCAxMHY1bDQuMzMtMi41em0tOC42NiAxMEwxNy4zMiAyMHY1bDQuMzMtMi41ek0xNy4zMiAyNWwtNC4zMy0yLjV2MTBsNC4zMy0yLjV6Ii8+PHBhdGggZmlsbD0iI2Y4YmYzYyIgZD0iTTE3LjMyIDBMMCAxMGw0LjMzIDIuNUwxNy4zMiA1bDguNjYgNSA0LjMzLTIuNXptMCAxNWwtNC4zMyAyLjUgNC4zMyAyLjUgNC4zMy0yLjV6Ii8+PC9zdmc+;" vertex="1" parent="1">
+  <mxGeometry x="1541" y="401" width="73" height="73" as="geometry" />
+</mxCell>
+        <mxCell id="20" value="vTaskTinyML (P2)&#xa;Z-Score &amp; Suy luận" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#14532d;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1634" y="368" width="452" height="139" as="geometry" />
+</mxCell>
+        <mxCell id="21" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7c3aed;strokeWidth=3.0;fontColor=#4c1d95;fontSize=25;fontStyle=1;arcSize=10;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1518" y="619" width="578" height="148" as="geometry" />
+</mxCell>
+        <mxCell id="22" value="" style="shape=image;html=1;imageAspect=0;aspect=fixed;image=data:image/svg+xml,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA0OCI+PHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjQ0IiByeD0iNSIgZmlsbD0iIzFlMjkzYiIgc3Ryb2tlPSIjNDc1NTY5IiBzdHJva2Utd2lkdGg9IjIiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjI4IiByeD0iMiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMzhiZGY4IiBzdHJva2Utd2lkdGg9IjEuNSIvPjxyZWN0IHg9IjgiIHk9IjEwIiB3aWR0aD0iNDgiIGhlaWdodD0iNyIgZmlsbD0iIzAyODRjNyIvPjx0ZXh0IHg9IjEyIiB5PSIyNSIgZm9udC1mYW1pbHk9Im1vbm9zcGFjZSIgZm9udC1zaXplPSI2LjUiIGZpbGw9IiMzOGJkZjgiPkNIMSA0MzMuMTc1PC90ZXh0Pjx0ZXh0IHg9IjEyIiB5PSIzNCIgZm9udC1mYW1pbHk9Im1vbm9zcGFjZSIgZm9udC1zaXplPSI2LjUiIGZpbGw9IiM0YWRlODAiPlJTU0kgLTY4IGRCbTwvdGV4dD48Y2lyY2xlIGN4PSIxNSIgY3k9IjYiIHI9IjEuNSIgZmlsbD0iIzk0YTNiOCIvPjxjaXJjbGUgY3g9IjI3IiBjeT0iNiIgcj0iMS41IiBmaWxsPSIjOTRhM2I4Ii8+PGNpcmNsZSBjeD0iMzkiIGN5PSI2IiByPSIxLjUiIGZpbGw9IiM5NGEzYjgiLz48Y2lyY2xlIGN4PSI1MSIgY3k9IjYiIHI9IjEuNSIgZmlsbD0iIzk0YTNiOCIvPjwvc3ZnPg==;" vertex="1" parent="1">
+  <mxGeometry x="1541" y="657" width="73" height="73" as="geometry" />
+</mxCell>
+        <mxCell id="23" value="vTaskDisplayUI (P0)&#xa;OLED I2C (5 Hz)" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#4c1d95;fontFamily=Helvetica;" vertex="1" parent="1">
+  <mxGeometry x="1634" y="624" width="452" height="139" as="geometry" />
+</mxCell>
+        <mxCell id="24" value="Gửi" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#0369a1;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="15" target="12">
   <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="1380" y="915" />
-          <mxPoint x="1380" y="315" />
-        </Array>
-        <mxPoint as="offset" x="0" y="-18" />
+    <mxPoint as="offset" x="0" y="-20" />
   </mxGeometry>
 </mxCell>
-        <mxCell id="13" value="Gửi mã kênh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2.5;endArrow=block;endFill=1;fontColor=#15803d;fontSize=22;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="8" target="10">
-  <mxGeometry relative="1" as="geometry">
-        <Array as="points">
-          <mxPoint x="2630" y="315" />
-          <mxPoint x="2630" y="915" />
-        </Array>
-        <mxPoint as="offset" x="18" y="0" />
+        <mxCell id="25" value="Lấy gói" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#0369a1;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="12" target="5">
+  <mxGeometry x="-0.2" relative="1" as="geometry">
+    <Array as="points">
+      <mxPoint x="734" y="203" />
+      <mxPoint x="734" y="246" />
+    </Array>
+    <mxPoint as="offset" x="0" y="-20" />
   </mxGeometry>
 </mxCell>
-        <mxCell id="14" value="Nhận mã kênh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2.5;endArrow=block;endFill=1;fontColor=#15803d;fontSize=22;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="10" target="9">
+        <mxCell id="26" value="CSI" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#0f172a;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="5" target="13">
+  <mxGeometry x="0.2" relative="1" as="geometry">
+    <Array as="points">
+      <mxPoint x="734" y="340" />
+      <mxPoint x="734" y="437" />
+    </Array>
+    <mxPoint as="offset" x="0" y="-20" />
+  </mxGeometry>
+</mxCell>
+        <mxCell id="27" value="Đọc 10×9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#15803d;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="13" target="18">
   <mxGeometry relative="1" as="geometry">
-        <mxPoint as="offset" x="20" y="0" />
+    <mxPoint as="offset" x="0" y="-20" />
+  </mxGeometry>
+</mxCell>
+        <mxCell id="28" value="k*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7c3aed;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#6b21a8;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="18" target="14">
+  <mxGeometry x="-0.2" relative="1" as="geometry">
+    <Array as="points">
+      <mxPoint x="1394" y="482" />
+      <mxPoint x="1394" y="672" />
+    </Array>
+    <mxPoint as="offset" x="0" y="-20" />
+  </mxGeometry>
+</mxCell>
+        <mxCell id="29" value="Đổi kênh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#e11d48;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#be123c;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.85;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="14" target="5">
+  <mxGeometry x="-0.15" relative="1" as="geometry">
+    <Array as="points">
+      <mxPoint x="734" y="672" />
+      <mxPoint x="734" y="487" />
+      <mxPoint x="544" y="487" />
+    </Array>
+    <mxPoint as="offset" x="0" y="-20" />
+  </mxGeometry>
+</mxCell>
+        <mxCell id="30" value="Hiển thị" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7c3aed;strokeWidth=3.3;endArrow=block;endFill=1;fontColor=#6b21a8;fontSize=24;fontStyle=1;fontFamily=Helvetica;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="18" target="21">
+  <mxGeometry relative="1" as="geometry">
+    <mxPoint as="offset" x="59" y="0" />
   </mxGeometry>
 </mxCell>
       </root>

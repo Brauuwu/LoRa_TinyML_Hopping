@@ -373,7 +373,7 @@ add_markdown(r"""
      2. $\text{RSSI}$: Cường độ tín hiệu thực tế (gán $-120\text{ dBm}$ nếu mất gói).
      3. $\text{SNR}$: Tỷ số tín hiệu trên nhiễu thực tế (gán $-20\text{ dB}$ nếu mất gói).
      4. $\text{payload\_size}$: Kích thước thông điệp ($30 \dots 250\text{ Bytes}$).
-     5. $\text{rolling\_loss\_5}$: Tỷ lệ mất gói trung bình trượt trong 5 bước gần nhất.
+     5. $\text{rolling\_loss\_10}$: Tỷ lệ mất gói trung bình trượt trong 10 bước gần nhất.
      6. $\text{consec\_losses}$: Số gói mất liên tiếp tính đến bước hiện tại.
      7. $\Delta\text{RSSI}$: Biến thiên cường độ $\text{RSSI}_t - \text{RSSI}_{t-1}$ phản ánh xu hướng fading.
      8. $\Delta\text{SNR}$: Biến thiên $\text{SNR}_t - \text{SNR}_{t-1}$ phản ánh xu hướng can nhiễu.
@@ -457,7 +457,7 @@ for sc in scenarios:
             snr_arr = np.where(cur_df['SNR'] <= -900, -20.0, cur_df['SNR'].astype(float).values)
             sz_arr = cur_df['size_of_message'].astype(float).values
 
-            rolling_loss = pd.Series(is_loss_arr).rolling(window=5, min_periods=1).mean().values
+            rolling_loss = pd.Series(is_loss_arr).rolling(window=WINDOW_SIZE, min_periods=1).mean().values
             consec_losses = np.zeros(len(common_pids))
             count = 0
             for idx, l in enumerate(is_loss_arr):

@@ -115,18 +115,18 @@ Hình 3.3, Hình 3.4 và Hình 3.5 minh họa các biểu đồ phân tích đa 
 Hệ thống thực nghiệm được triển khai thực địa trong khuôn viên tòa nhà đại học với cấu trúc không gian đa tầng, bao gồm cả điều kiện truyền sóng thẳng (Line-of-Sight - LOS) và che khuất phi đường thẳng (Non-Line-of-Sight - NLOS):
 
 * **Bố trí End-Nodes:**
-  * **Node A:** Đặt tại tầng 1, khoảng cách đến Gateway $\approx 25\text{ m}$ xuyên qua 1 tường ngăn (Kênh ban đầu $CH1 = 433.175\text{ MHz}$).
-  * **Node B:** Đặt tại tầng 2, khoảng cách đến Gateway $\approx 60\text{ m}$ xuyên qua 2 lớp sàn bê tông và hành lang (Kênh ban đầu $CH2 = 433.375\text{ MHz}$).
-  * **Node C:** Đặt tại khu vực ngoài trời cách tòa nhà $\approx 110\text{ m}$, che khuất bởi tán cây và tường bao (Kênh ban đầu $CH3 = 433.575\text{ MHz}$).
-* **Trạm thu Multi-Receiver Gateway:** Đặt tại vị trí trung tâm trên cao tầng 2, kết nối nguồn điện ổn định, liên tục ghi log và chuyển tiếp gói tin về Web Dashboard.
+  * **Node A:** Đặt tại vị trí gần Gateway, khoảng cách đến Gateway $\approx 5\text{ m}$ trong điều kiện truyền thẳng ít vật cản (Kênh ban đầu $CH1 = 433.175\text{ MHz}$).
+  * **Node B:** Đặt tại khu vực lân cận, khoảng cách đến Gateway $\approx 15\text{ m}$ xuyên qua vách ngăn và hành lang (Kênh ban đầu $CH2 = 433.375\text{ MHz}$).
+  * **Node C:** Đặt tại vị trí xa nhất trong khuôn viên khảo sát, khoảng cách đến Gateway $\approx 35\text{ m}$ qua nhiều vật cản che khuất (Kênh ban đầu $CH3 = 433.575\text{ MHz}$).
+* **Trạm thu Multi-Receiver Gateway:** Đặt tại vị trí trung tâm, kết nối nguồn điện ổn định, liên tục ghi log và chuyển tiếp gói tin về Web Dashboard.
 
 ```mermaid
 graph TD
-    subgraph DEPLOYMENT [BỐ TRÍ MÔI TRƯỜNG THỰC ĐỊA TOÀ NHÀ ĐẠI HỌC]
-        GW[Gateway Đa Kênh CM4: Tầng 2 Trung Tâm]
-        NA[Node A: Tầng 1 - Cự ly 25m LOS/NLOS nhẹ]
-        NB[Node B: Tầng 2 - Cự ly 60m NLOS 2 sàn bê tông]
-        NC[Node C: Ngoài trời - Cự ly 110m Tán cây & Tường bao]
+    subgraph DEPLOYMENT [BỐ TRÍ MÔI TRƯỜNG THỰC ĐỊA]
+        GW[Gateway Đa Kênh CM4: Trung Tâm]
+        NA[Node A: Cự ly 5m LOS]
+        NB[Node B: Cự ly 15m NLOS vừa]
+        NC[Node C: Cự ly 35m NLOS nhiều vật cản]
 
         NA ==>|RF 433 MHz| GW
         NB ==>|RF 433 MHz| GW

@@ -168,7 +168,7 @@ sequenceDiagram
 </p>
 
 1. Đặt Gateway Raspberry Pi CM4 ở vị trí trung tâm.
-2. Đặt 3 Node (A, B, C) ở các vị trí đo mong muốn (ví dụ: các phòng khác nhau hoặc các khoảng cách khác nhau 5m, 15m, 30m để tạo sự phân hóa về RSSI/SNR).
+2. Đặt 3 Node (A, B, C) ở các vị trí đo mong muốn (ví dụ: các phòng khác nhau hoặc các khoảng cách khác nhau 5m, 15m, 35m để tạo sự phân hóa về RSSI/SNR).
 3. Cấp nguồn cho 3 Node. Màn hình OLED của từng Node hiển thị:
    ```text
    NODE [A] - 433.175
