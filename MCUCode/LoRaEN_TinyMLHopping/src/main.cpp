@@ -6,7 +6,8 @@
  * - Closed-loop Gateway ACK parsing: "ACK:<Node>:<PktID>:<RSSI>:<SNR>"
  * - Feature alignment: W = 10 steps x 9 features (rolling_loss_10, Z-score O(1))
  * - Modes: 0 = Fixed, 1 = Random Hopping, 2 = TinyML Predictive Hopping
- *   Switchable at runtime via Serial commands: MODE=0, MODE=1, MODE=2, RESET, STAT
+ *   Control: Gateway LoRa CMD (START/STOP/PING/CFG), BOOT button, or Serial
+ *   (START, STOP, MODE=0, MODE=1, MODE=2, RESET, STAT)
  */
 
 #include <Arduino.h>
@@ -38,6 +39,12 @@
 #define OLED_WIDTH           128
 #define OLED_HEIGHT           64
 #define LED_PIN                2
+#define BOOT_PIN               0
+
+enum NodeState {
+  STATE_WAIT_CMD = 0,
+  STATE_TRANSMITTING = 1
+};
 
 // ── LoRa PHY Parameters (Synced with 3-channel Gateway CM4) ─────────────────
 const float CHANNELS[TINYML_NUM_CHANNELS] = {433.175f, 433.375f, 433.575f};
@@ -86,8 +93,11 @@ SemaphoreHandle_t xHistoryMutex = nullptr;
 TaskHandle_t hTinyMLTask = nullptr;
 
 // ── Shared Telemetry & History State (Protected by xHistoryMutex) ───────────
+volatile NodeState g_nodeState = STATE_WAIT_CMD;
+volatile bool g_resetSeqRequested = false;
 volatile int g_hoppingMode = DEFAULT_HOPPING_MODE;
 int g_currentChannel = 0;
+float g_currentFreq = CHANNELS[0];
 uint32_t g_packetCount = 0;
 uint32_t g_ackCount = 0;
 uint32_t g_hopCount = 0;
@@ -140,11 +150,13 @@ void printSummaryReport() {
   float snrAvg = (ack > 0) ? (float)(g_sumSnr / (double)ack) : -20.0f;
   float inferAvg = (g_inferSamples > 0) ? (float)((double)g_totalInferUs / (double)g_inferSamples) : 0.0f;
   int mode = g_hoppingMode;
+  NodeState st = g_nodeState;
   xSemaphoreGive(xHistoryMutex);
 
   const char* modeStr = (mode == 0) ? "FIXED" : (mode == 1 ? "RANDOM" : "TINYML");
-  Serial.printf("[SUMMARY] Node=%c | Mode=%s | TX=%lu | ACK=%lu | PDR=%.2f%% | RSSI_TB=%.2f dBm | SNR_TB=%.2f dB | Hops=%lu | Infer_TB=%.1f us\n",
-                NODE_ID, modeStr, (unsigned long)tx, (unsigned long)ack,
+  const char* stateStr = (st == STATE_WAIT_CMD) ? "WAIT" : "TX";
+  Serial.printf("[SUMMARY] Node=%c | State=%s | Mode=%s | TX=%lu | ACK=%lu | PDR=%.2f%% | RSSI_TB=%.2f dBm | SNR_TB=%.2f dB | Hops=%lu | Infer_TB=%.1f us\n",
+                NODE_ID, stateStr, modeStr, (unsigned long)tx, (unsigned long)ack,
                 pdr, rssiAvg, snrAvg, (unsigned long)hops, inferAvg);
 }
 
@@ -223,13 +235,180 @@ bool parseAckMessage(const String& msg, uint32_t expectedSeq, float& outRssi, fl
   return true;
 }
 
-// ── Core 0 Task: Real-Time LoRa Radio TX + ACK RX (Priority 3, 4096 B) ─────
+bool isTargetMatched(String targetStr, char myNodeId) {
+  targetStr.trim();
+  targetStr.toUpperCase();
+  if (targetStr.length() == 0 || targetStr == "ALL" || targetStr == "*") {
+    return true;
+  }
+  for (unsigned int i = 0; i < targetStr.length(); i++) {
+    if (targetStr.charAt(i) == myNodeId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void sendControlResponse(const char* msg) {
+  radio.clearDio0Action();
+  radio.standby();
+  int state = radio.transmit(msg);
+  if (state == RADIOLIB_ERR_NONE) {
+    Serial.printf("[CTRL TX] Sent: %s\n", msg);
+  } else {
+    Serial.printf("[CTRL TX] Error: %d\n", state);
+  }
+  g_rxDoneFlag = false;
+  radio.setDio0Action(onLoRaDio0, RISING);
+  radio.startReceive();
+}
+
+void handleDownlinkCommand(const String& rxData) {
+  String rxClean = rxData;
+  rxClean.trim();
+  String rxUpper = rxClean;
+  rxUpper.toUpperCase();
+
+  // Ignore CTRL echoes, telemetry data packets, or ACK frames
+  if (rxUpper.startsWith("CTRL:") || rxUpper.startsWith("ACK:") || rxUpper.indexOf('*') >= 0) {
+    return;
+  }
+
+  float rxRssi = radio.getRSSI();
+  float rxSnr = radio.getSNR();
+  Serial.printf("[RX DOWNLINK] \"%s\" (RSSI: %.1f dBm, SNR: %.1f dB)\n",
+                rxClean.c_str(), rxRssi, rxSnr);
+
+  String payload = rxUpper;
+  if (payload.startsWith("CMD:")) {
+    payload = payload.substring(4);
+    payload.trim();
+  }
+
+  if (payload.startsWith("PING")) {
+    String target = "ALL";
+    int colon = payload.indexOf(':');
+    if (colon >= 0) {
+      target = payload.substring(colon + 1);
+    }
+    if (isTargetMatched(target, NODE_ID)) {
+      const char* stateStr = (g_nodeState == STATE_WAIT_CMD) ? "WAIT" : "TX";
+      char pongMsg[64];
+      snprintf(pongMsg, sizeof(pongMsg), "CTRL:PONG:%c:%d:%.3f:%s",
+               NODE_ID, g_currentChannel + 1, g_currentFreq, stateStr);
+      vTaskDelay(pdMS_TO_TICKS(random(20, 100)));
+      sendControlResponse(pongMsg);
+    }
+    return;
+  }
+
+  if (payload.startsWith("CFG:")) {
+    int firstColon = payload.indexOf(':');
+    int secondColon = payload.indexOf(':', firstColon + 1);
+    if (firstColon >= 0 && secondColon > firstColon) {
+      String targetNode = payload.substring(firstColon + 1, secondColon);
+      float newFreq = payload.substring(secondColon + 1).toFloat();
+      if (isTargetMatched(targetNode, NODE_ID) && newFreq > 400.0f && newFreq < 450.0f) {
+        radio.standby();
+        int res = radio.setFrequency(newFreq);
+        if (res == RADIOLIB_ERR_NONE) {
+          g_currentFreq = newFreq;
+          for (int i = 0; i < TINYML_NUM_CHANNELS; i++) {
+            if (fabsf(newFreq - CHANNELS[i]) < 0.05f) {
+              g_currentChannel = i;
+              break;
+            }
+          }
+          char ackMsg[64];
+          snprintf(ackMsg, sizeof(ackMsg), "CTRL:ACK:CFG:%c:%.3f", NODE_ID, g_currentFreq);
+          vTaskDelay(pdMS_TO_TICKS(50));
+          sendControlResponse(ackMsg);
+        }
+      }
+    }
+    return;
+  }
+
+  if (payload.startsWith("STOP") || payload.startsWith("RESET")) {
+    String target = "ALL";
+    int colon = payload.indexOf(':');
+    if (colon >= 0) {
+      target = payload.substring(colon + 1);
+    }
+    if (isTargetMatched(target, NODE_ID)) {
+      static unsigned long lastAckStopTime = 0;
+      bool wasRunning = (g_nodeState != STATE_WAIT_CMD);
+
+      g_nodeState = STATE_WAIT_CMD;
+      g_resetSeqRequested = true;
+      xQueueReset(xTxQueue);
+      resetTelemetryStats();
+      digitalWrite(LED_PIN, LOW);
+
+      if (wasRunning || millis() - lastAckStopTime > 2000) {
+        lastAckStopTime = millis();
+        Serial.println("[DOWNLINK] >>> CMD:STOP received -> WAIT mode <<<");
+        char ackStop[64];
+        snprintf(ackStop, sizeof(ackStop), "CTRL:ACK:STOP:%c", NODE_ID);
+        vTaskDelay(pdMS_TO_TICKS(random(30, 100)));
+        sendControlResponse(ackStop);
+      }
+    }
+    return;
+  }
+
+  if (payload.startsWith("START")) {
+    String target = "ALL";
+    int colon = payload.indexOf(':');
+    if (colon >= 0) {
+      target = payload.substring(colon + 1);
+    }
+    if (isTargetMatched(target, NODE_ID)) {
+      Serial.printf("[DOWNLINK] >>> CMD:START matched Node [%c] <<<\n", NODE_ID);
+      char ackStart[64];
+      snprintf(ackStart, sizeof(ackStart), "CTRL:ACK:START:%c", NODE_ID);
+      sendControlResponse(ackStart);
+
+      resetTelemetryStats();
+      xQueueReset(xTxQueue);
+      g_resetSeqRequested = true;
+      g_nodeState = STATE_TRANSMITTING;
+    }
+  }
+}
+
+// ── Core 0 Task: Real-Time LoRa Radio TX + ACK RX + Downlink CMD (Prio 3) ──
 void vTaskLoRaRadio(void* pvParameters) {
   TxJob job;
   uint8_t payload[256];
+  unsigned long lastRxWatchdog = 0;
+
+  g_rxDoneFlag = false;
+  radio.setDio0Action(onLoRaDio0, RISING);
+  radio.startReceive();
 
   for (;;) {
-    if (xQueueReceive(xTxQueue, &job, portMAX_DELAY) == pdTRUE) {
+    // Poll RX packets while waiting for TxJob (covers both WAIT_CMD and inter-TX gaps)
+    if (g_rxDoneFlag || digitalRead(LORA_DIO0) == HIGH) {
+      g_rxDoneFlag = false;
+      String rxMsg;
+      int rxState = radio.readData(rxMsg);
+      if (rxState == RADIOLIB_ERR_NONE && rxMsg.length() > 0) {
+        handleDownlinkCommand(rxMsg);
+      }
+      radio.startReceive();
+    }
+
+    if (millis() - lastRxWatchdog >= 2000) {
+      lastRxWatchdog = millis();
+      radio.startReceive();
+    }
+
+    if (xQueueReceive(xTxQueue, &job, pdMS_TO_TICKS(20)) == pdTRUE) {
+      if (g_nodeState != STATE_TRANSMITTING) {
+        continue;
+      }
+
       int mode = g_hoppingMode;
       int nextCh = g_currentChannel;
 
@@ -246,7 +425,9 @@ void vTaskLoRaRadio(void* pvParameters) {
 
       if (nextCh != g_currentChannel) {
         g_currentChannel = nextCh;
-        radio.setFrequency(CHANNELS[g_currentChannel]);
+        g_currentFreq = CHANNELS[g_currentChannel];
+        radio.standby();
+        radio.setFrequency(g_currentFreq);
         xSemaphoreTake(xHistoryMutex, portMAX_DELAY);
         g_hopCount++;
         xSemaphoreGive(xHistoryMutex);
@@ -258,6 +439,7 @@ void vTaskLoRaRadio(void* pvParameters) {
       payload[2] = (uint8_t)(job.seq & 0xFF);
       payload[3] = job.size;
 
+      radio.clearDio0Action();
       digitalWrite(LED_PIN, HIGH);
       unsigned long tTx = millis();
       int txState = radio.transmit(payload, job.size);
@@ -279,17 +461,31 @@ void vTaskLoRaRadio(void* pvParameters) {
               g_rxDoneFlag = false;
               String rxMsg;
               int rxState = radio.readData(rxMsg);
-              if (rxState == RADIOLIB_ERR_NONE && parseAckMessage(rxMsg, job.seq, ackRssi, ackSnr)) {
-                ackReceived = true;
-                break;
+              if (rxState == RADIOLIB_ERR_NONE && rxMsg.length() > 0) {
+                if (parseAckMessage(rxMsg, job.seq, ackRssi, ackSnr)) {
+                  ackReceived = true;
+                  break;
+                }
+                handleDownlinkCommand(rxMsg);
+                if (g_nodeState != STATE_TRANSMITTING) {
+                  break;
+                }
               }
               radio.startReceive();
             }
             vTaskDelay(pdMS_TO_TICKS(5));
           }
         }
-        radio.clearDio0Action();
-        radio.standby();
+      }
+
+      // Keep listening continuously after TX+ACK for Gateway CMD:STOP / CMD:PING
+      g_rxDoneFlag = false;
+      radio.setDio0Action(onLoRaDio0, RISING);
+      radio.startReceive();
+      lastRxWatchdog = millis();
+
+      if (g_nodeState != STATE_TRANSMITTING) {
+        continue;
       }
 
       pushObservation(ackReceived, ackRssi, ackSnr, (float)job.size, g_currentChannel);
@@ -359,45 +555,97 @@ void vTaskTinyML(void* pvParameters) {
   }
 }
 
-// ── Core 1 Task: Sensor App + Serial Control (Priority 1, 2048 B) ───────────
+// ── Core 1 Task: Sensor App + BOOT Button + Serial Control (Priority 1) ─────
 void vTaskSensorApp(void* pvParameters) {
   uint32_t seqCounter = 0;
   unsigned long lastTx = 0;
-  unsigned long nextDelay = 1000;
+  unsigned long nextDelay = 0;
 
   for (;;) {
+    if (g_resetSeqRequested) {
+      g_resetSeqRequested = false;
+      seqCounter = 0;
+      lastTx = 0;
+      nextDelay = 0;
+    }
+
     while (Serial.available() > 0) {
       String cmd = Serial.readStringUntil('\n');
       cmd.trim();
-      if (cmd == "MODE=0") {
+      cmd.toUpperCase();
+      if (cmd == "START") {
+        resetTelemetryStats();
+        xQueueReset(xTxQueue);
+        seqCounter = 0;
+        lastTx = 0;
+        nextDelay = 0;
+        g_nodeState = STATE_TRANSMITTING;
+        Serial.println("[CMD] START -> Transmitting");
+      } else if (cmd == "STOP") {
+        g_nodeState = STATE_WAIT_CMD;
+        xQueueReset(xTxQueue);
+        resetTelemetryStats();
+        seqCounter = 0;
+        Serial.println("[CMD] STOP -> Waiting for command");
+      } else if (cmd == "MODE=0") {
         g_hoppingMode = 0;
         resetTelemetryStats();
+        seqCounter = 0;
         Serial.println("[CMD] Switched to MODE 0 (FIXED)");
       } else if (cmd == "MODE=1") {
         g_hoppingMode = 1;
         resetTelemetryStats();
+        seqCounter = 0;
         Serial.println("[CMD] Switched to MODE 1 (RANDOM)");
       } else if (cmd == "MODE=2") {
         g_hoppingMode = 2;
         resetTelemetryStats();
+        seqCounter = 0;
         Serial.println("[CMD] Switched to MODE 2 (TINYML)");
       } else if (cmd == "RESET") {
         resetTelemetryStats();
+        seqCounter = 0;
       } else if (cmd == "STAT") {
         printSummaryReport();
       }
     }
 
-    unsigned long now = millis();
-    if (now - lastTx >= nextDelay) {
-      lastTx = now;
-      nextDelay = TX_INTERVAL_MS + (unsigned long)random(0, 500);
-      seqCounter++;
+    if (digitalRead(BOOT_PIN) == LOW) {
+      vTaskDelay(pdMS_TO_TICKS(50));
+      if (digitalRead(BOOT_PIN) == LOW) {
+        while (digitalRead(BOOT_PIN) == LOW) {
+          vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        if (g_nodeState == STATE_WAIT_CMD) {
+          resetTelemetryStats();
+          xQueueReset(xTxQueue);
+          seqCounter = 0;
+          lastTx = 0;
+          nextDelay = 0;
+          g_nodeState = STATE_TRANSMITTING;
+          Serial.println("[BOOT] Button pressed -> START transmitting");
+        } else {
+          g_nodeState = STATE_WAIT_CMD;
+          xQueueReset(xTxQueue);
+          resetTelemetryStats();
+          seqCounter = 0;
+          Serial.println("[BOOT] Button pressed -> STOP (WAIT mode)");
+        }
+      }
+    }
 
-      TxJob job;
-      job.seq = seqCounter;
-      job.size = PAYLOAD_SIZE;
-      xQueueSend(xTxQueue, &job, 0);
+    if (g_nodeState == STATE_TRANSMITTING) {
+      unsigned long now = millis();
+      if (now - lastTx >= nextDelay) {
+        lastTx = now;
+        nextDelay = TX_INTERVAL_MS + (unsigned long)random(0, 500);
+        seqCounter++;
+
+        TxJob job;
+        job.seq = seqCounter;
+        job.size = PAYLOAD_SIZE;
+        xQueueSend(xTxQueue, &job, 0);
+      }
     }
 
     vTaskDelay(pdMS_TO_TICKS(50));
@@ -406,10 +654,13 @@ void vTaskSensorApp(void* pvParameters) {
 
 // ── Core 1 Task: OLED 5 Hz UI Display (Priority 0, 3072 B) ──────────────────
 void vTaskDisplayUI(void* pvParameters) {
+  uint8_t waitDots = 0;
   for (;;) {
     if (oledOk) {
       xSemaphoreTake(xHistoryMutex, portMAX_DELAY);
+      NodeState st = g_nodeState;
       int ch = g_currentChannel;
+      float freq = g_currentFreq;
       int mode = g_hoppingMode;
       uint32_t tx = g_packetCount;
       uint32_t ack = g_ackCount;
@@ -420,7 +671,6 @@ void vTaskDisplayUI(void* pvParameters) {
       bool ackOk = g_lastAckOk;
       xSemaphoreGive(xHistoryMutex);
 
-      float pdr = (tx > 0) ? (100.0f * (float)ack / (float)tx) : 100.0f;
       const char* modeName = (mode == 0) ? "FIXED" : (mode == 1 ? "RANDOM" : "TINYML");
 
       display.clearDisplay();
@@ -428,21 +678,41 @@ void vTaskDisplayUI(void* pvParameters) {
       display.setTextColor(SSD1306_BLACK, SSD1306_WHITE);
       display.setTextSize(1);
       display.setCursor(2, 2);
-      display.printf("NODE %c - %s", NODE_ID, modeName);
-      display.setCursor(102, 2);
-      display.printf("CH%d", ch + 1);
 
-      display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 14);
-      display.printf("%.3fMHz | Hops:%lu", CHANNELS[ch], (unsigned long)hops);
-      display.setCursor(0, 24);
-      display.printf("Pkt:#%lu %s", (unsigned long)tx, ackOk ? "ACK" : "LOSS");
-      display.setCursor(0, 34);
-      display.printf("PDR:%.1f%% (%lu/%lu)", pdr, (unsigned long)ack, (unsigned long)tx);
-      display.setCursor(0, 44);
-      display.printf("R:%.0fdBm S:%.1fdB", rssi, snr);
-      display.setCursor(0, 54);
-      display.printf("Inf:%lu us", infUs);
+      if (st == STATE_WAIT_CMD) {
+        waitDots = (waitDots + 1) % 4;
+        display.printf("NODE %c - %s", NODE_ID, modeName);
+        display.setCursor(102, 2);
+        display.printf("CH%d", ch + 1);
+
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 15);
+        display.printf("Freq: %.3f MHz", freq);
+        display.setCursor(0, 27);
+        display.print("Trang thai: Cho GW");
+        for (uint8_t i = 0; i < waitDots; i++) display.print(".");
+        display.setCursor(0, 41);
+        display.println(">> CHO LENH START <<");
+        display.setCursor(0, 53);
+        display.println("Hoac bam nut BOOT");
+      } else {
+        float pdr = (tx > 0) ? (100.0f * (float)ack / (float)tx) : 100.0f;
+        display.printf("NODE %c - %s", NODE_ID, modeName);
+        display.setCursor(102, 2);
+        display.printf("CH%d", ch + 1);
+
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 14);
+        display.printf("%.3fMHz | Hops:%lu", freq, (unsigned long)hops);
+        display.setCursor(0, 24);
+        display.printf("Pkt:#%lu %s", (unsigned long)tx, ackOk ? "ACK" : "LOSS");
+        display.setCursor(0, 34);
+        display.printf("PDR:%.1f%% (%lu/%lu)", pdr, (unsigned long)ack, (unsigned long)tx);
+        display.setCursor(0, 44);
+        display.printf("R:%.0fdBm S:%.1fdB", rssi, snr);
+        display.setCursor(0, 54);
+        display.printf("Inf:%lu us", infUs);
+      }
       display.display();
     }
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -451,6 +721,7 @@ void vTaskDisplayUI(void* pvParameters) {
 
 void setup() {
   pinMode(LED_PIN, OUTPUT);
+  pinMode(BOOT_PIN, INPUT_PULLUP);
   digitalWrite(LED_PIN, LOW);
 
   Serial.begin(115200);
@@ -459,7 +730,8 @@ void setup() {
   Serial.printf("  LoRa TinyML Hopping Node [%c] (Dual-Core + ACK)\n", NODE_ID);
   Serial.printf("  Model: %s | Size: %u B | Mode: %d\n",
                 TINYML_MODEL_NAME, model_len, DEFAULT_HOPPING_MODE);
-  Serial.println("  Serial cmds: MODE=0 | MODE=1 | MODE=2 | STAT | RESET");
+  Serial.println("  State: WAIT (Gateway CMD:START, BOOT btn, or Serial START)");
+  Serial.println("  Serial cmds: START | STOP | MODE=0/1/2 | STAT | RESET");
   Serial.println("==================================================");
 
   Wire.begin(OLED_SDA, OLED_SCL);
