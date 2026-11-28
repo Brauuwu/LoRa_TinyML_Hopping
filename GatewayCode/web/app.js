@@ -1,9 +1,23 @@
-/* ── LoRaWAN AI-Edge Gateway Web Controller App ──────────────────────────── */
+/* ── LoRa 433 MHz RF Mission Control — Data Collection Dashboard (600 Pkts) ─── */
+
+const MAX_PACKETS_TARGET = 600;
+const SCOPE_MAX_POINTS = 60;
 
 let g_currentSessionName = "";
 let g_isSessionInputFocused = false;
+let g_logFilter = "ALL";
+let g_lastEvents = [];
 
-// Format Uptime (seconds -> HH:MM:SS)
+// Real-time Canvas Oscilloscope History
+const g_scopePoints = [];
+const g_seenEventKeys = new Set();
+
+const NODE_COLORS = {
+  A: "#0284c7",
+  B: "#059669",
+  C: "#d97706"
+};
+
 function formatUptime(seconds) {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -11,7 +25,6 @@ function formatUptime(seconds) {
   return [h, m, s].map(v => v < 10 ? "0" + v : v).join(":");
 }
 
-// Tính toán mức sóng 4 vạch từ RSSI
 function getSignalBarsClass(rssi) {
   if (rssi >= -75) return "level-4";
   if (rssi >= -95) return "level-3";
@@ -19,7 +32,14 @@ function getSignalBarsClass(rssi) {
   return "level-1";
 }
 
-// Hiển thị thông báo Toast
+function freqToChannelIndex(freq) {
+  const f = Number(freq);
+  if (Math.abs(f - 433.175) < 0.05) return 0;
+  if (Math.abs(f - 433.375) < 0.05) return 1;
+  if (Math.abs(f - 433.575) < 0.05) return 2;
+  return 0;
+}
+
 function showToast(message, type = "info") {
   const container = document.getElementById("toast-container");
   if (!container) return;
@@ -32,43 +52,34 @@ function showToast(message, type = "info") {
   setTimeout(() => {
     toast.style.opacity = "0";
     toast.style.transform = "translateX(100%)";
-    setTimeout(() => toast.remove(), 300);
-  }, 3500);
+    setTimeout(() => toast.remove(), 260);
+  }, 3400);
 }
 
-// ── Hàm cập nhật dữ liệu định kỳ từ Gateway (Polling /api/status) ───────────
+// ── Polling /api/status ───────────────────────────────────────────────────
 async function fetchGatewayStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     renderDashboard(data);
   } catch (err) {
-    document.getElementById("gw-status-text").textContent = "DISCONNECTED";
-    const pill = document.querySelector(".status-pill");
-    if (pill) {
-      pill.className = "status-pill";
-      pill.style.background = "rgba(239, 68, 68, 0.2)";
-      pill.style.color = "#f87171";
-      pill.style.border = "1px solid rgba(239, 68, 68, 0.4)";
-    }
+    const txt = document.getElementById("gw-status-text");
+    const pill = document.getElementById("gw-status-pill");
+    if (txt) txt.textContent = "DISCONNECTED";
+    if (pill) pill.className = "status-pill status-offline";
   }
 }
 
-// ── Render Giao diện từ dữ liệu JSON ─────────────────────────────────────────
+// ── Render Dashboard ──────────────────────────────────────────────────────
 function renderDashboard(data) {
-  // 1. Gateway Status & Uptime
-  document.getElementById("gw-status-text").textContent = "GATEWAY ONLINE";
-  const pill = document.querySelector(".status-pill");
-  if (pill) {
-    pill.className = "status-pill status-online";
-    pill.style.background = "";
-    pill.style.color = "";
-    pill.style.border = "";
-  }
+  const txt = document.getElementById("gw-status-text");
+  const pill = document.getElementById("gw-status-pill");
+  if (txt) txt.textContent = "GATEWAY ONLINE";
+  if (pill) pill.className = "status-pill status-online";
+
   document.getElementById("gw-uptime").textContent = formatUptime(data.gateway.uptime_sec || 0);
 
-  // 2. Session Name & Paths
   if (data.gateway.session_name) {
     g_currentSessionName = data.gateway.session_name;
     const sessionInput = document.getElementById("session-name-input");
@@ -79,35 +90,40 @@ function renderDashboard(data) {
     document.getElementById("path-txt").textContent = `logs/${g_currentSessionName}.txt`;
   }
 
-  // 3. Stats Counters
   document.getElementById("stat-total-packets").textContent = data.gateway.total_packets || 0;
   document.getElementById("stat-control-packets").textContent = data.gateway.control_packets || 0;
   document.getElementById("stat-crc-errors").textContent = data.gateway.total_crc_errors || 0;
 
-  // Channels distribution
   if (data.gateway.channels && data.gateway.channels.length >= 3) {
-    document.getElementById("ch1-pkts").textContent = `${data.gateway.channels[0].packets} gói`;
-    document.getElementById("ch2-pkts").textContent = `${data.gateway.channels[1].packets} gói`;
-    document.getElementById("ch3-pkts").textContent = `${data.gateway.channels[2].packets} gói`;
+    const counts = [
+      data.gateway.channels[0].packets || 0,
+      data.gateway.channels[1].packets || 0,
+      data.gateway.channels[2].packets || 0
+    ];
+    const total = counts[0] + counts[1] + counts[2];
+    for (let i = 0; i < 3; i++) {
+      const pct = total > 0 ? (counts[i] * 100) / total : 0;
+      const elCount = document.getElementById(`ch${i + 1}-pkts`);
+      const elBar = document.getElementById(`bar-ch${i + 1}`);
+      if (elCount) elCount.textContent = `${counts[i]} gói (${pct.toFixed(1)}%)`;
+      if (elBar) elBar.style.width = `${pct.toFixed(1)}%`;
+    }
   }
 
-  // 4. Render Các Node
+  const activeChannels = new Set();
   if (data.nodes) {
     data.nodes.forEach(node => {
       const id = node.id;
-      // Online status badge
-      const statusBadge = document.getElementById(`badge-status-${id}`);
-      if (statusBadge) {
-        if (node.online) {
-          statusBadge.className = "node-status-badge online";
-          statusBadge.querySelector(".status-text").textContent = "ONLINE";
-        } else {
-          statusBadge.className = "node-status-badge offline";
-          statusBadge.querySelector(".status-text").textContent = "OFFLINE";
-        }
+      if (node.online && node.state === "TX") {
+        activeChannels.add(node.channel_id || 1);
       }
 
-      // State pill
+      const statusBadge = document.getElementById(`badge-status-${id}`);
+      if (statusBadge) {
+        statusBadge.className = node.online ? "node-status-badge online" : "node-status-badge offline";
+        statusBadge.querySelector(".status-text").textContent = node.online ? "ONLINE" : "OFFLINE";
+      }
+
       const statePill = document.getElementById(`state-pill-${id}`);
       if (statePill) {
         let text = "CHỜ LỆNH";
@@ -123,13 +139,11 @@ function renderDashboard(data) {
         statePill.className = cls;
       }
 
-      // Frequency
       const freqElem = document.getElementById(`freq-${id}`);
       if (freqElem) {
         freqElem.textContent = `${Number(node.frequency).toFixed(3)} MHz (CH${node.channel_id || 1})`;
       }
 
-      // Đồng bộ ô chọn tần số OTA theo tần số thực tế đang thu thập
       const selectElem = document.getElementById(`select-freq-${id}`);
       if (selectElem && document.activeElement !== selectElem && node.frequency) {
         const currentFreqVal = Number(node.frequency).toFixed(3);
@@ -141,7 +155,6 @@ function renderDashboard(data) {
         }
       }
 
-      // RSSI & Signal Bars
       const rssiElem = document.getElementById(`rssi-${id}`);
       const barsElem = document.getElementById(`sig-bars-${id}`);
       if (rssiElem) {
@@ -154,19 +167,22 @@ function renderDashboard(data) {
         }
       }
 
-      // SNR
       const snrElem = document.getElementById(`snr-${id}`);
       if (snrElem) {
         snrElem.textContent = (node.online && node.rssi > -150) ? `${Number(node.snr).toFixed(1)} dB` : "-- dB";
       }
 
-      // Packets count
+      const pkts = node.packets || 0;
       const pktsElem = document.getElementById(`pkts-${id}`);
       if (pktsElem) {
-        pktsElem.textContent = `${node.packets || 0} / 600`;
+        pktsElem.textContent = `${pkts} / ${MAX_PACKETS_TARGET}`;
+      }
+      const progElem = document.getElementById(`prog-${id}`);
+      if (progElem) {
+        const pct = Math.min(100, (pkts * 100) / MAX_PACKETS_TARGET);
+        progElem.style.width = `${pct.toFixed(1)}%`;
       }
 
-      // OTA Confirmed status
       const otaBadge = document.getElementById(`ota-badge-${id}`);
       if (otaBadge) {
         if (node.cfg_confirmed || node.state === "TX") {
@@ -180,47 +196,245 @@ function renderDashboard(data) {
     });
   }
 
-  // 5. Render Recent Events Log
-  if (data.recent_events) {
-    const terminal = document.getElementById("terminal-body");
-    const autoscroll = document.getElementById("chk-autoscroll").checked;
-
-    terminal.innerHTML = "";
-    data.recent_events.forEach(ev => {
-      const line = document.createElement("div");
-      let typeClass = "sys";
-      let prefix = "[SYS]";
-
-      if (ev.type === "DATA") {
-        typeClass = "data";
-        prefix = `[DATA ${ev.node} #${ev.pkt_id}]`;
-      } else if (ev.type === "DOWNLINK") {
-        typeClass = "downlink";
-        prefix = "[DOWNLINK]";
-      } else if (ev.type === "CTRL") {
-        typeClass = "ctrl";
-        prefix = "[CONTROL]";
-      } else if (ev.type === "OTA") {
-        typeClass = "ota";
-        prefix = "[OTA CONFIG]";
-      }
-
-      line.className = `log-line ${typeClass}`;
-      let text = `${ev.time} ${prefix} ${ev.msg}`;
-      if (ev.type === "DATA") {
-        text += ` | ${Number(ev.freq).toFixed(3)}MHz | ${ev.size}B | RSSI:${ev.rssi} SNR:${Number(ev.snr).toFixed(1)}`;
-      }
-      line.textContent = text;
-      terminal.appendChild(line);
-    });
-
-    if (autoscroll) {
-      terminal.scrollTop = terminal.scrollHeight;
+  for (let ch = 1; ch <= 3; ch++) {
+    const hdrPill = document.getElementById(`hdr-ch${ch}`);
+    if (hdrPill) {
+      hdrPill.className = activeChannels.has(ch) ? "spec-pill active" : "spec-pill";
     }
+  }
+
+  if (data.recent_events) {
+    g_lastEvents = data.recent_events;
+    ingestScopeEvents(data.recent_events);
+    renderTerminal(data.recent_events);
   }
 }
 
-// ── Tác Vụ 1: Đổi Tên Phiên Đo Đạc (Session Renaming) ────────────────────────
+// ── Scope History & Canvas Rendering ──────────────────────────────────────
+function ingestScopeEvents(events) {
+  let added = false;
+  events.forEach(ev => {
+    if (ev.type !== "DATA") return;
+    const key = `${ev.time}_${ev.node}_${ev.pkt_id}_${ev.freq}`;
+    if (g_seenEventKeys.has(key)) return;
+    g_seenEventKeys.add(key);
+    if (g_seenEventKeys.size > 400) {
+      const first = g_seenEventKeys.values().next().value;
+      g_seenEventKeys.delete(first);
+    }
+
+    g_scopePoints.push({
+      time: ev.time,
+      node: ev.node,
+      chIdx: freqToChannelIndex(ev.freq),
+      rssi: Number(ev.rssi),
+      snr: Number(ev.snr),
+      pktId: ev.pkt_id
+    });
+    if (g_scopePoints.length > SCOPE_MAX_POINTS) {
+      g_scopePoints.shift();
+    }
+    added = true;
+  });
+
+  if (added || g_scopePoints.length === 0) {
+    drawScopeCanvas();
+  }
+}
+
+function resetScopeHistory() {
+  g_scopePoints.length = 0;
+  g_seenEventKeys.clear();
+  drawScopeCanvas();
+  showToast("Đã làm mới biểu đồ dao động ký RF.", "info");
+}
+
+function drawScopeCanvas() {
+  const canvas = document.getElementById("rf-telemetry-canvas");
+  if (!canvas) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  canvas.width = Math.floor(rect.width * dpr);
+  canvas.height = Math.floor(rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width;
+  const H = rect.height;
+  const padL = 112;
+  const padR = 18;
+  const plotW = W - padL - padR;
+
+  const hopTop = 16;
+  const hopH = 82;
+  const rssiTop = 116;
+  const rssiH = H - rssiTop - 18;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.font = "600 12px 'JetBrains Mono', monospace";
+
+  const chLabels = ["CH3 433.575", "CH2 433.375", "CH1 433.175"];
+  for (let lane = 0; lane < 3; lane++) {
+    const y = hopTop + (lane + 0.5) * (hopH / 3);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#1e293b";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(chLabels[lane], padL - 12, y);
+  }
+
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(padL, rssiTop - 10);
+  ctx.lineTo(W - padR, rssiTop - 10);
+  ctx.stroke();
+
+  const rssiLevels = [-30, -60, -90, -120];
+  const rssiY = (val) => {
+    const clamped = Math.max(-130, Math.min(-25, val));
+    return rssiTop + ((-25 - clamped) / 105) * rssiH;
+  };
+
+  rssiLevels.forEach(lvl => {
+    const y = rssiY(lvl);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${lvl} dBm`, padL - 12, y);
+  });
+
+  if (g_scopePoints.length === 0) {
+    ctx.fillStyle = "#475569";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Chờ dữ liệu gói tin LoRa (DATA) từ Gateway...", padL + plotW / 2, H / 2);
+    return;
+  }
+
+  const n = g_scopePoints.length;
+  const xAt = (idx) => {
+    if (n <= 1) return padL + plotW * 0.5;
+    return padL + (idx / (SCOPE_MAX_POINTS - 1)) * plotW;
+  };
+
+  ["A", "B", "C"].forEach(nodeId => {
+    const color = NODE_COLORS[nodeId];
+    const pts = [];
+    g_scopePoints.forEach((p, idx) => {
+      if (p.node === nodeId) pts.push({ ...p, idx });
+    });
+    if (pts.length === 0) return;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = xAt(p.idx);
+      const y = hopTop + (2 - p.chIdx + 0.5) * (hopH / 3);
+      if (i === 0) ctx.moveTo(x, y);
+      else {
+        const prevY = hopTop + (2 - pts[i - 1].chIdx + 0.5) * (hopH / 3);
+        ctx.lineTo(x, prevY);
+        ctx.lineTo(x, y);
+      }
+    });
+    ctx.stroke();
+
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = xAt(p.idx);
+      const y = rssiY(p.rssi);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+
+    pts.forEach(p => {
+      const x = xAt(p.idx);
+      const yHop = hopTop + (2 - p.chIdx + 0.5) * (hopH / 3);
+      const yRssi = rssiY(p.rssi);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, yHop, 4.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, yRssi, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  });
+}
+
+// ── Terminal Log Rendering & Filtering ────────────────────────────────────
+function setLogFilter(filterType, btn) {
+  g_logFilter = filterType;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderTerminal(g_lastEvents);
+}
+
+function renderTerminal(events) {
+  const terminal = document.getElementById("terminal-body");
+  if (!terminal) return;
+  const autoscroll = document.getElementById("chk-autoscroll")?.checked;
+
+  terminal.innerHTML = "";
+  events.forEach(ev => {
+    if (g_logFilter !== "ALL" && ev.type !== g_logFilter) return;
+
+    const line = document.createElement("div");
+    let typeClass = "sys";
+    let prefix = "[SYS]";
+
+    if (ev.type === "DATA") {
+      typeClass = "data";
+      prefix = `[DATA ${ev.node} #${ev.pkt_id}]`;
+    } else if (ev.type === "DOWNLINK") {
+      typeClass = "downlink";
+      prefix = "[DOWNLINK]";
+    } else if (ev.type === "CTRL") {
+      typeClass = "ctrl";
+      prefix = "[CONTROL]";
+    } else if (ev.type === "OTA") {
+      typeClass = "ota";
+      prefix = "[OTA CFG]";
+    }
+
+    line.className = `log-line ${typeClass}`;
+    let text = `${ev.time} ${prefix} ${ev.msg}`;
+    if (ev.type === "DATA") {
+      text += ` | ${Number(ev.freq).toFixed(3)}MHz | ${ev.size}B | RSSI:${ev.rssi} SNR:${Number(ev.snr).toFixed(1)}`;
+    }
+    line.textContent = text;
+    terminal.appendChild(line);
+  });
+
+  if (autoscroll) {
+    terminal.scrollTop = terminal.scrollHeight;
+  }
+}
+
+// ── REST API Actions ──────────────────────────────────────────────────────
 async function applySessionName() {
   const input = document.getElementById("session-name-input");
   const newName = input.value.trim();
@@ -237,7 +451,7 @@ async function applySessionName() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã đổi phiên đo thành công: "${newName}"`, "success");
+      showToast(`Đã đổi phiên đo: "${newName}"`, "success");
       g_currentSessionName = newName;
       document.getElementById("path-csv").textContent = `csv/${newName}.csv`;
       document.getElementById("path-txt").textContent = `logs/${newName}.txt`;
@@ -249,19 +463,16 @@ async function applySessionName() {
   }
 }
 
-// ── Tác Vụ 2: Kích Hoạt / Dừng Các Node Được Chọn (Multi-Node Trigger) ───────
 async function triggerSelectedNodes(action) {
   const checkedBoxes = document.querySelectorAll(".node-select-chk:checked");
   if (checkedBoxes.length === 0) {
-    showToast("Vui lòng tích chọn ít nhất 1 Node để phát!", "error");
+    showToast("Vui lòng tích chọn ít nhất 1 Node!", "error");
     return;
   }
-
   const selectedNodes = Array.from(checkedBoxes).map(cb => cb.value).join(",");
   await triggerNode(selectedNodes, action);
 }
 
-// ── Tác Vụ 3: Phát Lệnh Downlink Tới Node (START hoặc STOP) ─────────────────
 async function triggerNode(target, action) {
   try {
     const res = await fetch("/api/node/trigger", {
@@ -280,7 +491,6 @@ async function triggerNode(target, action) {
   }
 }
 
-// ── Tác Vụ 4: Cấu Hình Tần Số OTA (OTA Frequency Tuning) ───────────────────
 async function applyOtaConfig(node) {
   const select = document.getElementById(`select-freq-${node}`);
   const freq = parseFloat(select.value);
@@ -299,7 +509,7 @@ async function applyOtaConfig(node) {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi lệnh đổi tần số Node ${node} sang ${freq} MHz. Chờ xác nhận...`, "info");
+      showToast(`Đã gửi lệnh đổi tần số Node ${node} sang ${freq} MHz...`, "info");
     } else {
       showToast(`Lỗi cấu hình: ${data.message}`, "error");
     }
@@ -308,7 +518,6 @@ async function applyOtaConfig(node) {
   }
 }
 
-// ── Tác Vụ 5: Ping Kiểm Tra Online / Offline ────────────────────────────────
 async function pingNodes(target = "ALL") {
   try {
     const res = await fetch("/api/node/ping", {
@@ -318,26 +527,22 @@ async function pingNodes(target = "ALL") {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi yêu cầu Ping (${target}). Đang chờ phản hồi...`, "info");
+      showToast(`Đã gửi Ping (${target}). Đang chờ phản hồi...`, "info");
     }
   } catch (err) {
     showToast("Không thể gửi yêu cầu Ping!", "error");
   }
 }
 
-// ── Tác Vụ Chọn / Bỏ Chọn Tất Cả Checkbox ───────────────────────────────────
 function toggleSelectAllNodes(checked) {
-  const checkboxes = document.querySelectorAll(".node-select-chk");
-  checkboxes.forEach(cb => cb.checked = checked);
+  document.querySelectorAll(".node-select-chk").forEach(cb => cb.checked = checked);
 }
 
-// ── Xóa Nhật Ký Console ────────────────────────────────────────────────────
 function clearConsole() {
   document.getElementById("terminal-body").innerHTML = "";
   showToast("Đã xóa nhật ký giao diện.", "info");
 }
 
-// Khởi tạo các sự kiện khi tải trang
 document.addEventListener("DOMContentLoaded", () => {
   const sessionInput = document.getElementById("session-name-input");
   if (sessionInput) {
@@ -348,7 +553,38 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Bắt đầu chu kỳ thăm dò trạng thái mỗi 1 giây
+  window.addEventListener("resize", drawScopeCanvas);
+  if (window.location.search.includes("preview=1")) {
+    const sampleEvents = [];
+    const baseSec = 10;
+    for (let k = 0; k < 24; k++) {
+      const mm = String(Math.floor((baseSec + k * 2) / 60)).padStart(2, "0");
+      const ss = String((baseSec + k * 2) % 60).padStart(2, "0");
+      sampleEvents.push(
+        { time: `14:${mm}:${ss}`, type: "DATA", node: "A", pkt_id: 20 + k, freq: k > 15 ? 433.375 : 433.175, size: 74, rssi: -75 + (k % 3), snr: 9.2, msg: "OK" },
+        { time: `14:${mm}:${ss}`, type: "DATA", node: "B", pkt_id: 20 + k, freq: k > 10 ? 433.375 : 433.175, size: 74, rssi: -47 + (k % 2), snr: 9.5, msg: "OK" },
+        { time: `14:${mm}:${ss}`, type: "DATA", node: "C", pkt_id: 20 + k, freq: 433.575, size: 74, rssi: -96 + (k % 4), snr: 5.4, msg: "OK" }
+      );
+    }
+    renderDashboard({
+      gateway: {
+        uptime_sec: 142,
+        session_name: "A_B_C_433375",
+        total_packets: 144,
+        control_packets: 6,
+        total_crc_errors: 1,
+        channels: [{ packets: 52 }, { packets: 68 }, { packets: 24 }]
+      },
+      nodes: [
+        { id: "A", online: true, state: "TX", frequency: 433.375, channel_id: 2, rssi: -74, snr: 9.2, packets: 48, cfg_confirmed: true },
+        { id: "B", online: true, state: "TX", frequency: 433.375, channel_id: 2, rssi: -46, snr: 9.5, packets: 51, cfg_confirmed: true },
+        { id: "C", online: true, state: "TX", frequency: 433.575, channel_id: 3, rssi: -95, snr: 5.4, packets: 45, cfg_confirmed: true }
+      ],
+      recent_events: sampleEvents.slice(-14)
+    });
+    return;
+  }
+  drawScopeCanvas();
   fetchGatewayStatus();
   setInterval(fetchGatewayStatus, 1000);
 });

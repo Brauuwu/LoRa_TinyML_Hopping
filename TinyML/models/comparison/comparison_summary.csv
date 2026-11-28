@@ -1,0 +1,6 @@
+Model,Test_Accuracy,Test_Loss,Params,TFLite_Size_KB,Input_Type
+Baseline_FCNN,90.12,0.2947,1053,6.3,Flat
+1D_CNN,89.99,0.3015,2659,12.43,"Sequence (10,9)"
+GRU_RNN,90.61,0.2808,1619,-1.0,"Sequence (10,9)"
+Separable_1D_CNN,90.48,0.286,878,9.0,"Sequence (10,9)"
+ResNet_1D,90.07,0.2948,2339,14.79,"Sequence (10,9)"

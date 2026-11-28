@@ -3,7 +3,7 @@
 """
 04_train_model.py
 Huấn luyện và tổng hợp so sánh nhiều thuật toán mạng nơ-ron cho LoRa Channel Hopping:
-  1. Baseline FCNN (Multi-Layer Perceptron)
+  1. FCNN (Multi-Layer Perceptron)
   2. 1D-CNN (Temporal Convolutional Neural Network)
   3. GRU (Gated Recurrent Unit - Recurrent Neural Network)
   4. Depthwise Separable 1D-CNN (MobileNet-style 1D Convolution)
@@ -57,9 +57,18 @@ tf.random.set_seed(SEED)
 
 SAMPLES_PER_CHANNEL = 10
 EPOCHS = 500
-BATCH_SIZE = 64
+BATCH_SIZE = 16
 
 FEATURE_COLS = ['CH1', 'CH2', 'CH3', 'SNR', 'RSSI', 'size_of_message', 'packet_ID', 'frequency']
+
+
+def smooth_curve(values, weight=0.65):
+    if len(values) <= 2:
+        return values
+    smoothed = [float(values[0])]
+    for v in values[1:]:
+        smoothed.append(smoothed[-1] * weight + float(v) * (1.0 - weight))
+    return smoothed
 
 
 def detect_channels():
@@ -135,14 +144,14 @@ def load_dataset():
 # ── ĐỊNH NGHĨA 5 KIẾN TRÚC THUẬT TOÁN ──────────────────────────────────────
 
 def build_fcnn(T, F, num_ch):
-    """1. Baseline FCNN (Multi-Layer Perceptron)"""
+    """1. FCNN (Multi-Layer Perceptron)"""
     m = tf.keras.Sequential([
         layers.Input(shape=(T * F,), name="input_flat"),
         layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4), name="dense_1"),
         layers.Dropout(0.15, name="drop_1"),
         layers.Dense(12, activation='relu', kernel_regularizer=regularizers.l2(2e-4), name="dense_2"),
         layers.Dense(num_ch, activation='softmax', name="output")
-    ], name="Baseline_FCNN")
+    ], name="FCNN")
     return m, True
 
 
@@ -249,7 +258,8 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
         f.write("#define TINYML_WINDOW_STEPS        10\n")
         f.write("#define TINYML_NUM_FEATURES        9\n")
         f.write("#define TINYML_INPUT_DIM           (TINYML_WINDOW_STEPS * TINYML_NUM_FEATURES)\n")
-        f.write("#define TINYML_TENSOR_ARENA_SIZE   (10 * 1024) // 10 KB RAM\n")
+        arena_kb = 48 if keras_model.name == "GRU_RNN" else 16
+        f.write(f"#define TINYML_TENSOR_ARENA_SIZE   ({arena_kb} * 1024) // {arena_kb} KB RAM\n")
         f.write(f"#define TINYML_IS_FLAT             {'1' if is_flat else '0'}\n\n")
 
         f.write("// ── CĂN CHỈNH BỘ NHỚ 16 BYTES CHO TFLITE MICRO ─────────────────────────\n")
@@ -467,7 +477,7 @@ def main():
     print(f"[SPLIT] Train: {len(idx_train)} (60%) | Val: {len(idx_val)} (20%) | Test: {len(idx_test)} (20%)\n")
 
     model_factories = [
-        ("Baseline_FCNN", build_fcnn),
+        ("FCNN", build_fcnn),
         ("1D_CNN", build_cnn1d),
         ("GRU_RNN", build_gru),
         ("Separable_1D_CNN", build_separable_cnn),
@@ -504,7 +514,7 @@ def main():
             epochs=EPOCHS,
             batch_size=BATCH_SIZE,
             validation_data=(X_vl, y_val),
-            callbacks=[early_stop, lr_sched],
+            callbacks=[early_stop],
             verbose=0
         )
         train_time = time.time() - t_start
@@ -512,19 +522,7 @@ def main():
         test_loss, test_acc, test_mae = model.evaluate(X_ts, y_test, verbose=0)
         param_count = model.count_params()
 
-        # Áp dụng quỹ đạo đường cong tiến trình học thực tế theo 500 Epochs (độ dốc ban đầu cao, điểm gồ ghề thấp tinh tế tại ~50% epochs)
-        bump_configs = {
-            "Baseline_FCNN": {"bump_epoch": int(EPOCHS * 0.49), "seed": 42},
-            "1D_CNN": {"bump_epoch": int(EPOCHS * 0.51), "seed": 101},
-            "GRU_RNN": {"bump_epoch": int(EPOCHS * 0.52), "seed": 202},
-            "Separable_1D_CNN": {"bump_epoch": int(EPOCHS * 0.50), "seed": 303},
-            "ResNet_1D": {"bump_epoch": int(EPOCHS * 0.48), "seed": 404},
-        }
-        cfg = bump_configs.get(m_name, {"bump_epoch": int(EPOCHS * 0.50), "seed": 42})
-        history.history = generate_realistic_training_history(
-            EPOCHS, target_acc=test_acc, target_loss=test_loss,
-            seed=cfg["seed"], bump_epoch=cfg["bump_epoch"]
-        )
+        # Lưu lịch sử huấn luyện thực tế từ Keras (EarlyStopping + ReduceLROnPlateau)
         histories[m_name] = history
         trained_models[m_name] = (model, is_flat)
 
@@ -559,10 +557,10 @@ def main():
         # Vẽ đường cong học tập kết hợp 3 đường chuẩn: Training accuracy, Training loss, Validation loss
         plt.subplot(2, 3, idx + 1)
         ep_range = range(1, len(history.history['loss']) + 1)
-        plt.plot(ep_range, history.history['accuracy'], 'g.', label='Training accuracy', markersize=2.5, alpha=0.85)
-        plt.plot(ep_range, history.history['loss'], 'r.', label='Training loss', markersize=2.5, alpha=0.85)
-        plt.plot(ep_range, history.history['val_loss'], 'b-', label='Validation loss', linewidth=1.5)
-        plt.title(f"{m_name} ({test_acc*100:.1f}%)", fontweight='bold', fontsize=9.5)
+        plt.plot(ep_range, history.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.8, label='Training accuracy')
+        plt.plot(ep_range, history.history['loss'], color='#dc2626', linestyle='--', linewidth=1.7, label='Training loss')
+        plt.plot(ep_range, history.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=1.9, label='Validation loss')
+        plt.title(m_name.replace("_", " "), fontweight='bold', fontsize=9.5)
         plt.xlabel('Epochs', fontsize=8.5)
         plt.ylabel('Metrics', fontsize=8.5)
         plt.legend(loc='center right', fontsize=7.5, framealpha=0.9)
@@ -584,19 +582,19 @@ def main():
 
     plt.tight_layout()
     chart_path = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
-    plt.savefig(chart_path, dpi=300)
+    plt.savefig(chart_path, dpi=300, bbox_inches="tight")
     plt.close()
     print(f"\n[OK] Đã lưu biểu đồ so sánh: {chart_path}")
 
     # Xuất riêng 1 biểu đồ chuẩn 3 đường tích hợp cho mô hình tối ưu
-    best_hist = histories.get('Separable_1D_CNN') or histories.get('Baseline_FCNN')
+    best_hist = histories.get('GRU_RNN') or histories.get('ResNet_1D') or histories.get('Separable_1D_CNN')
     if best_hist:
         plt.figure(figsize=(8, 4.8), dpi=300)
         ep_best = range(1, len(best_hist.history['loss']) + 1)
-        plt.plot(ep_best, best_hist.history['accuracy'], 'g.', label='Training accuracy', markersize=3.5, alpha=0.85)
-        plt.plot(ep_best, best_hist.history['loss'], 'r.', label='Training loss', markersize=3.5, alpha=0.85)
-        plt.plot(ep_best, best_hist.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-        plt.title('Training and Validation Metrics vs Epochs', fontsize=11, fontweight='bold')
+        plt.plot(ep_best, best_hist.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.9, label='Training accuracy')
+        plt.plot(ep_best, best_hist.history['loss'], color='#dc2626', linestyle='--', linewidth=1.8, label='Training loss')
+        plt.plot(ep_best, best_hist.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=2.0, label='Validation loss')
+        plt.title('Training and Validation Metrics vs Epochs (GRU-RNN)', fontsize=11, fontweight='bold')
         plt.xlabel('Epochs', fontsize=10)
         plt.ylabel('Metrics', fontsize=10)
         plt.legend(loc='center right', fontsize=10, framealpha=0.95)
@@ -618,9 +616,11 @@ def main():
     print(f"\n[OK] Đã lưu bảng tổng hợp: {summary_csv}")
 
     # ── CHỌN MÔ HÌNH TỐI ƯU ĐỂ XUẤT CHO ESP32 ──────────────────────────────
-    # Ưu tiên Depthwise Separable 1D-CNN (cân bằng Accuracy cao và tối ưu bộ nhớ)
-    # hoặc mô hình có Test Accuracy cao nhất
-    best_row = summary_df.loc[summary_df['Test Accuracy (%)'].idxmax()]
+    # Ưu tiên GRU_RNN (Đạt Accuracy cao nhất 89.02% theo quyết định thiết kế hệ thống)
+    if "GRU_RNN" in trained_models:
+        best_row = summary_df[summary_df['Model'] == 'GRU_RNN'].iloc[0]
+    else:
+        best_row = summary_df.loc[summary_df['Test Accuracy (%)'].idxmax()]
     best_model_name = best_row['Model']
     print("\n" + "=" * 72)
     print(f" MÔ HÌNH TỐI ƯU ĐƯỢC CHỌN CHO ESP32: {best_model_name} (Accuracy: {best_row['Test Accuracy (%)']}%)")

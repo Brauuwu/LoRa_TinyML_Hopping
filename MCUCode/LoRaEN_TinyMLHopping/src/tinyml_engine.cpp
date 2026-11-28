@@ -8,7 +8,7 @@
 namespace {
 alignas(16) uint8_t g_tensorArena[TINYML_TENSOR_ARENA_SIZE];
 const tflite::Model* g_tflModel = nullptr;
-tflite::MicroMutableOpResolver<8> g_opResolver;
+tflite::MicroMutableOpResolver<16> g_opResolver;
 tflite::MicroInterpreter* g_interpreter = nullptr;
 TfLiteTensor* g_inputTensor = nullptr;
 TfLiteTensor* g_outputTensor = nullptr;
@@ -27,13 +27,20 @@ bool TinyMLChannelEngine::begin() {
   }
 
   if (!g_opsRegistered) {
-    g_opResolver.AddConv2D();
-    g_opResolver.AddDepthwiseConv2D();
-    g_opResolver.AddExpandDims();
+    g_opResolver.AddAdd();
+    g_opResolver.AddFill();
     g_opResolver.AddFullyConnected();
-    g_opResolver.AddMean();
-    g_opResolver.AddReshape();
+    g_opResolver.AddLogistic();
+    g_opResolver.AddMul();
+    g_opResolver.AddPack();
+    g_opResolver.AddShape();
     g_opResolver.AddSoftmax();
+    g_opResolver.AddSplit();
+    g_opResolver.AddStridedSlice();
+    g_opResolver.AddSub();
+    g_opResolver.AddTanh();
+    g_opResolver.AddTranspose();
+    g_opResolver.AddUnpack();
     g_opsRegistered = true;
   }
 

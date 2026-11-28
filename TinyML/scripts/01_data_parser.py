@@ -149,7 +149,7 @@ def resolve_directories(input_arg=None, output_arg=None):
         input_dir = os.path.abspath(input_arg)
     else:
         candidates = [
-            os.path.join(script_dir, "../data/logs"),
+            os.path.join(script_dir, "logs"),
             os.path.join(os.getcwd(), "TinyML/data/logs"),
             os.path.join(os.getcwd(), "data/logs"),
             os.path.join(os.getcwd(), "logs"),
@@ -172,7 +172,7 @@ def resolve_directories(input_arg=None, output_arg=None):
         elif os.path.basename(input_dir) == "logs":
             output_dir = os.path.join(parent, "csv")
         else:
-            output_dir = os.path.join(script_dir, "../data/parsed")
+            output_dir = os.path.join(script_dir, "../data/formattedCSV")
 
     return input_dir, output_dir
 

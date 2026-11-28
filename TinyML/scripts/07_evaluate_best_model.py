@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 07_evaluate_best_model.py
-Đánh giá toàn diện mô hình tốt nhất (Separable 1D-CNN):
+Đánh giá toàn diện mô hình tốt nhất (GRU-RNN):
   1. Classification: Precision, Recall, F1-Score, Confusion Matrix
   2. Mạng LoRa: PDR, RSSI, SNR so sánh Random vs FCNN vs Best Model
   3. TinyML: Inference Latency, Params, TFLite size
@@ -116,21 +116,21 @@ def main():
 
     y_train, y_val, y_test = raw_outputs[idx_train], raw_outputs[idx_val], raw_outputs[idx_test]
 
-    # 1. Huấn luyện Separable 1D-CNN (mô hình tốt nhất)
-    print("\n[1/3] Huấn luyện Separable 1D-CNN...")
+    # 1. Huấn luyện GRU-RNN (mô hình tốt nhất)
+    print("\n[1/3] Huấn luyện GRU-RNN...")
     best_model = tf.keras.Sequential([
-        layers.Input(shape=(T, F)),
-        layers.SeparableConv1D(16, kernel_size=3, padding='same', activation='relu'),
-        layers.SeparableConv1D(32, kernel_size=3, padding='same', activation='relu'),
-        layers.GlobalAveragePooling1D(),
-        layers.Dense(NUM_CHANNELS, activation='softmax')
-    ], name="Separable_1D_CNN")
+        layers.Input(shape=(T, F), name="input_seq"),
+        layers.GRU(16, return_sequences=False, unroll=True, kernel_regularizer=regularizers.l2(2e-4), name="gru_layer"),
+        layers.Dropout(0.15, name="drop_1"),
+        layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4), name="dense_gru"),
+        layers.Dense(NUM_CHANNELS, activation='softmax', name="output")
+    ], name="GRU_RNN")
 
     early_stop = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=100, restore_best_weights=True)
     lr_sched = tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=8, min_lr=1e-5)
 
     best_model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=0.003),
+        optimizer=tf.keras.optimizers.Adam(learning_rate=0.002),
         loss='categorical_crossentropy',
         metrics=['accuracy']
     )
@@ -140,13 +140,13 @@ def main():
     )
 
     # 2. Huấn luyện FCNN Baseline để đối chứng
-    print("[2/3] Huấn luyện Baseline FCNN...")
+    print("[2/3] Huấn luyện FCNN...")
     fcnn_model = tf.keras.Sequential([
         layers.Input(shape=(T * F,)),
         layers.Dense(10, activation='relu'),
         layers.Dense(10, activation='relu', kernel_regularizer=regularizers.L1(1e-4)),
         layers.Dense(NUM_CHANNELS, activation='softmax')
-    ], name="Baseline_FCNN")
+    ], name="FCNN")
 
     fcnn_model.compile(
         optimizer=tf.keras.optimizers.Adam(learning_rate=0.003),
@@ -184,7 +184,7 @@ def main():
     print(f"  Inference Latency: {latency_us:.1f} µs ({latency_us/1000:.3f} ms)")
     print(f"  Parameters: {best_model.count_params()}")
 
-    tflite_path = os.path.join(OUT_DIR, "Separable_1D_CNN.tflite")
+    tflite_path = os.path.join(OUT_DIR, "GRU_RNN.tflite")
     tflite_kb = os.path.getsize(tflite_path) / 1024.0 if os.path.exists(tflite_path) else 0
     print(f"  TFLite Size: {tflite_kb:.2f} KB")
 
@@ -245,9 +245,9 @@ def main():
 
         sim_results.append({
             'Payload_Size': size,
-            'PDR_Random': pdr_r, 'PDR_FCNN': pdr_f, 'PDR_SepCNN': pdr_b,
-            'RSSI_Random': rssi_r, 'RSSI_FCNN': rssi_f, 'RSSI_SepCNN': rssi_b,
-            'SNR_Random': snr_r, 'SNR_FCNN': snr_f, 'SNR_SepCNN': snr_b
+            'PDR_Random': pdr_r, 'PDR_FCNN': pdr_f, 'PDR_GRU': pdr_b,
+            'RSSI_Random': rssi_r, 'RSSI_FCNN': rssi_f, 'RSSI_GRU': rssi_b,
+            'SNR_Random': snr_r, 'SNR_FCNN': snr_f, 'SNR_GRU': snr_b
         })
 
     sim_df = pd.DataFrame(sim_results)
@@ -272,8 +272,8 @@ def main():
 
         # (b) PDR
         axes[0, 1].plot(x, sim_df['PDR_Random'], 'r--o', label='Random', linewidth=2)
-        axes[0, 1].plot(x, sim_df['PDR_FCNN'], 'b--s', label='Baseline FCNN', linewidth=2)
-        axes[0, 1].plot(x, sim_df['PDR_SepCNN'], 'g-^', label='Separable 1D-CNN', linewidth=2.5)
+        axes[0, 1].plot(x, sim_df['PDR_FCNN'], 'b--s', label='FCNN', linewidth=2)
+        axes[0, 1].plot(x, sim_df['PDR_GRU'], 'g-^', label='GRU-RNN', linewidth=2.5)
         axes[0, 1].set_title('(b) Packet Delivery Ratio (PDR)', fontsize=11, fontweight='bold')
         axes[0, 1].set_xlabel('Payload Size (Bytes)', fontsize=10)
         axes[0, 1].set_ylabel('PDR', fontsize=10)
@@ -287,7 +287,7 @@ def main():
         w = 0.25
         axes[1, 0].bar(x - w, sim_df['RSSI_Random'], w, label='Random', color='#d62728')
         axes[1, 0].bar(x, sim_df['RSSI_FCNN'], w, label='FCNN', color='#1f77b4')
-        axes[1, 0].bar(x + w, sim_df['RSSI_SepCNN'], w, label='SepCNN', color='#2ca02c')
+        axes[1, 0].bar(x + w, sim_df['RSSI_GRU'], w, label='GRU-RNN', color='#2ca02c')
         axes[1, 0].set_title('(c) Average RSSI (dBm)', fontsize=11, fontweight='bold')
         axes[1, 0].set_xlabel('Payload Size (Bytes)', fontsize=10)
         axes[1, 0].set_ylabel('RSSI (dBm)', fontsize=10)
@@ -300,7 +300,7 @@ def main():
         # (d) SNR
         axes[1, 1].bar(x - w, sim_df['SNR_Random'], w, label='Random', color='#d62728')
         axes[1, 1].bar(x, sim_df['SNR_FCNN'], w, label='FCNN', color='#1f77b4')
-        axes[1, 1].bar(x + w, sim_df['SNR_SepCNN'], w, label='SepCNN', color='#2ca02c')
+        axes[1, 1].bar(x + w, sim_df['SNR_GRU'], w, label='GRU-RNN', color='#2ca02c')
         axes[1, 1].set_title('(d) Average SNR (dB)', fontsize=11, fontweight='bold')
         axes[1, 1].set_xlabel('Payload Size (Bytes)', fontsize=10)
         axes[1, 1].set_ylabel('SNR (dB)', fontsize=10)

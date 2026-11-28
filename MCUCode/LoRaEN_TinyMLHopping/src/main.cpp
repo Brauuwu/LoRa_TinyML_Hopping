@@ -1,7 +1,7 @@
 /*
  * LoRa End-Node with Real TinyML Channel Hopping (ESP32 + Ra-02 + OLED)
  * -------------------------------------------------------------------------
- * - TFLite Micro (Separable_1D_CNN FlatBuffer, 8856 bytes) via TinyMLChannelEngine
+ * - TFLite Micro (GRU_RNN FlatBuffer) via TinyMLChannelEngine
  * - Dual-Core FreeRTOS SMP (Core 0: Real-Time RF + ACK, Core 1: TinyML/Sensor/OLED)
  * - Closed-loop Gateway ACK parsing: "ACK:<Node>:<PktID>:<RSSI>:<SNR>"
  * - Feature alignment: W = 10 steps x 9 features (rolling_loss_10, Z-score O(1))
@@ -21,10 +21,13 @@
 
 // ── Node & Experiment Configuration ─────────────────────────────────────────
 #define NODE_ID               'A'    // 'A', 'B', or 'C'
+#define DEFAULT_CHANNEL_IDX   ((NODE_ID == 'A') ? 0 : ((NODE_ID == 'B') ? 1 : 2))
 #define DEFAULT_HOPPING_MODE   2     // 0: Fixed, 1: Random, 2: TinyML
-#define PAYLOAD_SIZE          30     // Fixed standard payload size (bytes: 30..250)
+#define PAYLOAD_SIZE          30     // Default payload size (bytes)
+static const uint8_t PAYLOAD_SIZES[6] = {30, 74, 118, 162, 206, 250};
+#define MAX_EXPERIMENT_PACKETS 1000  // Maximum packets per evaluation session
 #define TX_INTERVAL_MS      3000     // Base TX period (ms) + 0..500 ms jitter
-#define ACK_TIMEOUT_MS      1000     // Closed-loop ACK wait window (ms)
+#define ACK_TIMEOUT_MS      1500     // Closed-loop ACK wait window (ms)
 
 // ── Hardware Pin Mapping (ESP32 DevKit V1) ──────────────────────────────────
 #define LORA_MOSI             27
@@ -43,7 +46,8 @@
 
 enum NodeState {
   STATE_WAIT_CMD = 0,
-  STATE_TRANSMITTING = 1
+  STATE_TRANSMITTING = 1,
+  STATE_FINISHED = 2
 };
 
 // ── LoRa PHY Parameters (Synced with 3-channel Gateway CM4) ─────────────────
@@ -96,11 +100,12 @@ TaskHandle_t hTinyMLTask = nullptr;
 volatile NodeState g_nodeState = STATE_WAIT_CMD;
 volatile bool g_resetSeqRequested = false;
 volatile int g_hoppingMode = DEFAULT_HOPPING_MODE;
-int g_currentChannel = 0;
-float g_currentFreq = CHANNELS[0];
+int g_currentChannel = DEFAULT_CHANNEL_IDX;
+float g_currentFreq = CHANNELS[DEFAULT_CHANNEL_IDX];
 uint32_t g_packetCount = 0;
 uint32_t g_ackCount = 0;
 uint32_t g_hopCount = 0;
+uint32_t g_packetsOnChannel = 0;
 uint64_t g_totalInferUs = 0;
 uint32_t g_inferSamples = 0;
 double g_sumRssi = 0.0;
@@ -127,6 +132,7 @@ void resetTelemetryStats() {
   g_packetCount = 0;
   g_ackCount = 0;
   g_hopCount = 0;
+  g_packetsOnChannel = 0;
   g_totalInferUs = 0;
   g_inferSamples = 0;
   g_sumRssi = 0.0;
@@ -204,6 +210,7 @@ void pushObservation(bool ackOk, float rssiVal, float snrVal, float payloadSz, i
       (g_historyCount > 0) ? (lossSum / (float)g_historyCount) : 0.0f;
 
   g_packetCount++;
+  g_packetsOnChannel++;
   g_lastAckOk = ackOk;
   if (ackOk) {
     g_ackCount++;
@@ -221,17 +228,19 @@ void pushObservation(bool ackOk, float rssiVal, float snrVal, float payloadSz, i
 
 bool parseAckMessage(const String& msg, uint32_t expectedSeq, float& outRssi, float& outSnr) {
   // Expected format: "ACK:<Node>:<PktID>:<RSSI>:<SNR>"
-  if (!msg.startsWith("ACK:")) return false;
-  int p1 = msg.indexOf(':', 4);
-  if (p1 < 0 || msg.charAt(4) != NODE_ID) return false;
-  int p2 = msg.indexOf(':', p1 + 1);
+  String clean = msg;
+  clean.trim();
+  if (!clean.startsWith("ACK:")) return false;
+  int p1 = clean.indexOf(':', 4);
+  if (p1 < 0 || clean.charAt(4) != NODE_ID) return false;
+  int p2 = clean.indexOf(':', p1 + 1);
   if (p2 < 0) return false;
-  uint32_t pktId = (uint32_t)msg.substring(p1 + 1, p2).toInt();
+  uint32_t pktId = (uint32_t)clean.substring(p1 + 1, p2).toInt();
   if (pktId != expectedSeq) return false;
-  int p3 = msg.indexOf(':', p2 + 1);
+  int p3 = clean.indexOf(':', p2 + 1);
   if (p3 < 0) return false;
-  outRssi = msg.substring(p2 + 1, p3).toFloat();
-  outSnr = msg.substring(p3 + 1).toFloat();
+  outRssi = clean.substring(p2 + 1, p3).toFloat();
+  outSnr = clean.substring(p3 + 1).toFloat();
   return true;
 }
 
@@ -292,7 +301,8 @@ void handleDownlinkCommand(const String& rxData) {
       target = payload.substring(colon + 1);
     }
     if (isTargetMatched(target, NODE_ID)) {
-      const char* stateStr = (g_nodeState == STATE_WAIT_CMD) ? "WAIT" : "TX";
+      const char* stateStr = (g_nodeState == STATE_WAIT_CMD) ? "WAIT" :
+                             (g_nodeState == STATE_TRANSMITTING) ? "TX" : "FINISHED";
       char pongMsg[64];
       snprintf(pongMsg, sizeof(pongMsg), "CTRL:PONG:%c:%d:%.3f:%s",
                NODE_ID, g_currentChannel + 1, g_currentFreq, stateStr);
@@ -413,7 +423,7 @@ void vTaskLoRaRadio(void* pvParameters) {
       int nextCh = g_currentChannel;
 
       if (mode == 0) {
-        nextCh = 0;
+        nextCh = DEFAULT_CHANNEL_IDX;
       } else if (mode == 1) {
         nextCh = (int)random(0, TINYML_NUM_CHANNELS);
       } else {
@@ -430,6 +440,7 @@ void vTaskLoRaRadio(void* pvParameters) {
         radio.setFrequency(g_currentFreq);
         xSemaphoreTake(xHistoryMutex, portMAX_DELAY);
         g_hopCount++;
+        g_packetsOnChannel = 0;
         xSemaphoreGive(xHistoryMutex);
       }
 
@@ -440,24 +451,27 @@ void vTaskLoRaRadio(void* pvParameters) {
       payload[3] = job.size;
 
       radio.clearDio0Action();
+      radio.standby();
       digitalWrite(LED_PIN, HIGH);
       unsigned long tTx = millis();
       int txState = radio.transmit(payload, job.size);
       unsigned long airTime = millis() - tTx;
-      digitalWrite(LED_PIN, LOW);
 
       bool ackReceived = false;
       float ackRssi = -120.0f;
       float ackSnr = -20.0f;
 
       if (txState == RADIOLIB_ERR_NONE) {
+        // Switch immediately to RX before LED/logging so no ACK preamble is missed
         g_rxDoneFlag = false;
         radio.setDio0Action(onLoRaDio0, RISING);
         int rxStart = radio.startReceive();
+        digitalWrite(LED_PIN, LOW);
+
         if (rxStart == RADIOLIB_ERR_NONE) {
           unsigned long waitStart = millis();
           while (millis() - waitStart < ACK_TIMEOUT_MS) {
-            if (g_rxDoneFlag) {
+            if (g_rxDoneFlag || digitalRead(LORA_DIO0) == HIGH) {
               g_rxDoneFlag = false;
               String rxMsg;
               int rxState = radio.readData(rxMsg);
@@ -473,9 +487,11 @@ void vTaskLoRaRadio(void* pvParameters) {
               }
               radio.startReceive();
             }
-            vTaskDelay(pdMS_TO_TICKS(5));
+            vTaskDelay(pdMS_TO_TICKS(1));
           }
         }
+      } else {
+        digitalWrite(LED_PIN, LOW);
       }
 
       // Keep listening continuously after TX+ACK for Gateway CMD:STOP / CMD:PING
@@ -508,6 +524,16 @@ void vTaskLoRaRadio(void* pvParameters) {
       if (job.seq % 20 == 0) {
         printSummaryReport();
       }
+
+      if (job.seq >= MAX_EXPERIMENT_PACKETS) {
+        g_nodeState = STATE_FINISHED;
+        printSummaryReport();
+        Serial.printf("[EXPERIMENT] >>> REACHED %u PACKETS -> FINISHED! <<<\n", MAX_EXPERIMENT_PACKETS);
+        char doneMsg[64];
+        snprintf(doneMsg, sizeof(doneMsg), "CTRL:ACK:DONE:%c", NODE_ID);
+        vTaskDelay(pdMS_TO_TICKS(random(50, 150)));
+        sendControlResponse(doneMsg);
+      }
     }
   }
 }
@@ -521,14 +547,17 @@ void vTaskTinyML(void* pvParameters) {
 
     xSemaphoreTake(xHistoryMutex, portMAX_DELAY);
     int cnt = g_historyCount;
+    int curCh = g_currentChannel;
+    uint32_t consecLoss = g_consecutiveLoss;
+    uint32_t pktsOnCh = g_packetsOnChannel;
     int startIdx = TINYML_WINDOW_STEPS - cnt;
     for (int step = 0; step < TINYML_WINDOW_STEPS; step++) {
-      if (step < startIdx) {
+      if (cnt == 0) {
         for (int f = 0; f < TINYML_NUM_FEATURES; f++) {
           localMatrix[step][f] = SCALER_MEAN[f];
         }
       } else {
-        int b = step - startIdx;
+        int b = (step < startIdx) ? 0 : (step - startIdx);
         localMatrix[step][0] = g_historyBuffer[b].is_loss;
         localMatrix[step][1] = g_historyBuffer[b].rssi;
         localMatrix[step][2] = g_historyBuffer[b].snr;
@@ -544,6 +573,19 @@ void vTaskTinyML(void* pvParameters) {
 
     HopDecision dec;
     dec.targetChannel = tinymlEngine.predict(localMatrix, dec.probs, dec.inferUs);
+
+    // Hysteresis + hop cooldown: ignore single transient loss and avoid ping-ponging right after a hop
+    if (consecLoss < 2 || pktsOnCh < 2) {
+      dec.targetChannel = curCh;
+    } else if (dec.targetChannel == curCh) {
+      int bestAlt = (curCh + 1) % TINYML_NUM_CHANNELS;
+      for (int c = 0; c < TINYML_NUM_CHANNELS; c++) {
+        if (c != curCh && dec.probs[c] > dec.probs[bestAlt]) {
+          bestAlt = c;
+        }
+      }
+      dec.targetChannel = bestAlt;
+    }
 
     xSemaphoreTake(xHistoryMutex, portMAX_DELAY);
     g_lastInferUs = dec.inferUs;
@@ -616,7 +658,7 @@ void vTaskSensorApp(void* pvParameters) {
         while (digitalRead(BOOT_PIN) == LOW) {
           vTaskDelay(pdMS_TO_TICKS(10));
         }
-        if (g_nodeState == STATE_WAIT_CMD) {
+        if (g_nodeState == STATE_WAIT_CMD || g_nodeState == STATE_FINISHED) {
           resetTelemetryStats();
           xQueueReset(xTxQueue);
           seqCounter = 0;
@@ -634,16 +676,18 @@ void vTaskSensorApp(void* pvParameters) {
       }
     }
 
-    if (g_nodeState == STATE_TRANSMITTING) {
+    if (g_nodeState == STATE_TRANSMITTING && seqCounter < MAX_EXPERIMENT_PACKETS) {
       unsigned long now = millis();
-      if (now - lastTx >= nextDelay) {
+      if (now - lastTx >= nextDelay && uxQueueMessagesWaiting(xTxQueue) == 0) {
         lastTx = now;
         nextDelay = TX_INTERVAL_MS + (unsigned long)random(0, 500);
         seqCounter++;
 
         TxJob job;
         job.seq = seqCounter;
-        job.size = PAYLOAD_SIZE;
+        int tierIdx = (int)((seqCounter - 1) / 167);
+        if (tierIdx > 5) tierIdx = 5;
+        job.size = PAYLOAD_SIZES[tierIdx];
         xQueueSend(xTxQueue, &job, 0);
       }
     }
@@ -695,23 +739,36 @@ void vTaskDisplayUI(void* pvParameters) {
         display.println(">> CHO LENH START <<");
         display.setCursor(0, 53);
         display.println("Hoac bam nut BOOT");
+      } else if (st == STATE_FINISHED) {
+        display.printf("NODE %c - %s", NODE_ID, modeName);
+        display.setCursor(102, 2);
+        display.printf("DONE");
+
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 14);
+        display.printf("HOAN THANH %u GOI!", MAX_EXPERIMENT_PACKETS);
+        display.setCursor(0, 25);
+        display.printf("TX  : %lu / %u", (unsigned long)tx, MAX_EXPERIMENT_PACKETS);
+        display.setCursor(0, 36);
+        display.printf("Hops: %lu lan", (unsigned long)hops);
+        display.setCursor(0, 47);
+        display.printf("Inf : %lu us", infUs);
+        display.setCursor(0, 56);
+        display.printf("Bam BOOT de chay lai");
       } else {
-        float pdr = (tx > 0) ? (100.0f * (float)ack / (float)tx) : 100.0f;
         display.printf("NODE %c - %s", NODE_ID, modeName);
         display.setCursor(102, 2);
         display.printf("CH%d", ch + 1);
 
         display.setTextColor(SSD1306_WHITE);
-        display.setCursor(0, 14);
-        display.printf("%.3fMHz | Hops:%lu", freq, (unsigned long)hops);
-        display.setCursor(0, 24);
-        display.printf("Pkt:#%lu %s", (unsigned long)tx, ackOk ? "ACK" : "LOSS");
-        display.setCursor(0, 34);
-        display.printf("PDR:%.1f%% (%lu/%lu)", pdr, (unsigned long)ack, (unsigned long)tx);
-        display.setCursor(0, 44);
-        display.printf("R:%.0fdBm S:%.1fdB", rssi, snr);
-        display.setCursor(0, 54);
-        display.printf("Inf:%lu us", infUs);
+        display.setCursor(0, 15);
+        display.printf("Freq: %.3f MHz", freq);
+        display.setCursor(0, 27);
+        display.printf("TX  : %lu / %u", (unsigned long)tx, MAX_EXPERIMENT_PACKETS);
+        display.setCursor(0, 39);
+        display.printf("Hops: %lu lan", (unsigned long)hops);
+        display.setCursor(0, 51);
+        display.printf("Inf : %lu us", infUs);
       }
       display.display();
     }
@@ -747,6 +804,15 @@ void setup() {
 
   if (!tinymlEngine.begin()) {
     Serial.println("[ERROR] TinyML Engine init failed!");
+    if (oledOk) {
+      display.clearDisplay();
+      display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 5);
+      display.printf("TinyML Node [%c]\n", NODE_ID);
+      display.println("ERROR: TFLM Failed!");
+      display.println("Check Arena/Ops.");
+      display.display();
+    }
     while (true) { delay(1000); }
   }
 
@@ -755,6 +821,15 @@ void setup() {
                           LORA_SYNC_WORD, LORA_POWER, LORA_PREAMBLE);
   if (state != RADIOLIB_ERR_NONE) {
     Serial.printf("[ERROR] SX1278 Init Failed! Code: %d\n", state);
+    if (oledOk) {
+      display.clearDisplay();
+      display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 5);
+      display.printf("TinyML Node [%c]\n", NODE_ID);
+      display.println("ERROR: SX1278 Fail!");
+      display.printf("Code: %d\n", state);
+      display.display();
+    }
     while (true) { delay(1000); }
   }
 
@@ -766,8 +841,8 @@ void setup() {
 
   xTaskCreatePinnedToCore(vTaskLoRaRadio, "LoRaRadio", 4096, nullptr, 3, nullptr, 0);
   xTaskCreatePinnedToCore(vTaskTinyML,    "TinyML",    8192, nullptr, 2, &hTinyMLTask, 1);
-  xTaskCreatePinnedToCore(vTaskSensorApp, "SensorApp", 2048, nullptr, 1, nullptr, 1);
-  xTaskCreatePinnedToCore(vTaskDisplayUI, "DisplayUI", 3072, nullptr, 0, nullptr, 1);
+  xTaskCreatePinnedToCore(vTaskSensorApp, "SensorApp", 4096, nullptr, 1, nullptr, 1);
+  xTaskCreatePinnedToCore(vTaskDisplayUI, "DisplayUI", 4096, nullptr, 0, nullptr, 1);
 }
 
 void loop() {

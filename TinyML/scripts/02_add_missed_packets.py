@@ -16,7 +16,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-INPUT_DIR = os.path.join(os.path.dirname(__file__), "../data/parsed")
+INPUT_DIR = os.path.join(os.path.dirname(__file__), "../data/formattedCSV")
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "../data/imputed")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)

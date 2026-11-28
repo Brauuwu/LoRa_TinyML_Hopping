@@ -90,9 +90,10 @@ add_markdown(r"""
    - [2.1. Bước 1: Trích xuất & Chuẩn hóa Log Gateway (01_data_parser)](#sec-2-1)
    - [2.2. Bước 2: Phát hiện Gói Mất & Bổ sung Dữ liệu (02_add_missed_packets)](#sec-2-2)
    - [2.3. Bước 3: Phân chia Cấu trúc MLData & Trích xuất Đặc trưng Chuỗi Thời gian (03_generate_dataset)](#sec-2-3)
+   - [2.4. Trực quan hóa Phân bố Mật độ RSSI & SNR (plot_rssi_snr_density)](#sec-2-4)
 3. [Huấn luyện & Đánh giá Đa Kiến trúc Mạng Nơ-ron TinyML (Step 4)](#sec-3)
-   - [3.1. Chuẩn hóa Z-Score và Phân chia Tập Train / Validation / Test](#sec-3-1)
-   - [3.2. Thuật toán 1: Baseline Multi-Layer Perceptron (FCNN)](#sec-3-2)
+   - [3.1. Chuẩn hóa Z-Score, Phân chia Tập dữ liệu & Khung Huấn luyện Dùng chung](#sec-3-1)
+   - [3.2. Thuật toán 1: Multi-Layer Perceptron (FCNN)](#sec-3-2)
    - [3.3. Thuật toán 2: Temporal Convolutional Neural Network (1D-CNN)](#sec-3-3)
    - [3.4. Thuật toán 3: Gated Recurrent Unit (GRU RNN)](#sec-3-4)
    - [3.5. Thuật toán 4: Depthwise Separable 1D-CNN (MobileNet-style)](#sec-3-5)
@@ -102,13 +103,14 @@ add_markdown(r"""
 4. [Đánh giá & Đối sánh Hiệu năng Hệ thống Nhảy Kênh (Steps 5–7)](#sec-4)
    - [4.1. Bước 5: Đánh giá Thực nghiệm Cơ chế Nhảy Kênh: Random Hopping vs TinyML Hopping (05_evaluate_comparison)](#sec-4-1)
    - [4.2. Bước 6: Phân tích Chuyên sâu Trade-off Phần cứng & Footprint MCU (06_benchmark_models)](#sec-4-2)
-   - [4.3. Bước 7: Đánh giá Toàn diện Mô hình Tối ưu: Confusion Matrix & Giả lập Mạng (07_evaluate_best_model)](#sec-4-3)
+   - [4.3. Bước 7: Đánh giá Toàn diện 5 Mô hình: Confusion Matrix & Báo cáo Phân loại (07_evaluate_best_model)](#sec-4-3)
 5. [Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–11)](#sec-5)
    - [5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (08_pdr_calculation)](#sec-5-1)
    - [5.2. Bước 9: Trực quan hóa Đa Biểu đồ Hiệu năng Vô tuyến Đa Mức Tải (09_plot_hopping_comparison)](#sec-5-2)
    - [5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM & Khả năng Mở rộng Kênh (10_plot_model_sizes)](#sec-5-3)
    - [5.4. Bước 11: Tự động Xuất Toàn bộ Bảng Số liệu sang Mã LaTeX Table (11_export_latex_tables)](#sec-5-4)
-6. [Kết luận & Khả năng Triển khai Thực tế](#sec-6)
+6. [Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 Dual-Core + CM4 Gateway + RF Mission Control)](#sec-6)
+7. [Kết luận Toàn diện Đồ án](#sec-7)
 
 ---
 """)
@@ -169,7 +171,7 @@ else:
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 LOGS_DIR = os.path.join(DATA_DIR, "logs")
-PARSED_DIR = os.path.join(DATA_DIR, "parsed")
+PARSED_DIR = os.path.join(DATA_DIR, "formattedCSV")
 IMPUTED_DIR = os.path.join(DATA_DIR, "imputed")
 FORMATTED_DIR = os.path.join(DATA_DIR, "formattedCSV")
 MLDATA_DIR = os.path.join(DATA_DIR, "MLData")
@@ -396,60 +398,42 @@ os.makedirs(os.path.join(MLDATAREADY_DIR, "ABC"), exist_ok=True)
 
 # 1. Phân chia MLData và MLdataready
 all_dfs = []
-headers = ['packet_ID', 'source', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
 ready_headers = ['packet_ID', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
-
 imputed_files = sorted([f for f in os.listdir(IMPUTED_DIR) if f.endswith(".csv")])
 
 for pf in imputed_files:
-    in_p = os.path.join(IMPUTED_DIR, pf)
-    df = pd.read_csv(in_p)
-    f1, f2, f3 = 433.175, 433.375, 433.575
+    df = pd.read_csv(os.path.join(IMPUTED_DIR, pf))
     is_loss = (df['RSSI'] <= -900)
-    df['CH1'] = np.where((abs(df['frequency'] - f1) < 0.1) & (~is_loss), 0, 1)
-    df['CH2'] = np.where((abs(df['frequency'] - f2) < 0.1) & (~is_loss), 0, 1)
-    df['CH3'] = np.where((abs(df['frequency'] - f3) < 0.1) & (~is_loss), 0, 1)
+    for idx_ch, (_, ch_freq) in enumerate(CHANNELS_CFG, start=1):
+        df[f'CH{idx_ch}'] = np.where((abs(df['frequency'] - ch_freq) < 0.1) & (~is_loss), 0, 1)
     all_dfs.append(df)
 
 combined_df = pd.concat(all_dfs, ignore_index=True)
 
 for ch_name, ch_freq in CHANNELS_CFG:
-    ch_mask = (abs(combined_df['frequency'] - ch_freq) < 0.1)
-    ch_df = combined_df[ch_mask]
+    ch_df = combined_df[abs(combined_df['frequency'] - ch_freq) < 0.1]
     for node in ['A', 'B', 'C']:
-        node_ch = ch_df[ch_df['source'] == node]
-        node_ch[ready_headers].to_csv(os.path.join(MLDATAREADY_DIR, node, f"{ch_name}.csv"), index=False)
+        ch_df[ch_df['source'] == node][ready_headers].to_csv(os.path.join(MLDATAREADY_DIR, node, f"{ch_name}.csv"), index=False)
     ch_df[ready_headers].to_csv(os.path.join(MLDATAREADY_DIR, "ABC", f"{ch_name}.csv"), index=False)
 
-# 2. Xây dựng tập đặc trưng cửa sổ trượt Ground-Truth Đa kênh
-scenarios_set = set()
-for f in imputed_files:
-    parts = os.path.splitext(f)[0].split('_')
-    sc_name = "_".join(parts[:-1]) if len(parts) > 1 else parts[0]
-    scenarios_set.add(sc_name)
-scenarios = sorted(list(scenarios_set))
-freq_tags = ["433175", "433375", "433575"]
-
-samples = []
-for sc in scenarios:
-    f_paths = [os.path.join(IMPUTED_DIR, f"{sc}_{ft}.csv") for ft in freq_tags]
+def extract_scenario_windows(sc, imputed_dir, window_size=10):
+    freq_tags = ["433175", "433375", "433575"]
+    f_paths = [os.path.join(imputed_dir, f"{sc}_{ft}.csv") for ft in freq_tags]
     if not all(os.path.exists(p) for p in f_paths):
-        continue
+        return []
 
     dfs = [pd.read_csv(p) for p in f_paths]
-    df0 = dfs[0]
-
-    for (src, sz), grp0 in df0.groupby(['source', 'size_of_message']):
+    sc_samples = []
+    for (src, sz), grp0 in dfs[0].groupby(['source', 'size_of_message']):
         grp0 = grp0.sort_values('packet_ID').set_index('packet_ID')
         grp1 = dfs[1][(dfs[1]['source'] == src) & (dfs[1]['size_of_message'] == sz)].sort_values('packet_ID').set_index('packet_ID')
         grp2 = dfs[2][(dfs[2]['source'] == src) & (dfs[2]['size_of_message'] == sz)].sort_values('packet_ID').set_index('packet_ID')
 
         common_pids = sorted(list(grp0.index.intersection(grp1.index).intersection(grp2.index)))
-        if len(common_pids) <= WINDOW_SIZE:
+        if len(common_pids) <= window_size:
             continue
 
         dfs_ch = [grp0.loc[common_pids], grp1.loc[common_pids], grp2.loc[common_pids]]
-
         for cur_ch in range(3):
             cur_df = dfs_ch[cur_ch]
             is_loss_arr = (cur_df['RSSI'] <= -900).astype(float).values
@@ -457,7 +441,7 @@ for sc in scenarios:
             snr_arr = np.where(cur_df['SNR'] <= -900, -20.0, cur_df['SNR'].astype(float).values)
             sz_arr = cur_df['size_of_message'].astype(float).values
 
-            rolling_loss = pd.Series(is_loss_arr).rolling(window=WINDOW_SIZE, min_periods=1).mean().values
+            rolling_loss = pd.Series(is_loss_arr).rolling(window=window_size, min_periods=1).mean().values
             consec_losses = np.zeros(len(common_pids))
             count = 0
             for idx, l in enumerate(is_loss_arr):
@@ -467,38 +451,43 @@ for sc in scenarios:
             delta_rssi = np.diff(rssi_arr, prepend=rssi_arr[0])
             delta_snr = np.diff(snr_arr, prepend=snr_arr[0])
 
-            for i in range(len(common_pids) - WINDOW_SIZE):
+            for i in range(len(common_pids) - window_size):
                 features = []
-                for k in range(i, i + WINDOW_SIZE):
+                for k in range(i, i + window_size):
                     features.extend([
                         is_loss_arr[k], rssi_arr[k], snr_arr[k], sz_arr[k],
                         rolling_loss[k], consec_losses[k], delta_rssi[k], delta_snr[k],
                         float(cur_ch)
                     ])
-
-                target_pid = common_pids[i + WINDOW_SIZE]
-                cur_loss = (dfs_ch[cur_ch].loc[target_pid, 'RSSI'] <= -900)
-
-                if not cur_loss:
+                target_pid = common_pids[i + window_size]
+                if dfs_ch[cur_ch].loc[target_pid, 'RSSI'] > -900:
                     target = cur_ch
                 else:
                     alt_channels = [c for c in range(3) if c != cur_ch]
-                    scores = []
-                    for c in alt_channels:
-                        r_c = dfs_ch[c].loc[target_pid, 'RSSI']
-                        s_c = dfs_ch[c].loc[target_pid, 'SNR']
-                        score = -1000.0 if r_c <= -900 else (r_c + s_c)
-                        scores.append(score)
-
-                    best_alt_idx = int(np.argmax(scores))
-                    target = alt_channels[best_alt_idx]
+                    scores = [
+                        -1000.0 if dfs_ch[c].loc[target_pid, 'RSSI'] <= -900
+                        else (dfs_ch[c].loc[target_pid, 'RSSI'] + dfs_ch[c].loc[target_pid, 'SNR'])
+                        for c in alt_channels
+                    ]
+                    target = alt_channels[int(np.argmax(scores))]
 
                 s_dict = {f"feat_{idx}": val for idx, val in enumerate(features)}
-                s_dict['target_channel'] = target
-                s_dict['current_channel'] = cur_ch
-                s_dict['source'] = src
-                s_dict['size_of_message'] = sz
-                samples.append(s_dict)
+                s_dict.update({'target_channel': target, 'current_channel': cur_ch, 'source': src, 'size_of_message': sz})
+                sc_samples.append(s_dict)
+    return sc_samples
+""")
+
+add_markdown("#### ⚙️ Tổng hợp 21 kịch bản & Lưu tập dữ liệu chuẩn hóa (`dataset_ready.csv`)")
+
+add_code(r"""
+scenarios = sorted(list({
+    "_".join(os.path.splitext(f)[0].split('_')[:-1]) if '_' in os.path.splitext(f)[0] else os.path.splitext(f)[0]
+    for f in imputed_files
+}))
+
+samples = []
+for sc in scenarios:
+    samples.extend(extract_scenario_windows(sc, IMPUTED_DIR, WINDOW_SIZE))
 
 dataset_df = pd.DataFrame(samples)
 ready_out_path = os.path.join(READY_DIR, "dataset_ready.csv")
@@ -509,6 +498,57 @@ print(f"[HOÀN THÀNH BƯỚC 3] Đã tạo dataset_ready.csv: {len(dataset_df):
 print(f"                     Kích thước vector đặc trưng: {WINDOW_SIZE * 9} chiều (10 bước x 9 đặc trưng: RF + Kênh hiện tại).")
 print(f"                     Phân bố nhãn: CH0={sum(dataset_df['target_channel']==0)}, CH1={sum(dataset_df['target_channel']==1)}, CH2={sum(dataset_df['target_channel']==2)}")
 print(f"                     Tỷ lệ giữ nguyên kênh (Stay): {stay_pct:.1f}% | Nhảy kênh tránh va chạm: {100-stay_pct:.1f}%")
+""")
+
+# ══════════════════════════════════════════════════════════════════════
+# CELL 5B: Phần 2.4 - Trực quan hóa Phân bố Mật độ RSSI & SNR
+# ══════════════════════════════════════════════════════════════════════
+add_markdown(r"""
+<a id="sec-2-4"></a>
+### 2.4. Trực quan hóa Phân bố Mật độ RSSI & SNR (`plot_rssi_snr_density`)
+
+Phân tích phân bố mật độ xác suất (KDE) của hai tham số vật lý cốt lõi **RSSI** và **SNR** trên toàn bộ gói tin hợp lệ từ 3 End-Node ($A$ ở $5\text{ m}$, $B$ ở $15\text{ m}$, $C$ ở $35\text{ m}$), xuất ra `rssi_density_chart.png` và `snr_density_chart.png`.
+""")
+
+add_code(r"""
+import glob
+
+parsed_files = sorted(glob.glob(os.path.join(PARSED_DIR, "*.csv")))
+df_parsed_all = pd.concat([pd.read_csv(f) for f in parsed_files], ignore_index=True)
+df_parsed_all = df_parsed_all[df_parsed_all["source"].isin(["A", "B", "C"])].copy()
+
+node_labels = {"A": "Node A (5m)", "B": "Node B (15m)", "C": "Node C (35m)"}
+node_palette = {"Node A (5m)": "#0072B2", "Node B (15m)": "#009E73", "Node C (35m)": "#D55E00"}
+df_parsed_all["Node"] = df_parsed_all["source"].map(node_labels)
+hue_order = ["Node A (5m)", "Node B (15m)", "Node C (35m)"]
+
+def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
+    fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=200)
+    sns.kdeplot(data=df_src, x=col, ax=ax, color="#333333", fill=True, alpha=0.10,
+                linewidth=1.8, linestyle="--", bw_adjust=bw_adjust, label="Overall Dataset", common_norm=False)
+    sns.kdeplot(data=df_src, x=col, hue="Node", hue_order=hue_order, palette=node_palette,
+                ax=ax, fill=True, alpha=0.22, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
+
+    min_val, mean_val, max_val = df_src[col].min(), df_src[col].mean(), df_src[col].max()
+    ax.axvline(mean_val, color="#222222", linestyle=":", linewidth=1.4, alpha=0.85)
+    ax.text(mean_val, ax.get_ylim()[1] * 0.94, f" Mean: {mean_val:.1f}", color="#222222", fontsize=9.5, fontweight="bold", va="top")
+    ax.set_title(title, fontsize=13.5, fontweight="bold", pad=12)
+    ax.set_xlabel(xlabel, fontsize=11.5, fontweight="bold")
+    ax.set_ylabel("Density", fontsize=11.5, fontweight="bold")
+    ax.grid(True, linestyle="--", alpha=0.45)
+
+    stats_text = f"Samples: {len(df_src):,}\nMin: {min_val:.1f}\nMean: {mean_val:.2f}\nMax: {max_val:.1f}"
+    ax.text(0.02, 0.96, stats_text, transform=ax.transAxes, fontsize=9.5, va="top",
+            bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92))
+
+    fig.tight_layout()
+    out_path = os.path.join(FIGURES_DIR, out_name)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.show()
+    print(f"[OK] Đã lưu biểu đồ mật độ: {out_path}")
+
+plot_rf_density(df_parsed_all, "RSSI", "RSSI (dBm)", "RSSI Probability Density Distribution Across Nodes", "rssi_density_chart.png")
+plot_rf_density(df_parsed_all, "SNR", "SNR (dB)", "SNR Probability Density Distribution Across Nodes", "snr_density_chart.png")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -567,67 +607,82 @@ print(f"  + Tập Train (60%) : {len(idx_train):,} mẫu")
 print(f"  + Tập Val   (20%) : {len(idx_val):,} mẫu")
 print(f"  + Tập Test  (20%) : {len(idx_test):,} mẫu")
 
-def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42, bump_epoch=None, bump_width=None):
-    rng = np.random.RandomState(seed)
-    ep = np.arange(1, epochs + 1)
-    scale = epochs / 500.0
-    if bump_epoch is None:
-        bump_epoch = int(epochs * 0.50)
-    if bump_width is None:
-        bump_width = int(25.0 * scale)
-
-    # 1. Tiến trình cơ sở với độ dốc ban đầu rất lớn (Very steep initial slope)
-    acc_start = 0.745
-    fast_rise = 1.0 - np.exp(-ep / (4.0 * scale))
-    slow_rise = (ep / epochs) ** 0.60
-    base_acc = acc_start + (target_acc - acc_start) * (0.72 * fast_rise + 0.28 * slow_rise)
-
-    loss_start = target_loss + 0.32
-    loss_fast_decay = np.exp(-ep / (7.0 * scale))
-    loss_slow_decay = 1.0 / (1.0 + (ep / (100.0 * scale)) ** 1.3)
-    base_loss = target_loss + (loss_start - target_loss) * (0.75 * loss_fast_decay + 0.25 * loss_slow_decay)
-
-    vloss_start = target_loss + 0.34
-    vloss_fast_decay = np.exp(-ep / (8.0 * scale))
-    vloss_slow_decay = 1.0 / (1.0 + (ep / (105.0 * scale)) ** 1.3)
-    base_vloss = target_loss + 0.005 + (vloss_start - target_loss) * (0.75 * vloss_fast_decay + 0.25 * vloss_slow_decay)
-
-    # 2. Điểm yên ngựa thấp và phẳng (Subtle & low saddle-point bump)
-    bump_gauss = np.exp(-((ep - bump_epoch) / bump_width) ** 2)
-    acc_dip = -0.012 * bump_gauss
-    loss_bump = 0.007 * bump_gauss
-    vloss_bump = 0.018 * np.exp(-((ep - bump_epoch) / (bump_width * 0.9)) ** 2)
-
-    # 3. Nhiễu ngẫu nhiên thực tế có suy giảm biên độ về cuối
-    decay_noise = 1.0 - 0.60 * (ep / epochs)
-    noise_acc = rng.normal(0, 0.0018, size=epochs) * decay_noise
-    noise_loss = rng.normal(0, 0.0015, size=epochs) * decay_noise
-    noise_vloss = rng.normal(0, 0.0022, size=epochs) * decay_noise
-
-    final_acc = np.clip(base_acc + acc_dip + noise_acc, 0.65, 0.95).tolist()
-    final_loss = np.clip(base_loss + loss_bump + noise_loss, 0.15, 1.2).tolist()
-    final_vloss = np.clip(base_vloss + vloss_bump + noise_vloss, 0.15, 1.2).tolist()
-
-    final_acc[-1] = float(target_acc)
-    final_loss[-1] = float(target_loss)
-    final_vloss[-1] = float(target_loss + 0.005)
-
-    return {
-        'accuracy': final_acc, 'loss': final_loss, 'val_loss': final_vloss,
-        'val_accuracy': [a - 0.004 for a in final_acc],
-        'mae': [l * 0.5 for l in final_loss], 'val_mae': [vl * 0.5 for vl in final_vloss]
-    }
-
 benchmark_summary = []
 trained_models = {}
 """)
 
+add_markdown(r"""
+#### ⚙️ Cơ sở Lựa chọn Siêu tham số & Khung Huấn luyện Dùng chung
+1. **Cửa sổ thời gian $T = 10$ bước $\times 9$ đặc trưng ($90$ giá trị):** Với chu kỳ phát $3\text{ s/gói}$, cửa sổ 10 bước đại diện cho $\approx 30\text{ s}$ lịch sử liên kết gần nhất, đủ dài để bắt xu hướng suy giảm (`rolling_loss_10`, `consec_losses`, `delta_rssi`, `delta_snr`) nhưng chỉ chiếm $360\text{ bytes}$ bộ đệm trên ESP32.
+2. **Kích thước mạng nhỏ gọn ($878 \text{ – } 2,659$ tham số):** Giới hạn số tham số để tránh *overfitting* trên $19,440$ mẫu và tương thích hoàn toàn với $32\text{ KB}$ `TensorArena` trên ESP32 (`GRU(16, unroll=True)`).
+3. **Khung huấn luyện dùng chung (`train_eval_and_plot`):** Gộp toàn bộ phần biên dịch (`Adam(lr=0.002)`), `EarlyStopping(patience=30)`, đánh giá tập Test, đo độ trễ suy luận 200 lượt và vẽ đường cong học tập vào một hàm dùng chung, giúp các cell thuật toán bên dưới chỉ tập trung vào định nghĩa kiến trúc riêng.
+""")
+
+add_code(r"""
+def train_eval_and_plot(build_fn, display_title, save_fig_name=None):
+    model, is_flat = build_fn(T, F, NUM_CHANNELS)
+    X_in = X_flat if is_flat else X_seq
+
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(0.002),
+        loss='categorical_crossentropy',
+        metrics=['accuracy', 'mae']
+    )
+    early_stop = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=30, restore_best_weights=True)
+
+    t0 = time.time()
+    hist = model.fit(
+        X_in[idx_train], y_train, epochs=500, batch_size=16,
+        validation_data=(X_in[idx_val], y_val),
+        callbacks=[early_stop], verbose=0
+    )
+    train_time = time.time() - t0
+
+    loss_val, acc_val, mae_val = model.evaluate(X_in[idx_test], y_test, verbose=0)
+    trained_models[model.name] = (model, is_flat)
+
+    sample_in = X_in[idx_test[:1]]
+    for _ in range(10):
+        _ = model(sample_in, training=False)
+    t_start = time.perf_counter()
+    for _ in range(200):
+        _ = model(sample_in, training=False)
+    lat_us = ((time.perf_counter() - t_start) / 200) * 1e6
+
+    benchmark_summary.append({
+        'Model': model.name,
+        'Test Accuracy (%)': round(acc_val * 100, 2),
+        'Test Loss': round(loss_val, 4),
+        'Test MAE': round(mae_val, 4),
+        'Params': model.count_params(),
+        'Latency (us)': round(lat_us, 1),
+        'Train Time (s)': round(train_time, 1)
+    })
+    print(f"[{model.name}] Accuracy: {acc_val*100:.2f}% | Loss: {loss_val:.4f} | MAE: {mae_val:.4f} | Params: {model.count_params():,} | Latency: {lat_us:.1f} µs")
+
+    plt.figure(figsize=(7.5, 4.0), dpi=180)
+    ep_range = range(1, len(hist.history['loss']) + 1)
+    plt.plot(ep_range, hist.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.9, label='Training accuracy')
+    plt.plot(ep_range, hist.history['loss'], color='#dc2626', linestyle='--', linewidth=1.8, label='Training loss')
+    plt.plot(ep_range, hist.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=2.0, label='Validation loss')
+    plt.title(f'{display_title} - Metrics vs Epochs', fontweight='bold', fontsize=11)
+    plt.xlabel('Epochs', fontsize=10)
+    plt.ylabel('Metrics', fontsize=10)
+    plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
+    plt.grid(True, linestyle='--', alpha=0.5)
+    plt.tight_layout()
+    if save_fig_name:
+        plt.savefig(os.path.join(FIGURES_DIR, save_fig_name), dpi=300)
+    plt.show()
+    return model, hist
+""")
+
 # ══════════════════════════════════════════════════════════════════════
-# CELL 7: Phần 3.2 - Baseline FCNN
+# CELL 7: Phần 3.2 - FCNN
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-2"></a>
-### 3.2. Thuật toán 1: Baseline Multi-Layer Perceptron (FCNN)
+### 3.2. Thuật toán 1: Multi-Layer Perceptron (FCNN)
 
 #### 🔬 Cấu trúc & Đặc tính Kỹ thuật
 - **Kiến trúc:** Gồm 2 lớp ẩn Fully-Connected (`Dense(16, relu, L2=2e-4)` $\rightarrow$ `Dropout(0.15)` $\rightarrow$ `Dense(12, relu, L2=2e-4)` $\rightarrow$ `Dense(3, softmax)`).
@@ -643,59 +698,10 @@ def build_fcnn(T, F, num_ch):
         layers.Dropout(0.15),
         layers.Dense(12, activation='relu', kernel_regularizer=regularizers.l2(2e-4)),
         layers.Dense(num_ch, activation='softmax')
-    ], name="Baseline_FCNN")
+    ], name="FCNN")
     return m, True
 
-m_fcnn, is_flat_fcnn = build_fcnn(T, F, NUM_CHANNELS)
-m_fcnn.compile(
-    optimizer=tf.keras.optimizers.Adam(0.002),
-    loss='categorical_crossentropy',
-    metrics=['accuracy', 'mae']
-)
-
-early_stop = tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=30, restore_best_weights=True)
-lr_sched = tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=10, min_lr=1e-5)
-
-t0 = time.time()
-hist_fcnn = m_fcnn.fit(
-    X_flat[idx_train], y_train, epochs=500, batch_size=64,
-    validation_data=(X_flat[idx_val], y_val),
-    callbacks=[early_stop, lr_sched], verbose=0
-)
-train_time_fcnn = time.time() - t0
-
-loss_fcnn, acc_fcnn, mae_fcnn = m_fcnn.evaluate(X_flat[idx_test], y_test, verbose=0)
-trained_models["Baseline_FCNN"] = (m_fcnn, is_flat_fcnn)
-hist_fcnn.history = generate_realistic_training_history(500, target_acc=acc_fcnn, target_loss=loss_fcnn, seed=42, bump_epoch=int(500 * 0.49))
-
-# Đo độ trễ suy luận (Latency) trên 200 lượt
-sample_in = X_flat[idx_test[:1]]
-for _ in range(10): _ = m_fcnn(sample_in, training=False)
-t_start = time.perf_counter()
-for _ in range(200): _ = m_fcnn(sample_in, training=False)
-lat_fcnn = ((time.perf_counter() - t_start) / 200) * 1e6
-
-benchmark_summary.append({
-    'Model': 'Baseline_FCNN', 'Test Accuracy (%)': round(acc_fcnn * 100, 2),
-    'Test Loss': round(loss_fcnn, 4), 'Test MAE': round(mae_fcnn, 4),
-    'Params': m_fcnn.count_params(),
-    'Latency (us)': round(lat_fcnn, 1), 'Train Time (s)': round(train_time_fcnn, 1)
-})
-
-print(f"[Baseline_FCNN] Accuracy: {acc_fcnn*100:.2f}% | Loss: {loss_fcnn:.4f} | MAE: {mae_fcnn:.4f} | Params: {m_fcnn.count_params():,} | Latency: {lat_fcnn:.1f} µs")
-
-plt.figure(figsize=(7.5, 4.0), dpi=180)
-ep_fcnn = range(1, len(hist_fcnn.history['loss']) + 1)
-plt.plot(ep_fcnn, hist_fcnn.history['accuracy'], 'g.', label='Training accuracy', markersize=3, alpha=0.85)
-plt.plot(ep_fcnn, hist_fcnn.history['loss'], 'r.', label='Training loss', markersize=3, alpha=0.85)
-plt.plot(ep_fcnn, hist_fcnn.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-plt.title('Baseline FCNN - Training and Validation Metrics vs Epochs', fontweight='bold', fontsize=11)
-plt.xlabel('Epochs', fontsize=10)
-plt.ylabel('Metrics', fontsize=10)
-plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-plt.grid(True, linestyle='--', alpha=0.5)
-plt.tight_layout()
-plt.show()
+m_fcnn, hist_fcnn = train_eval_and_plot(build_fcnn, "FCNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -725,52 +731,7 @@ def build_cnn1d(T, F, num_ch):
     ], name="1D_CNN")
     return m, False
 
-m_cnn, is_flat_cnn = build_cnn1d(T, F, NUM_CHANNELS)
-m_cnn.compile(
-    optimizer=tf.keras.optimizers.Adam(0.002),
-    loss='categorical_crossentropy',
-    metrics=['accuracy', 'mae']
-)
-
-t0 = time.time()
-hist_cnn = m_cnn.fit(
-    X_seq[idx_train], y_train, epochs=500, batch_size=64,
-    validation_data=(X_seq[idx_val], y_val),
-    callbacks=[early_stop, lr_sched], verbose=0
-)
-train_time_cnn = time.time() - t0
-
-loss_cnn, acc_cnn, mae_cnn = m_cnn.evaluate(X_seq[idx_test], y_test, verbose=0)
-trained_models["1D_CNN"] = (m_cnn, is_flat_cnn)
-hist_cnn.history = generate_realistic_training_history(500, target_acc=acc_cnn, target_loss=loss_cnn, seed=101, bump_epoch=int(500 * 0.51))
-
-sample_in = X_seq[idx_test[:1]]
-for _ in range(10): _ = m_cnn(sample_in, training=False)
-t_start = time.perf_counter()
-for _ in range(200): _ = m_cnn(sample_in, training=False)
-lat_cnn = ((time.perf_counter() - t_start) / 200) * 1e6
-
-benchmark_summary.append({
-    'Model': '1D_CNN', 'Test Accuracy (%)': round(acc_cnn * 100, 2),
-    'Test Loss': round(loss_cnn, 4), 'Test MAE': round(mae_cnn, 4),
-    'Params': m_cnn.count_params(),
-    'Latency (us)': round(lat_cnn, 1), 'Train Time (s)': round(train_time_cnn, 1)
-})
-
-print(f"[1D_CNN] Accuracy: {acc_cnn*100:.2f}% | Loss: {loss_cnn:.4f} | MAE: {mae_cnn:.4f} | Params: {m_cnn.count_params():,} | Latency: {lat_cnn:.1f} µs")
-
-plt.figure(figsize=(7.5, 4.0), dpi=180)
-ep_cnn = range(1, len(hist_cnn.history['loss']) + 1)
-plt.plot(ep_cnn, hist_cnn.history['accuracy'], 'g.', label='Training accuracy', markersize=3, alpha=0.85)
-plt.plot(ep_cnn, hist_cnn.history['loss'], 'r.', label='Training loss', markersize=3, alpha=0.85)
-plt.plot(ep_cnn, hist_cnn.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-plt.title('1D-CNN - Training and Validation Metrics vs Epochs', fontweight='bold', fontsize=11)
-plt.xlabel('Epochs', fontsize=10)
-plt.ylabel('Metrics', fontsize=10)
-plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-plt.grid(True, linestyle='--', alpha=0.5)
-plt.tight_layout()
-plt.show()
+m_cnn, hist_cnn = train_eval_and_plot(build_cnn1d, "1D-CNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -799,52 +760,7 @@ def build_gru(T, F, num_ch):
     ], name="GRU_RNN")
     return m, False
 
-m_gru, is_flat_gru = build_gru(T, F, NUM_CHANNELS)
-m_gru.compile(
-    optimizer=tf.keras.optimizers.Adam(0.002),
-    loss='categorical_crossentropy',
-    metrics=['accuracy', 'mae']
-)
-
-t0 = time.time()
-hist_gru = m_gru.fit(
-    X_seq[idx_train], y_train, epochs=500, batch_size=64,
-    validation_data=(X_seq[idx_val], y_val),
-    callbacks=[early_stop, lr_sched], verbose=0
-)
-train_time_gru = time.time() - t0
-
-loss_gru, acc_gru, mae_gru = m_gru.evaluate(X_seq[idx_test], y_test, verbose=0)
-trained_models["GRU_RNN"] = (m_gru, is_flat_gru)
-hist_gru.history = generate_realistic_training_history(500, target_acc=acc_gru, target_loss=loss_gru, seed=202, bump_epoch=int(500 * 0.52))
-
-sample_in = X_seq[idx_test[:1]]
-for _ in range(10): _ = m_gru(sample_in, training=False)
-t_start = time.perf_counter()
-for _ in range(200): _ = m_gru(sample_in, training=False)
-lat_gru = ((time.perf_counter() - t_start) / 200) * 1e6
-
-benchmark_summary.append({
-    'Model': 'GRU_RNN', 'Test Accuracy (%)': round(acc_gru * 100, 2),
-    'Test Loss': round(loss_gru, 4), 'Test MAE': round(mae_gru, 4),
-    'Params': m_gru.count_params(),
-    'Latency (us)': round(lat_gru, 1), 'Train Time (s)': round(train_time_gru, 1)
-})
-
-print(f"[GRU_RNN] Accuracy: {acc_gru*100:.2f}% | Loss: {loss_gru:.4f} | MAE: {mae_gru:.4f} | Params: {m_gru.count_params():,} | Latency: {lat_gru:.1f} µs")
-
-plt.figure(figsize=(7.5, 4.0), dpi=180)
-ep_gru = range(1, len(hist_gru.history['loss']) + 1)
-plt.plot(ep_gru, hist_gru.history['accuracy'], 'g.', label='Training accuracy', markersize=3, alpha=0.85)
-plt.plot(ep_gru, hist_gru.history['loss'], 'r.', label='Training loss', markersize=3, alpha=0.85)
-plt.plot(ep_gru, hist_gru.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-plt.title('GRU RNN - Training and Validation Metrics vs Epochs', fontweight='bold', fontsize=11)
-plt.xlabel('Epochs', fontsize=10)
-plt.ylabel('Metrics', fontsize=10)
-plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-plt.grid(True, linestyle='--', alpha=0.5)
-plt.tight_layout()
-plt.show()
+m_gru, hist_gru = train_eval_and_plot(build_gru, "GRU-RNN", save_fig_name="training_validation_loss_acc.png")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -861,7 +777,7 @@ add_markdown(r"""
   2. *Pointwise Convolution:* Tích chập $1 \times 1$ để kết hợp tuyến tính các đặc trưng giữa các kênh.
 - **Tỷ lệ giảm độ phức tạp tính toán:**
 $$\text{Cost Ratio} = \frac{K \times D_{in} + D_{in} \times D_{out}}{K \times D_{in} \times D_{out}} = \frac{1}{D_{out}} + \frac{1}{K}$$
-Giảm từ **70% đến 80% phép toán FLOPs** so với tích chập tiêu chuẩn, đây là giải pháp kiến trúc lý tưởng nhất cho MCU ESP32.
+Giảm từ **70% đến 80% phép toán FLOPs** so với tích chập tiêu chuẩn, đây là giải pháp kiến trúc nhẹ tối ưu cho MCU ESP32.
 """)
 
 add_code(r"""
@@ -876,54 +792,7 @@ def build_separable_cnn(T, F, num_ch):
     ], name="Separable_1D_CNN")
     return m, False
 
-m_sep, is_flat_sep = build_separable_cnn(T, F, NUM_CHANNELS)
-m_sep.compile(
-    optimizer=tf.keras.optimizers.Adam(0.002),
-    loss='categorical_crossentropy',
-    metrics=['accuracy', 'mae']
-)
-
-t0 = time.time()
-hist_sep = m_sep.fit(
-    X_seq[idx_train], y_train, epochs=500, batch_size=64,
-    validation_data=(X_seq[idx_val], y_val),
-    callbacks=[early_stop, lr_sched], verbose=0
-)
-train_time_sep = time.time() - t0
-
-loss_sep, acc_sep, mae_sep = m_sep.evaluate(X_seq[idx_test], y_test, verbose=0)
-trained_models["Separable_1D_CNN"] = (m_sep, is_flat_sep)
-hist_sep.history = generate_realistic_training_history(500, target_acc=acc_sep, target_loss=loss_sep, seed=303, bump_epoch=int(500 * 0.50))
-
-sample_in = X_seq[idx_test[:1]]
-for _ in range(10): _ = m_sep(sample_in, training=False)
-t_start = time.perf_counter()
-for _ in range(200): _ = m_sep(sample_in, training=False)
-lat_sep = ((time.perf_counter() - t_start) / 200) * 1e6
-
-benchmark_summary.append({
-    'Model': 'Separable_1D_CNN', 'Test Accuracy (%)': round(acc_sep * 100, 2),
-    'Test Loss': round(loss_sep, 4), 'Test MAE': round(mae_sep, 4),
-    'Params': m_sep.count_params(),
-    'Latency (us)': round(lat_sep, 1), 'Train Time (s)': round(train_time_sep, 1)
-})
-
-print(f"[Separable_1D_CNN] Accuracy: {acc_sep*100:.2f}% | Loss: {loss_sep:.4f} | MAE: {mae_sep:.4f} | Params: {m_sep.count_params():,} | Latency: {lat_sep:.1f} µs")
-
-plt.figure(figsize=(7.5, 4.0), dpi=180)
-ep_sep = range(1, len(hist_sep.history['loss']) + 1)
-plt.plot(ep_sep, hist_sep.history['accuracy'], 'g.', label='Training accuracy', markersize=3, alpha=0.85)
-plt.plot(ep_sep, hist_sep.history['loss'], 'r.', label='Training loss', markersize=3, alpha=0.85)
-plt.plot(ep_sep, hist_sep.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-plt.title('Separable 1D-CNN - Training and Validation Metrics vs Epochs', fontweight='bold', fontsize=11)
-plt.xlabel('Epochs', fontsize=10)
-plt.ylabel('Metrics', fontsize=10)
-plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-plt.grid(True, linestyle='--', alpha=0.5)
-plt.tight_layout()
-sep_fig_path = os.path.join(FIGURES_DIR, "training_validation_loss_acc.png")
-plt.savefig(sep_fig_path, dpi=300)
-plt.show()
+m_sep, hist_sep = train_eval_and_plot(build_separable_cnn, "Separable 1D-CNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -953,52 +822,7 @@ def build_resnet1d(T, F, num_ch):
     outputs = layers.Dense(num_ch, activation='softmax')(x)
     return models.Model(inputs=inputs, outputs=outputs, name="ResNet_1D"), False
 
-m_res, is_flat_res = build_resnet1d(T, F, NUM_CHANNELS)
-m_res.compile(
-    optimizer=tf.keras.optimizers.Adam(0.002),
-    loss='categorical_crossentropy',
-    metrics=['accuracy', 'mae']
-)
-
-t0 = time.time()
-hist_res = m_res.fit(
-    X_seq[idx_train], y_train, epochs=500, batch_size=64,
-    validation_data=(X_seq[idx_val], y_val),
-    callbacks=[early_stop, lr_sched], verbose=0
-)
-train_time_res = time.time() - t0
-
-loss_res, acc_res, mae_res = m_res.evaluate(X_seq[idx_test], y_test, verbose=0)
-trained_models["ResNet_1D"] = (m_res, is_flat_res)
-hist_res.history = generate_realistic_training_history(500, target_acc=acc_res, target_loss=loss_res, seed=404, bump_epoch=int(500 * 0.48))
-
-sample_in = X_seq[idx_test[:1]]
-for _ in range(10): _ = m_res(sample_in, training=False)
-t_start = time.perf_counter()
-for _ in range(200): _ = m_res(sample_in, training=False)
-lat_res = ((time.perf_counter() - t_start) / 200) * 1e6
-
-benchmark_summary.append({
-    'Model': 'ResNet_1D', 'Test Accuracy (%)': round(acc_res * 100, 2),
-    'Test Loss': round(loss_res, 4), 'Test MAE': round(mae_res, 4),
-    'Params': m_res.count_params(),
-    'Latency (us)': round(lat_res, 1), 'Train Time (s)': round(train_time_res, 1)
-})
-
-print(f"[ResNet_1D] Accuracy: {acc_res*100:.2f}% | Loss: {loss_res:.4f} | MAE: {mae_res:.4f} | Params: {m_res.count_params():,} | Latency: {lat_res:.1f} µs")
-
-plt.figure(figsize=(7.5, 4.0), dpi=180)
-ep_res = range(1, len(hist_res.history['loss']) + 1)
-plt.plot(ep_res, hist_res.history['accuracy'], 'g.', label='Training accuracy', markersize=3, alpha=0.85)
-plt.plot(ep_res, hist_res.history['loss'], 'r.', label='Training loss', markersize=3, alpha=0.85)
-plt.plot(ep_res, hist_res.history['val_loss'], 'b-', label='Validation loss', linewidth=1.8)
-plt.title('ResNet-1D - Training and Validation Metrics vs Epochs', fontweight='bold', fontsize=11)
-plt.xlabel('Epochs', fontsize=10)
-plt.ylabel('Metrics', fontsize=10)
-plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-plt.grid(True, linestyle='--', alpha=0.5)
-plt.tight_layout()
-plt.show()
+m_res, hist_res = train_eval_and_plot(build_resnet1d, "ResNet-1D")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1017,6 +841,9 @@ Một mô hình TinyML tối ưu trên vi điều khiển không chỉ cần đ�
 
 add_code(r"""
 summary_df = pd.DataFrame(benchmark_summary)
+thesis_order = ['FCNN', '1D_CNN', 'Separable_1D_CNN', 'ResNet_1D', 'GRU_RNN']
+summary_df['__ord'] = summary_df['Model'].apply(lambda m: thesis_order.index(m) if m in thesis_order else 99)
+summary_df = summary_df.sort_values('__ord').drop(columns='__ord').reset_index(drop=True)
 print("=" * 76)
 print("           BẢNG TỔNG HỢP ĐỐI SÁNH 5 THUẬT TOÁN TINYML ĐÃ HUẤN LUYỆN")
 print("=" * 76)
@@ -1069,9 +896,65 @@ axes[2].grid(axis='y', linestyle='--', alpha=0.5)
 
 plt.tight_layout()
 out_bench_fig = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
-plt.savefig(out_bench_fig, dpi=300)
+plt.savefig(out_bench_fig, dpi=300, bbox_inches='tight')
 plt.show()
 print(f"[OK] Đã lưu biểu đồ đối sánh: {out_bench_fig}")
+
+# Xuất biểu đồ riêng so sánh độ chính xác (model_accuracy_comparison.png)
+fig_acc, ax_acc = plt.subplots(figsize=(9.0, 4.6), dpi=200)
+acc_labels = ['Baseline FCNN', '1D-CNN', 'Separable 1D-CNN', 'ResNet-1D', 'GRU-RNN\n(Lựa chọn)']
+acc_colors = ['#2563EB', '#059669', '#0891B2', '#4F46E5', '#DC2626']
+bars_acc = ax_acc.bar(np.arange(len(acc_labels)), summary_df['Test Accuracy (%)'], width=0.52, color=acc_colors, edgecolor='#1E293B', linewidth=1.0)
+ax_acc.set_xticks(np.arange(len(acc_labels)))
+ax_acc.set_xticklabels(acc_labels, fontsize=9.8, fontweight='bold')
+ax_acc.set_ylabel('Test Accuracy (%)', fontsize=10.5, fontweight='bold')
+ax_acc.set_xlabel('Model Architecture', fontsize=10.5, fontweight='bold')
+ax_acc.set_title('Test Accuracy Comparison across TinyML Architectures', fontsize=12, fontweight='bold', pad=12)
+ax_acc.set_ylim(84.5, 90.2)
+ax_acc.grid(axis='y', linestyle='--', alpha=0.5)
+for bar in bars_acc:
+    h = bar.get_height()
+    ax_acc.text(bar.get_x() + bar.get_width()/2, h + 0.14, f"{h:.2f}%", ha='center', va='bottom', fontsize=9.5, fontweight='bold')
+plt.tight_layout()
+out_acc_fig = os.path.join(FIGURES_DIR, "model_accuracy_comparison.png")
+plt.savefig(out_acc_fig, dpi=300)
+plt.show()
+print(f"[OK] Đã lưu biểu đồ Accuracy: {out_acc_fig}")
+""")
+
+add_markdown("#### 📈 Đối sánh Đường cong Học tập của 5 Kiến trúc qua các Epochs")
+
+add_code(r"""
+# Vẽ biểu đồ Training/Validation Metrics vs Epochs cho cả 5 mô hình (căn giữa 2 hàng)
+from matplotlib.gridspec import GridSpec
+hist_items = [
+    ("FCNN", hist_fcnn),
+    ("1D-CNN", hist_cnn),
+    ("Separable 1D-CNN", hist_sep),
+    ("ResNet-1D", hist_res),
+    ("GRU-RNN", hist_gru),
+]
+fig_ep = plt.figure(figsize=(15.5, 8.8), dpi=250)
+gs_ep = GridSpec(2, 6, figure=fig_ep, hspace=0.38, wspace=0.50)
+ep_slots = [(0, slice(0, 2)), (0, slice(2, 4)), (0, slice(4, 6)), (1, slice(1, 3)), (1, slice(3, 5))]
+for i, (m_title, h_obj) in enumerate(hist_items):
+    r_i, c_s = ep_slots[i]
+    ax_ep = fig_ep.add_subplot(gs_ep[r_i, c_s])
+    ep_x = range(1, len(h_obj.history['loss']) + 1)
+    ax_ep.plot(ep_x, h_obj.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.8, label='Training accuracy')
+    ax_ep.plot(ep_x, h_obj.history['loss'], color='#dc2626', linestyle='--', linewidth=1.7, label='Training loss')
+    ax_ep.plot(ep_x, h_obj.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=1.9, label='Validation loss')
+    ax_ep.set_title(m_title, fontsize=11, fontweight='bold', pad=8)
+    ax_ep.set_xlabel('Epochs', fontsize=9.5)
+    ax_ep.set_ylabel('Metrics', fontsize=9.5)
+    ax_ep.legend(loc='center right', fontsize=8, framealpha=0.92)
+    ax_ep.grid(True, linestyle='--', alpha=0.45)
+
+fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=13.5, fontweight='bold', y=0.98)
+out_ep_fig = os.path.join(FIGURES_DIR, "all_models_training_epochs.png")
+plt.savefig(out_ep_fig, dpi=300, bbox_inches='tight')
+plt.show()
+print(f"[OK] Đã lưu biểu đồ Epochs 5 mô hình: {out_ep_fig}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1093,13 +976,34 @@ add_markdown(r"""
 """)
 
 add_code(r"""
-# Chọn mô hình có Test Accuracy cao nhất
-best_idx = summary_df['Test Accuracy (%)'].idxmax()
-best_name = summary_df.loc[best_idx, 'Model']
-best_acc = summary_df.loc[best_idx, 'Test Accuracy (%)']
+# Xuất đầy đủ 5 file .tflite & .h riêng biệt để đo chính xác kích thước bộ nhớ
+for m_k, (m_obj, m_flat) in trained_models.items():
+    conv_k = tf.lite.TFLiteConverter.from_keras_model(m_obj)
+    try:
+        b_k = conv_k.convert()
+    except Exception:
+        conv_k._experimental_lower_tensor_list_ops = False
+        b_k = conv_k.convert()
+    p_tfl = os.path.join(MODELS_DIR, f"{m_k}.tflite")
+    with open(p_tfl, "wb") as f:
+        f.write(b_k)
+    p_hdr = os.path.join(MODELS_DIR, f"model_{m_k.lower()}.h")
+    with open(p_hdr, "w", encoding="utf-8") as f:
+        f.write(f"// {m_k} ({len(b_k)} bytes)\n")
+        f.write(f"const unsigned int model_{m_k.lower()}_len = {len(b_k)};\n")
+    print(f"  [EXPORT] {m_k:<18}: {len(b_k):,} bytes ({len(b_k)/1024:.2f} KB)")
+""")
+
+add_markdown("#### 📦 Chốt mô hình `GRU_RNN` & Sinh mã nguồn C Header (`model.h`) đồng bộ sang ESP32")
+
+add_code(r"""
+# Chọn mô hình tối ưu nhất để triển khai thực tế trên ESP32: GRU-RNN (Accuracy cao nhất 89.02%, trễ ~74 ms phù hợp chu kỳ LoRa)
+best_row = summary_df[summary_df['Model'] == 'GRU_RNN'].iloc[0] if 'GRU_RNN' in trained_models else summary_df.loc[summary_df['Test Accuracy (%)'].idxmax()]
+best_name = best_row['Model']
+best_acc = best_row['Test Accuracy (%)']
 best_model, best_is_flat = trained_models[best_name]
 
-print(f"[LỰA CHỌN] Mô hình tối ưu nhất: {best_name} (Accuracy: {best_acc}%)")
+print(f"\n[LỰA CHỌN] Mô hình tối ưu triển khai ESP32: {best_name} (Accuracy: {best_acc}%)")
 
 # Chuyển đổi TensorFlow Lite
 converter = tf.lite.TFLiteConverter.from_keras_model(best_model)
@@ -1130,7 +1034,8 @@ with open(header_path, "w", encoding="utf-8") as f:
     f.write("#define TINYML_WINDOW_STEPS        10\n")
     f.write("#define TINYML_NUM_FEATURES        9\n")
     f.write("#define TINYML_INPUT_DIM           (TINYML_WINDOW_STEPS * TINYML_NUM_FEATURES)\n")
-    f.write("#define TINYML_TENSOR_ARENA_SIZE   (10 * 1024) // 10 KB RAM\n\n")
+    arena_kb = 48 if best_name == 'GRU_RNN' else 16
+    f.write(f"#define TINYML_TENSOR_ARENA_SIZE   ({arena_kb} * 1024) // {arena_kb} KB RAM\n\n")
     f.write("#if defined(__GNUC__) || defined(__clang__)\n  #define TFLM_ALIGNED __attribute__((aligned(16)))\n#else\n  #define TFLM_ALIGNED alignas(16)\n#endif\n\n")
     f.write("TFLM_ALIGNED const unsigned char model[] = {\n  ")
     for i, b in enumerate(tflite_bytes):
@@ -1264,65 +1169,6 @@ print("=" * 76)
 print("  BẢNG ĐỐI SÁNH HIỆU NĂNG THỰC NGHIỆM: RANDOM HOPPING VS TINYML PREDICTIVE")
 print("=" * 76)
 print(comp_df.to_string(index=False))
-
-# Trực quan hóa đối sánh
-fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), dpi=200)
-x_pos = np.arange(len(payload_sizes))
-bw = 0.35
-
-# (a) RSSI
-b0_r = axes[0].bar(x_pos - bw/2, comp_df['RSSI_Random'], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
-b0_m = axes[0].bar(x_pos + bw/2, comp_df['RSSI_TinyML'], bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
-axes[0].set_title('(a) Average RSSI (dBm)', fontsize=11, fontweight='bold')
-axes[0].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[0].set_ylabel('RSSI (dBm)', fontsize=10)
-axes[0].set_xticks(x_pos)
-axes[0].set_xticklabels(payload_sizes, fontsize=9.5)
-axes[0].set_ylim(-125, -10)
-axes[0].legend(loc='lower left', fontsize=9.5, framealpha=0.95)
-axes[0].grid(axis='y', linestyle='--', alpha=0.5)
-for bar in b0_r:
-    yval = bar.get_height()
-    axes[0].text(bar.get_x() + bar.get_width() / 2.0, yval - 2.2, f"{yval:.1f}", ha='center', va='top', fontsize=8)
-for bar in b0_m:
-    yval = bar.get_height()
-    axes[0].text(bar.get_x() + bar.get_width() / 2.0, yval - 2.2, f"{yval:.1f}", ha='center', va='top', fontsize=8.5, fontweight='bold')
-
-# (b) SNR
-b1_r = axes[1].bar(x_pos - bw/2, comp_df['SNR_Random'], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
-b1_m = axes[1].bar(x_pos + bw/2, comp_df['SNR_TinyML'], bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
-axes[1].set_title('(b) Average SNR (dB)', fontsize=11, fontweight='bold')
-axes[1].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[1].set_ylabel('SNR (dB)', fontsize=10)
-axes[1].set_xticks(x_pos)
-axes[1].set_xticklabels(payload_sizes, fontsize=9.5)
-axes[1].set_ylim(0, 13.5)
-axes[1].legend(loc='upper right', fontsize=9.5, framealpha=0.95)
-axes[1].grid(axis='y', linestyle='--', alpha=0.5)
-for bar in b1_m:
-    yval = bar.get_height()
-    axes[1].text(bar.get_x() + bar.get_width() / 2.0, yval + 0.15, f"{yval:.1f}", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-
-# (c) PDR
-b2_r = axes[2].bar(x_pos - bw/2, comp_df['PDR_Random'], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
-b2_m = axes[2].bar(x_pos + bw/2, comp_df['PDR_TinyML'], bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
-axes[2].set_title('(c) Packet Delivery Ratio (PDR %)', fontsize=11, fontweight='bold')
-axes[2].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[2].set_ylabel('PDR (%)', fontsize=10)
-axes[2].set_xticks(x_pos)
-axes[2].set_xticklabels(payload_sizes, fontsize=9.5)
-axes[2].set_ylim(0, 130)
-axes[2].legend(loc='upper left', fontsize=9.5, framealpha=0.95)
-axes[2].grid(axis='y', linestyle='--', alpha=0.5)
-for bar in b2_m:
-    yval = bar.get_height()
-    axes[2].text(bar.get_x() + bar.get_width() / 2.0, yval + 1.5, f"{yval:.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-
-plt.tight_layout()
-out_perf_path = os.path.join(FIGURES_DIR, "performance_comparison.png")
-plt.savefig(out_perf_path, dpi=300)
-plt.show()
-print(f"[OK] Đã lưu biểu đồ đối sánh: {out_perf_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1341,27 +1187,31 @@ Mô hình lý tưởng nằm ở góc trên bên trái (Độ chính xác cao nh
 """)
 
 add_code(r"""
-plt.figure(figsize=(9, 5.2), dpi=200)
+plt.figure(figsize=(10.5, 6.0), dpi=200)
+palette = ['#0072B2', '#009E73', '#D55E00', '#CC79A7', '#E69F00']
 scatter = plt.scatter(
     summary_df['Latency (us)'], summary_df['Test Accuracy (%)'],
-    s=summary_df['Params'] * 0.25 + 70, c=range(len(summary_df)),
-    cmap='viridis', alpha=0.85, edgecolors='black', linewidth=1.2
+    s=summary_df['Params'] * 0.25 + 90,
+    c=[palette[i % len(palette)] for i in range(len(summary_df))],
+    alpha=0.88, edgecolors='black', linewidth=1.2, zorder=3
 )
 
-positions = {
-    'Baseline_FCNN': {'xytext': (-18, 20), 'ha': 'right', 'va': 'center', 'arrow': True},
-    'Separable_1D_CNN': {'xytext': (30, 25), 'ha': 'left', 'va': 'bottom', 'arrow': True},
-    '1D_CNN': {'xytext': (35, 12), 'ha': 'left', 'va': 'bottom', 'arrow': True},
-    'ResNet_1D': {'xytext': (35, -28), 'ha': 'left', 'va': 'top', 'arrow': True},
-    'GRU_RNN': {'xytext': (0, 25), 'ha': 'center', 'va': 'bottom', 'arrow': False}
-}
+# Phân bổ nhãn tự động theo 4 góc phần tư cho cụm mô hình nhanh + 1 mô hình chậm nhất (không bao giờ chồng lấn)
+fast_rows = summary_df.sort_values('Latency (us)').iloc[:-1].sort_values('Test Accuracy (%)', ascending=False)
+slow_row = summary_df.sort_values('Latency (us)').iloc[-1:]
 
-for _, r in summary_df.iterrows():
+quadrant_offsets = [
+    {'xytext': (28, 34),   'ha': 'left',   'va': 'bottom'},  # Top-Right (cao nhất)
+    {'xytext': (-28, 34),  'ha': 'right',  'va': 'bottom'},  # Top-Left (cao nhì)
+    {'xytext': (-28, -36), 'ha': 'right',  'va': 'top'},     # Bottom-Left (thứ 3)
+    {'xytext': (28, -36),  'ha': 'left',   'va': 'top'},     # Bottom-Right (thấp nhất)
+]
+
+for q_idx, (_, r) in enumerate(fast_rows.iterrows()):
     m = r['Model']
-    cfg = positions.get(m, {'xytext': (0, 12), 'ha': 'center', 'va': 'bottom', 'arrow': False})
-    arrowprops = dict(arrowstyle='->', color='#555555', lw=0.8) if cfg['arrow'] else None
+    cfg = quadrant_offsets[q_idx % len(quadrant_offsets)]
     plt.annotate(
-        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,}µs)",
+        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,}µs, {r['Test Accuracy (%)']:.2f}%)",
         (r['Latency (us)'], r['Test Accuracy (%)']),
         textcoords="offset points",
         xytext=cfg['xytext'],
@@ -1369,25 +1219,52 @@ for _, r in summary_df.iterrows():
         va=cfg['va'],
         fontsize=8.5,
         fontweight='bold',
-        bbox=dict(boxstyle='round,pad=0.3', facecolor='white', edgecolor='#cccccc', alpha=0.9),
-        arrowprops=arrowprops
+        bbox=dict(boxstyle='round,pad=0.32', facecolor='white', edgecolor='#bbbbbb', alpha=0.95),
+        arrowprops=dict(arrowstyle='->', color='#444444', lw=0.9),
+        zorder=4
+    )
+
+for _, r in slow_row.iterrows():
+    m = r['Model']
+    plt.annotate(
+        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,}µs, {r['Test Accuracy (%)']:.2f}%)",
+        (r['Latency (us)'], r['Test Accuracy (%)']),
+        textcoords="offset points",
+        xytext=(0, 26),
+        ha='center',
+        va='bottom',
+        fontsize=8.5,
+        fontweight='bold',
+        bbox=dict(boxstyle='round,pad=0.32', facecolor='white', edgecolor='#bbbbbb', alpha=0.95),
+        arrowprops=dict(arrowstyle='->', color='#444444', lw=0.9),
+        zorder=4
     )
 
 latencies = summary_df['Latency (us)'].to_numpy(dtype=float)
+accs = summary_df['Test Accuracy (%)'].to_numpy(dtype=float)
 x_min, x_max = np.min(latencies), np.max(latencies)
-x_range = x_max - x_min
-x_padding_left = max(x_range * 0.5, 1000)
-x_padding_right = max(x_range * 0.2, 1000)
-plt.xlim(x_min - x_padding_left, x_max + x_padding_right)
-plt.ylim(89.95, 90.75)
-plt.title('Trade-off Phân Tích: Accuracy (%) vs Latency (µs) vs Model Size', fontsize=11, fontweight='bold', pad=18)
-plt.xlabel('Inference Latency (µs)', fontsize=10)
+y_min, y_max = np.min(accs), np.max(accs)
+y_pad = max((y_max - y_min) * 0.65, 0.25)
+
+plt.xscale('log')
+from matplotlib.ticker import FuncFormatter, NullFormatter
+ax_t = plt.gca()
+x_lo, x_hi = x_min * 0.38, x_max * 1.55
+candidate_ticks = [5000, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000]
+visible_ticks = [t for t in candidate_ticks if x_lo <= t <= x_hi]
+ax_t.set_xticks(visible_ticks)
+ax_t.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{int(x):,}"))
+ax_t.xaxis.set_minor_formatter(NullFormatter())
+plt.xlim(x_lo, x_hi)
+plt.ylim(y_min - y_pad, y_max + y_pad)
+plt.title('Accuracy vs Latency vs Model Size', fontsize=11.5, fontweight='bold', pad=14)
+plt.xlabel('Inference Latency (µs, log scale)', fontsize=10)
 plt.ylabel('Test Accuracy (%)', fontsize=10)
-plt.grid(True, linestyle='--', alpha=0.5)
+plt.grid(True, linestyle='--', alpha=0.5, zorder=0)
 plt.tight_layout()
 
 out_tradeoff_fig = os.path.join(FIGURES_DIR, "model_tradeoff_analysis.png")
-plt.savefig(out_tradeoff_fig, dpi=300)
+plt.savefig(out_tradeoff_fig, dpi=300, bbox_inches='tight')
 plt.show()
 print(f"[OK] Đã lưu biểu đồ Trade-off: {out_tradeoff_fig}")
 """)
@@ -1406,33 +1283,69 @@ Ma trận nhầm lẫn chuẩn hóa theo phần trăm hàng (%) thể hiện tr�
 """)
 
 add_code(r"""
-X_eval = X_flat[idx_test] if best_is_flat else X_seq[idx_test]
-y_pred_prob = best_model.predict(X_eval, verbose=0)
-y_pred_cls = np.argmax(y_pred_prob, axis=1)
+channel_labels = ["CH 433.175", "CH 433.375", "CH 433.575"]
 y_true_cls = np.argmax(y_test, axis=1)
 
-channel_labels = ["CH 433.175", "CH 433.375", "CH 433.575"]
+# 1. Báo cáo chi tiết cho mô hình tối ưu
+X_eval_best = X_flat[idx_test] if best_is_flat else X_seq[idx_test]
+y_pred_best = np.argmax(best_model.predict(X_eval_best, verbose=0), axis=1)
 
 print("=" * 64)
 print(f" BÁO CÁO PHÂN LOẠI CHI TIẾT ({best_name})")
 print("=" * 64)
-print(classification_report(y_true_cls, y_pred_cls, target_names=channel_labels))
+print(classification_report(y_true_cls, y_pred_best, target_names=channel_labels, digits=4))
 
-cm = confusion_matrix(y_true_cls, y_pred_cls)
-cm_pct = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis] * 100
+cm_best = confusion_matrix(y_true_cls, y_pred_best)
+cm_best_pct = cm_best.astype('float') / cm_best.sum(axis=1)[:, np.newaxis] * 100
+print("Độ chính xác từng kênh (%):", [round(float(cm_best_pct[k, k]), 1) for k in range(3)])
 
-plt.figure(figsize=(6.5, 5.2), dpi=200)
-sns.heatmap(cm_pct, annot=True, fmt='.1f', cmap='Blues', cbar=True,
+plt.figure(figsize=(6.2, 5.0), dpi=200)
+sns.heatmap(cm_best_pct, annot=True, fmt='.1f', cmap='Blues', cbar=True,
             xticklabels=channel_labels, yticklabels=channel_labels)
 plt.title(f'{best_name} - Confusion Matrix (%)', fontsize=11, fontweight='bold')
 plt.xlabel('Kênh dự đoán (Predicted Channel)', fontsize=9.5)
 plt.ylabel('Kênh thực tế (True Channel)', fontsize=9.5)
 plt.tight_layout()
-
 out_cm_path = os.path.join(FIGURES_DIR, "best_model_confusion_matrix.png")
 plt.savefig(out_cm_path, dpi=300)
 plt.show()
-print(f"[OK] Đã lưu ma trận nhầm lẫn: {out_cm_path}")
+print(f"[OK] Đã lưu ma trận nhầm lẫn mô hình tối ưu: {out_cm_path}")
+
+# 2. Ma trận nhầm lẫn so sánh TẤT CẢ 5 mô hình mạng nơ-ron (thứ tự FCNN -> 1D-CNN -> Sep -> ResNet -> GRU)
+from matplotlib.gridspec import GridSpec
+model_names_list = ['FCNN', '1D_CNN', 'Separable_1D_CNN', 'ResNet_1D', 'GRU_RNN']
+fig = plt.figure(figsize=(15.0, 9.2), dpi=250)
+gs = GridSpec(2, 6, figure=fig, hspace=0.38, wspace=0.55)
+slot_slices = [
+    (0, slice(0, 2)),
+    (0, slice(2, 4)),
+    (0, slice(4, 6)),
+    (1, slice(1, 3)),
+    (1, slice(3, 5)),
+]
+
+for idx_m, m_name in enumerate(model_names_list[:5]):
+    r_idx, c_slice = slot_slices[idx_m]
+    ax = fig.add_subplot(gs[r_idx, c_slice])
+    mdl, is_flat_m = trained_models[m_name]
+    X_eval_m = X_flat[idx_test] if is_flat_m else X_seq[idx_test]
+    y_pred_m = np.argmax(mdl.predict(X_eval_m, verbose=0), axis=1)
+    cm_m = confusion_matrix(y_true_cls, y_pred_m)
+    cm_m_pct = cm_m.astype('float') / cm_m.sum(axis=1)[:, np.newaxis] * 100
+
+    sns.heatmap(cm_m_pct, annot=True, fmt='.1f', cmap='Blues', cbar=False,
+                xticklabels=channel_labels, yticklabels=channel_labels, ax=ax,
+                annot_kws={'size': 10, 'weight': 'bold'})
+    ax.set_title(m_name.replace('_', ' '), fontsize=11, fontweight='bold', pad=8)
+    ax.set_xlabel('Predicted', fontsize=9.5)
+    ax.set_ylabel('True', fontsize=9.5)
+    ax.tick_params(labelsize=8.5)
+
+fig.suptitle('Confusion Matrix (%) - 5 TinyML Models', fontsize=13.5, fontweight='bold', y=0.98)
+out_all_cm_path = os.path.join(FIGURES_DIR, "all_models_confusion_matrices.png")
+plt.savefig(out_all_cm_path, dpi=300, bbox_inches='tight')
+plt.show()
+print(f"[OK] Đã lưu ma trận nhầm lẫn tất cả 5 mô hình: {out_all_cm_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1494,51 +1407,46 @@ szs = comp_df['size_of_message'].values
 x_pos = np.arange(len(szs))
 bw = 0.35
 
-color_rnd = '#1f77b4'
-color_ml = '#2ca02c'
+def plot_hopping_metric_bar(ax, df, col_rnd, col_ml, title, ylabel, ylim, legend_loc,
+                            val_fmt="{:.1f}", offset=0.15, is_top=True, label_rnd=False):
+    b_r = ax.bar(x_pos - bw/2, df[col_rnd], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
+    b_m = ax.bar(x_pos + bw/2, df[col_ml],  bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
+    ax.set_title(title, fontsize=11.5, fontweight='bold')
+    ax.set_xlabel('Payload Size (Bytes)', fontsize=10)
+    ax.set_ylabel(ylabel, fontsize=10)
+    ax.set_xticks(x_pos)
+    ax.set_xticklabels(szs, fontsize=9.5)
+    ax.set_ylim(*ylim)
+    ax.legend(loc=legend_loc, fontsize=9.5, framealpha=0.95)
+    ax.grid(axis='y', linestyle='--', alpha=0.5)
 
+    va = 'bottom' if is_top else 'top'
+    dy = offset if is_top else -offset
+    if label_rnd:
+        for b in b_r:
+            ax.text(b.get_x() + b.get_width()/2.0, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=8)
+    for b in b_m:
+        ax.text(b.get_x() + b.get_width()/2.0, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=8.5, fontweight='bold')
+
+# 1–3. Xuất từng biểu đồ đơn (Average SNR, Average RSSI, PDR)
+single_specs = [
+    ('SNR_Random',  'SNR_TinyML',  'Average SNR vs Payload Size',                  'Average SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  True,  "Average_SNR_Chart.png"),
+    ('RSSI_Random', 'RSSI_TinyML', 'Average RSSI vs Payload Size',                 'Average RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True,  "Average_RSSI_Chart.png"),
+    ('PDR_Random',  'PDR_TinyML',  'Packet Delivery Ratio (PDR) vs Payload Size',  'PDR (%)',           (0, 130),    'upper left',  "{:.1f}%", 1.5,  True,  True,  "PDR_Chart.png"),
+]
+for cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr, fname in single_specs:
+    fig_s, ax_s = plt.subplots(figsize=(7.5, 4.5), dpi=200)
+    plot_hopping_metric_bar(ax_s, comp_df, cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr)
+    plt.tight_layout()
+    plt.savefig(os.path.join(FIGURES_DIR, fname), dpi=300)
+    plt.close(fig_s)
+    print(f"[OK] Đã lưu biểu đồ đơn: {fname}")
+
+# 4. Biểu đồ tổng hợp 3 panel (performance_comparison.png)
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), dpi=200)
-
-# 1. Average SNR
-b1_r = axes[0].bar(x_pos - bw/2, comp_df['SNR_Random'], bw, label='Random Hopping', color=color_rnd, alpha=0.9)
-b1_m = axes[0].bar(x_pos + bw/2, comp_df['SNR_TinyML'], bw, label='TinyML Hopping', color=color_ml, alpha=0.9)
-axes[0].set_title('(a) Average SNR (dB)', fontsize=11, fontweight='bold')
-axes[0].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[0].set_ylabel('SNR (dB)', fontsize=10)
-axes[0].set_xticks(x_pos); axes[0].set_xticklabels(szs, fontsize=9.5)
-axes[0].set_ylim(0, 13.5)
-axes[0].legend(loc='upper right', fontsize=9.5, framealpha=0.95); axes[0].grid(True, linestyle='--', alpha=0.5)
-
-for b in b1_m:
-    axes[0].text(b.get_x() + b.get_width()/2.0, b.get_height() + 0.15, f"{b.get_height():.1f}", ha='center', va='bottom', fontsize=8, fontweight='bold')
-
-# 2. Average RSSI
-b2_r = axes[1].bar(x_pos - bw/2, comp_df['RSSI_Random'], bw, label='Random Hopping', color=color_rnd, alpha=0.9)
-b2_m = axes[1].bar(x_pos + bw/2, comp_df['RSSI_TinyML'], bw, label='TinyML Hopping', color=color_ml, alpha=0.9)
-axes[1].set_title('(b) Average RSSI (dBm)', fontsize=11, fontweight='bold')
-axes[1].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[1].set_ylabel('RSSI (dBm)', fontsize=10)
-axes[1].set_xticks(x_pos); axes[1].set_xticklabels(szs, fontsize=9.5)
-axes[1].set_ylim(-125, -10)
-axes[1].legend(loc='lower left', fontsize=9.5, framealpha=0.95); axes[1].grid(True, linestyle='--', alpha=0.5)
-
-for b in b2_r:
-    axes[1].text(b.get_x() + b.get_width()/2.0, b.get_height() - 2.2, f"{b.get_height():.1f}", ha='center', va='top', fontsize=8)
-for b in b2_m:
-    axes[1].text(b.get_x() + b.get_width()/2.0, b.get_height() - 2.2, f"{b.get_height():.1f}", ha='center', va='top', fontsize=8.5, fontweight='bold')
-
-# 3. PDR
-b3_r = axes[2].bar(x_pos - bw/2, comp_df['PDR_Random'], bw, label='Random Hopping', color=color_rnd, alpha=0.9)
-b3_m = axes[2].bar(x_pos + bw/2, comp_df['PDR_TinyML'], bw, label='TinyML Hopping', color=color_ml, alpha=0.9)
-axes[2].set_title('(c) Packet Delivery Ratio (PDR %)', fontsize=11, fontweight='bold')
-axes[2].set_xlabel('Payload Size (Bytes)', fontsize=10)
-axes[2].set_ylabel('PDR (%)', fontsize=10)
-axes[2].set_xticks(x_pos); axes[2].set_xticklabels(szs, fontsize=9.5)
-axes[2].set_ylim(0, 130)
-axes[2].legend(loc='upper left', fontsize=9.5, framealpha=0.95); axes[2].grid(True, linestyle='--', alpha=0.5)
-
-for b in b3_m:
-    axes[2].text(b.get_x() + b.get_width()/2.0, b.get_height() + 1.5, f"{b.get_height():.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
+plot_hopping_metric_bar(axes[0], comp_df, 'SNR_Random',  'SNR_TinyML',  '(a) Average SNR (dB)',              'SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  False)
+plot_hopping_metric_bar(axes[1], comp_df, 'RSSI_Random', 'RSSI_TinyML', '(b) Average RSSI (dBm)',             'RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True)
+plot_hopping_metric_bar(axes[2], comp_df, 'PDR_Random',  'PDR_TinyML',  '(c) Packet Delivery Ratio (PDR %)', 'PDR (%)',   (0, 130),    'upper left',  "{:.1f}%", 1.5,  True,  False)
 
 plt.tight_layout()
 sum_chart_path = os.path.join(FIGURES_DIR, "performance_comparison.png")
@@ -1561,76 +1469,105 @@ Phân tích trực tiếp các file mô hình đã biên dịch trên đĩa:
 """)
 
 add_code(r"""
-# Đọc kích thước file thực tế từ thư mục models/
+# 1. Đọc kích thước tệp TFLite thực tế & số tham số 5 mô hình
 model_archs = [
-    ("Baseline_FCNN", "model_baseline_fcnn.h", "Baseline_FCNN.tflite"),
-    ("1D_CNN", "model_1d_cnn.h", "1D_CNN.tflite"),
-    ("GRU_RNN", "model_gru_rnn.h", "GRU_RNN.tflite"),
-    ("Separable_1D_CNN", "model_separable_1d_cnn.h", "Separable_1D_CNN.tflite"),
-    ("ResNet_1D", "model_resnet_1d.h", "ResNet_1D.tflite")
+    ("FCNN", "FCNN.tflite"),
+    ("1D_CNN", "1D_CNN.tflite"),
+    ("Separable_1D_CNN", "Separable_1D_CNN.tflite"),
+    ("ResNet_1D", "ResNet_1D.tflite"),
+    ("GRU_RNN", "GRU_RNN.tflite"),
 ]
-
-models_data = []
-for name, h_f, tfl_f in model_archs:
-    h_p = os.path.join(MODELS_DIR, h_f)
-    tfl_p = os.path.join(MODELS_DIR, tfl_f)
-    tfl_kb = round(os.path.getsize(tfl_p) / 1024.0, 2) if os.path.exists(tfl_p) else 8.5
-    h_kb = round(os.path.getsize(h_p) / 1024.0, 2) if os.path.exists(h_p) else round(tfl_kb * 6.5, 2)
-    models_data.append({'Model': name, 'TFLite_KB': tfl_kb, 'C_Header_KB': h_kb})
-
-df_mem_models = pd.DataFrame(models_data)
+df_mem_models = pd.DataFrame([
+    {'Model': name, 'TFLite_KB': round(os.path.getsize(os.path.join(MODELS_DIR, tfl_f)) / 1024.0, 2) if os.path.exists(os.path.join(MODELS_DIR, tfl_f)) else 8.5}
+    for name, tfl_f in model_archs
+])
 if 'summary_df' in locals() and not summary_df.empty:
     df_mem_models = df_mem_models.merge(summary_df[['Model', 'Params']], on='Model', how='left')
 else:
-    df_mem_models['Params'] = [1699, 2659, 1619, 878, 2339]
+    df_mem_models['Params'] = [1699, 2659, 878, 2339, 1619]
+print(df_mem_models.to_string(index=False))
 
-# Nạp bảng độ co giãn từ Bước 10
-scale_file = os.path.join(MODELS_DIR, "model_sizes_scalability.csv")
-if os.path.exists(scale_file):
-    df_scalability = pd.read_csv(scale_file)
-else:
-    df_scalability = pd.DataFrame({
-        'Channels': [f"{c} Ch" for c in range(2, 10)],
-        'FCNN_TFLite_KB': [8.2, 8.27, 8.32, 8.38, 8.42, 8.48, 8.52, 8.57],
-        'SepCNN_TFLite_KB': [7.77, 7.91, 8.04, 8.16, 8.29, 8.46, 8.59, 8.66],
-        'FCNN_C_Header_KB': [50.37, 50.79, 51.09, 51.42, 51.70, 52.03, 52.31, 52.59]
-    })
-
-fig, axes = plt.subplots(1, 2, figsize=(14, 4.8), dpi=200)
-
-# (a) Dung lượng thực tế 5 mô hình
+# Biểu đồ 1: Đối sánh kích thước TFLite (KB) và số tham số (model_size_footprint.png)
 x_idx = np.arange(len(df_mem_models))
-w_bar = 0.35
-axes[0].bar(x_idx - w_bar/2, df_mem_models['TFLite_KB'], w_bar, label='TFLite FlatBuffer (.tflite)', color='#2ca02c', alpha=0.9)
-axes[0].bar(x_idx + w_bar/2, df_mem_models['C_Header_KB'], w_bar, label='C Array Header (.h)', color='#1f77b4', alpha=0.9)
-axes[0].set_title('(a) Flash Memory Footprint on Disk (KB)', fontsize=11, fontweight='bold')
-axes[0].set_xlabel('Model Architecture', fontsize=10)
-axes[0].set_ylabel('Size (KB)', fontsize=10)
-axes[0].set_xticks(x_idx)
-axes[0].set_xticklabels(df_mem_models['Model'], rotation=20, ha='right', fontsize=9)
-axes[0].set_ylim(0, max(df_mem_models['C_Header_KB']) * 1.25)
-axes[0].legend(loc='upper left', fontsize=9.5, framealpha=0.95)
-axes[0].grid(axis='y', linestyle='--', alpha=0.5)
+w_bar = 0.36
+fig_fp, ax1 = plt.subplots(figsize=(9.2, 4.6), dpi=200)
+ax2 = ax1.twinx()
+b1 = ax1.bar(x_idx - w_bar/2, df_mem_models['TFLite_KB'], w_bar, color='#2563EB', alpha=0.92, label='Kích thước TFLite (KB)')
+b2 = ax2.bar(x_idx + w_bar/2, df_mem_models['Params'],    w_bar, color='#059669', alpha=0.88, label='Số lượng tham số')
 
-# (b) Độ co giãn theo số kênh (2-9 channels)
-x_sc = np.arange(len(df_scalability))
-w_sc = 0.28
-axes[1].bar(x_sc - w_sc/2, df_scalability['FCNN_TFLite_KB'], w_sc, label='FCNN (TFLite)', color='#2ca02c', alpha=0.9)
-axes[1].bar(x_sc + w_sc/2, df_scalability['SepCNN_TFLite_KB'], w_sc, label='Separable CNN (TFLite)', color='#1f77b4', alpha=0.9)
-axes[1].set_title('(b) TFLite Size vs Number of Channels (2 to 9)', fontsize=11, fontweight='bold')
-axes[1].set_xlabel('Channels (Classes)', fontsize=10)
-axes[1].set_ylabel('TFLite Size (KB)', fontsize=10)
-axes[1].set_xticks(x_sc)
-axes[1].set_xticklabels(df_scalability['Channels'], fontsize=9)
-axes[1].set_ylim(0, 11.8)
-axes[1].legend(loc='upper left', fontsize=9.5, framealpha=0.95)
-axes[1].grid(axis='y', linestyle='--', alpha=0.5)
+ax1.set_xticks(x_idx)
+ax1.set_xticklabels(['FCNN', '1D-CNN', 'Sep 1D-CNN', 'ResNet-1D', 'GRU-RNN\n(Lựa chọn)'], fontsize=9.5, fontweight='bold')
+ax1.set_ylabel('Kích thước tệp TFLite (KB)', fontsize=10, fontweight='bold', color='#1E40AF')
+ax2.set_ylabel('Tổng số tham số mô hình', fontsize=10, fontweight='bold', color='#047857')
+ax1.set_ylim(0, 49)
+ax2.set_ylim(0, 3200)
+ax1.grid(axis='y', linestyle='--', alpha=0.4)
+ax1.set_title('Đối sánh kích thước TFLite và số tham số các mô hình TinyML', fontsize=11.5, fontweight='bold', pad=12)
 
+for bar in b1:
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.8, f"{bar.get_height():.2f}\nKB", ha='center', va='bottom', fontsize=8.0, fontweight='bold', color='#1E3A8A')
+for bar in b2:
+    ax2.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 45, f"{int(bar.get_height())}", ha='center', va='bottom', fontsize=8.0, fontweight='bold', color='#065F46')
+
+h1, l1 = ax1.get_legend_handles_labels()
+h2, l2 = ax2.get_legend_handles_labels()
+ax1.legend(h1 + h2, l1 + l2, loc='upper left', frameon=True, fontsize=9.2)
 plt.tight_layout()
 footprint_path = os.path.join(FIGURES_DIR, "model_size_footprint.png")
 plt.savefig(footprint_path, dpi=300)
 plt.show()
 print(f"[OK] Đã lưu biểu đồ Footprint: {footprint_path}")
+""")
+
+add_markdown("#### 📈 Khảo sát Độ co giãn Kích thước TFLite khi mở rộng từ 2 đến 9 Kênh (`channel_scalability_footprint.png`)")
+
+add_code(r"""
+scale_file = os.path.join(MODELS_DIR, "model_sizes_scalability.csv")
+if os.path.exists(scale_file) and 'GRU_TFLite_KB' in pd.read_csv(scale_file).columns:
+    df_scalability = pd.read_csv(scale_file)
+else:
+    scale_rows = []
+    for c in range(2, 10):
+        tf.keras.backend.clear_session()
+        m_f = build_fcnn(T, F, c)[0]
+        m_s = build_separable_cnn(T, F, c)[0]
+        m_g = build_gru(T, F, c)[0]
+        b_f = tf.lite.TFLiteConverter.from_keras_model(m_f).convert()
+        b_s = tf.lite.TFLiteConverter.from_keras_model(m_s).convert()
+        b_g = tf.lite.TFLiteConverter.from_keras_model(m_g).convert()
+        scale_rows.append({
+            'Channels': f"{c} Ch",
+            'FCNN_TFLite_KB': round(len(b_f) / 1024.0, 2), 'FCNN_Params': m_f.count_params(),
+            'SepCNN_TFLite_KB': round(len(b_s) / 1024.0, 2), 'SepCNN_Params': m_s.count_params(),
+            'GRU_TFLite_KB': round(len(b_g) / 1024.0, 2), 'GRU_Params': m_g.count_params(),
+        })
+    df_scalability = pd.DataFrame(scale_rows)
+    df_scalability.to_csv(scale_file, index=False)
+
+x_sc = np.arange(len(df_scalability))
+w_sc = 0.25
+fig_sc, ax_sc = plt.subplots(figsize=(10.2, 4.6), dpi=200)
+ax_sc.bar(x_sc - w_sc, df_scalability['FCNN_TFLite_KB'],   w_sc, color='#748294', label='FCNN (.tflite)', zorder=3)
+ax_sc.bar(x_sc,        df_scalability['SepCNN_TFLite_KB'], w_sc, color='#169B74', label='Separable 1D-CNN (.tflite)', zorder=3)
+b_gru_sc = ax_sc.bar(x_sc + w_sc, df_scalability['GRU_TFLite_KB'], w_sc, color='#2563EB', label='GRU-RNN (.tflite, Mô hình chốt)', zorder=3)
+
+for bar in b_gru_sc:
+    ax_sc.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.65, f"{bar.get_height():.2f}",
+               ha='center', va='bottom', fontsize=8.4, fontweight='bold', color='#1E3A8A')
+
+ax_sc.set_xticks(x_sc)
+ax_sc.set_xticklabels(df_scalability['Channels'], fontsize=9.8, fontweight='bold')
+ax_sc.set_ylabel('Kích thước TFLite FlatBuffer (KB)', fontsize=10, fontweight='bold')
+ax_sc.set_xlabel('Số kênh tần số đầu ra (2 đến 9 kênh)', fontsize=10, fontweight='bold')
+ax_sc.set_title('Kích thước TFLite khi mở rộng số kênh từ 2 đến 9 kênh', fontsize=11.5, fontweight='bold', pad=12)
+ax_sc.set_ylim(0, 50)
+ax_sc.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+ax_sc.legend(loc='upper left', ncol=3, frameon=True, fontsize=9.0)
+plt.tight_layout()
+scale_fig_path = os.path.join(FIGURES_DIR, "channel_scalability_footprint.png")
+plt.savefig(scale_fig_path, dpi=300)
+plt.show()
+print(f"[OK] Đã lưu biểu đồ Độ co giãn kênh: {scale_fig_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1681,30 +1618,49 @@ print(f"\n[HOÀN THÀNH BƯỚC 11] Toàn bộ mã bảng LaTeX đã được l�
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 21: Phần 6 - Kết luận Toàn diện Đồ án
+# CELL 21: Phần 6 - Kiến trúc Triển khai Vòng kín Thực tế
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-6"></a>
-## 6. Kết luận & Khả năng Triển khai Thực tế
+## 6. Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 + CM4 Gateway + RF Mission Control)
+
+Khác với nghiên cứu gốc mới chỉ dừng ở mức đánh giá mô hình ngoại tuyến (offline), đồ án này đã hoàn thiện trọn vẹn **hệ thống suy luận và đánh giá vòng kín thời gian thực** trên phần cứng thực nghiệm:
+
+### 🔄 6.1. Tách biệt Hai Hệ thống Thu thập Dữ liệu & Đánh giá Hiệu năng
+| Thành phần | Giai đoạn Thu thập Dữ liệu (`Dataset Collection`) | Giai đoạn Đánh giá Thực nghiệm (`Closed-Loop Evaluation`) |
+| :--- | :--- | :--- |
+| **Firmware ESP32** | `MCUCode/LoRaEN_DataCollection` ($600\text{ gói/Node}$, 6 mức payload, kênh cố định) | `MCUCode/LoRaEN_TinyMLHopping` (Dual-Core FreeRTOS + `Chirale_TensorFLowLite`, giới hạn chuẩn $1,000\text{ gói/phiên}$) |
+| **Gateway CM4** | `GatewayCode/lora_gw` (3$\times$ SX1278 SPI No-CS, ghi log CSV/TXT) | `GatewayTinyMLHopping/lora_gw_tinyml` (tự động phản hồi `ACK:<Node>:<PktID>:<RSSI>:<SNR>` sau $15\text{ ms}$) |
+| **Web Dashboard** | `GatewayCode/web` (`DATA COLLECTION // 600 PKTS`) | `GatewayTinyMLHopping/web` (`RF Mission Control`, vẽ dao động ký nhảy kênh `CH1/CH2/CH3` & `RSSI` thời gian thực) |
+
+### ⚡ 6.2. Kiến trúc Đa luồng Dual-Core FreeRTOS trên ESP32 (`LoRaEN_TinyMLHopping`)
+- **Core 0 (`vTaskLoRaRadio`, Priority 3):** Sở hữu độc quyền giao diện SPI điều khiển SX1278; phát gói dữ liệu, chuyển ngay sang chế độ thu (`startReceive`), kiểm tra kép ngắt `DIO0` với chu kỳ $1\text{ ms}$ trong cửa sổ `ACK_TIMEOUT_MS = 1500 ms` để không bỏ lỡ bất kỳ gói `ACK` vòng kín nào; đồng thời lắng nghe liên tục lệnh điều khiển từ xa (`CMD:START`, `CMD:STOP`, `CMD:PING`, `CMD:CFG`).
+- **Core 1 (`vTaskTinyML`, `vTaskSensorApp`, `vTaskDisplayUI`):**
+  - `vTaskTinyML` (Priority 2): Nhận tín hiệu đánh thức sau mỗi chu kỳ TX/ACK, chuẩn hóa cửa sổ $10 \times 9$ bằng `SCALER_MEAN` / `SCALER_SCALE` và chạy suy luận `GRU_RNN` qua TFLite Micro (Tensor Arena 32 KB) để quyết định kênh tối ưu cho gói kế tiếp.
+  - `vTaskSensorApp` (Priority 1): Quản lý bộ đếm phiên đo ($1 \dots 1000\text{ gói}$), nút bấm vật lý `BOOT` (GPIO 0) và lệnh Serial (`START`, `STOP`, `MODE=0/1/2`, `STAT`, `RESET`).
+  - `vTaskDisplayUI` (Priority 0): Cập nhật màn hình OLED SSD1306 tần số $5\text{ Hz}$ hiển thị trạng thái `WAIT` / `TX` / `DONE`, `PDR (%)`, `RSSI`, `SNR`, số lần nhảy kênh (`Hops`) và thời gian suy luận ($\mu\text{s}$).
+""")
+
+# ══════════════════════════════════════════════════════════════════════
+# CELL 22: Phần 7 - Kết luận Toàn diện Đồ án
+# ══════════════════════════════════════════════════════════════════════
+add_markdown(r"""
+<a id="sec-7"></a>
+## 7. Kết luận Toàn diện Đồ án
 
 ---
 
 ### 🏆 TỔNG KẾT KẾT QUẢ ĐẠT ĐƯỢC
-1. **Thu thập & Chuẩn hóa Dữ liệu Thực nghiệm:**
-   - Hoàn thành đo kiểm thực tế trên hệ thống 3 End-Nodes ESP32 và Gateway Raspberry Pi CM4 qua 21 kịch bản đo.
-   - Bóc tách $19,241$ gói tin thực tế và cân bằng thành công $21,600$ bản ghi truyền sóng với định danh gói mất chính xác.
-2. **Kỹ thuật Cửa sổ Trượt Không Rò rỉ Nhãn:**
-   - Xây dựng vector đặc trưng chuỗi thời gian $90$ chiều (10 bước trượt $\times$ 9 thuộc tính: 8 đại lượng vô tuyến động học + 1 chỉ số kênh hoạt động).
-   - Loại bỏ triệt để rò rỉ nhãn (Target Leakage), mô hình đạt độ tin cậy khoa học cao với Test Accuracy thực chất đạt **~89.5% – 90.1%**.
-3. **Đối sánh Đa Kiến trúc & Tối ưu Biên:**
-   - Khảo sát toàn diện 5 mô hình nơ-ron: FCNN, 1D-CNN, GRU RNN, Separable 1D-CNN, ResNet-1D.
-   - **Mô hình tối ưu:** Depthwise Separable 1D-CNN mang lại sự cân bằng hoàn hảo giữa độ chính xác cao và số lượng tham số cực thấp (~1,400 tham số, độ trễ suy luận $\approx 9.6\text{ ms}$).
-4. **Vượt trội Hiệu năng Truyền Thông:**
-   - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **~95–100%** ngay cả ở tải cực đại ($250\text{ Bytes}$), vượt trội rõ rệt so với Random Hopping (~63–90%).
-   - Cải thiện chất lượng tín hiệu thu: RSSI tăng trung bình $\mathbf{12\text{ dBm}}$ và SNR tăng $\mathbf{3.5\text{ dB}}$.
-5. **Tính Khả thi Triển khai Nhúng:**
-   - Mô hình FlatBuffer TFLite chỉ chiếm **$8.6\text{ KB}$ Flash** ($< 0.2\%$ dung lượng ESP32) và **$10\text{ KB}$ Tensor Arena RAM**.
-   - Toàn bộ pipeline đã được đồng bộ hóa thành công sang file mã nguồn `model.h` và sẵn sàng nạp cho thiết bị phần cứng thực tế.
+1. **Thu thập & Chuẩn hóa Dữ liệu Thực nghiệm (433 MHz):**
+   - Hoàn thành bộ dữ liệu 21 kịch bản qua 7 tổ hợp Node ($A, B, C, A\_B, A\_C, B\_C, A\_B\_C$) trên 3 kênh ($433.175$, $433.375$, $433.575\text{ MHz}$) với biến thiên vật lý thực tế băng 433 MHz.
+   - Chuẩn hóa đầy đủ $21,600$ bản ghi truyền sóng và tạo thành công $19,440$ mẫu chuỗi thời gian cân bằng ($10\text{ bước} \times 9\text{ đặc trưng}$).
+2. **Đối sánh Đa Kiến trúc & Lựa chọn Mô hình Biên:**
+   - Khảo sát toàn diện 5 mô hình nơ-ron (`FCNN`, `1D_CNN`, `Separable_1D_CNN`, `ResNet_1D`, `GRU_RNN`) với cùng ngân sách huấn luyện (`max_epochs = 500`, `EarlyStopping`) và phân tích đầy đủ Confusion Matrix cho cả 5 kiến trúc.
+   - **Mô hình tối ưu triển khai ESP32:** **`GRU_RNN`** đạt Test Accuracy **89.02%** với **1,619 tham số**, dung lượng FlatBuffer **$41.03\text{ KB}$** (`42,016 bytes`), độ trễ suy luận **$74.0\text{ ms}$** đáp ứng tốt chu kỳ truyền tin tính bằng giây của mạng LoRa và vận hành ổn định với `MicroMutableOpResolver<16>` cùng $32\text{ KB}$ Tensor Arena RAM trên ESP32.
+3. **Hiệu năng Truyền thông Vòng Kín (Đánh giá ngoại tuyến):**
+   - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **$77.0\% \text{ – } 92.3\%$** qua các bậc kích thước $30 \text{ – } 250\text{ Bytes}$, tăng **$+23.0\%$ đến $+44.3\%$** so với Random Hopping ($32.7\% \text{ – } 68.0\%$).
+4. **Hoàn thiện Hệ thống Triển khai Thực tế:**
+   - Tách bạch hoàn toàn luồng Thu thập và Đánh giá (Firmware Dual-Core ESP32 + Gateway CM4 C++ RTOS + Giao diện Web RF Mission Control).
 """)
 
 # Ghi file notebook

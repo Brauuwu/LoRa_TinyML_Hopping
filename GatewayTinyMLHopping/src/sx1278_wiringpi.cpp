@@ -206,35 +206,38 @@ void SX1278_WiringPi::burstWrite(uint8_t address, const uint8_t* buffer, uint8_t
 
 bool SX1278_WiringPi::sendPacket(const uint8_t* buffer, size_t len, uint32_t timeoutMs) {
     if (len > 255) len = 255;
-    std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
 
-    // 1. Chuyển sang chế độ Standby
-    setMode(MODE_STDBY);
+    {
+        std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
 
-    // 2. Đảm bảo cấu hình công suất phát PA_BOOST (+17 dBm)
-    writeRegister(REG_PA_CONFIG, 0x8F);
-    writeRegister(REG_PA_DAC, 0x84);
+        // 1. Chuyển sang chế độ Standby
+        setMode(MODE_STDBY);
 
-    // 3. Đặt con trỏ FIFO về TX Base
-    uint8_t txBase = readRegister(REG_FIFO_TX_BASE_ADDR);
-    writeRegister(REG_FIFO_ADDR_PTR, txBase);
+        // 2. Đảm bảo cấu hình công suất phát PA_BOOST (+17 dBm)
+        writeRegister(REG_PA_CONFIG, 0x8F);
+        writeRegister(REG_PA_DAC, 0x84);
 
-    // 4. Nạp dữ liệu vào FIFO
-    burstWrite(REG_FIFO, buffer, (uint8_t)len);
+        // 3. Đặt con trỏ FIFO về TX Base
+        uint8_t txBase = readRegister(REG_FIFO_TX_BASE_ADDR);
+        writeRegister(REG_FIFO_ADDR_PTR, txBase);
 
-    // 5. Thiết lập độ dài Payload
-    writeRegister(REG_PAYLOAD_LENGTH, (uint8_t)len);
+        // 4. Nạp dữ liệu vào FIFO
+        burstWrite(REG_FIFO, buffer, (uint8_t)len);
 
-    // 6. Cấu hình DIO0: ngắt TxDone (bits 7:6 = 01 -> 0x40)
-    writeRegister(REG_DIO_MAPPING_1, 0x40);
+        // 5. Thiết lập độ dài Payload
+        writeRegister(REG_PAYLOAD_LENGTH, (uint8_t)len);
 
-    // 7. Xóa cờ ngắt cũ
-    writeRegister(REG_IRQ_FLAGS, 0xFF);
+        // 6. Cấu hình DIO0: ngắt TxDone (bits 7:6 = 01 -> 0x40)
+        writeRegister(REG_DIO_MAPPING_1, 0x40);
 
-    // 8. Bật chế độ phát sóng TX
-    setMode(MODE_TX);
+        // 7. Xóa cờ ngắt cũ
+        writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-    // 8. Chờ cờ TxDone (bit 3 của REG_IRQ_FLAGS = 0x08)
+        // 8. Bật chế độ phát sóng TX
+        setMode(MODE_TX);
+    }
+
+    // 8b. Chờ cờ TxDone (không giữ s_spiMutex khi sleep để các kênh RX khác không bị nghẽn)
     uint32_t waited = 0;
     bool success = false;
     while (waited < timeoutMs) {
@@ -247,14 +250,17 @@ bool SX1278_WiringPi::sendPacket(const uint8_t* buffer, size_t len, uint32_t tim
         waited += 2;
     }
 
-    // 9. Xóa cờ ngắt
-    writeRegister(REG_IRQ_FLAGS, 0xFF);
+    {
+        std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
+        // 9. Xóa cờ ngắt
+        writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-    // 10. Đặt lại DIO0 về RxDone (0x00)
-    writeRegister(REG_DIO_MAPPING_1, 0x00);
+        // 10. Đặt lại DIO0 về RxDone (0x00)
+        writeRegister(REG_DIO_MAPPING_1, 0x00);
 
-    // 11. Chuyển lại về chế độ nhận liên tục
-    setMode(MODE_RXCONTINUOUS);
+        // 11. Chuyển lại về chế độ nhận liên tục
+        setMode(MODE_RXCONTINUOUS);
+    }
 
     return success;
 }

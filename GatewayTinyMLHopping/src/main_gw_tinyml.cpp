@@ -74,6 +74,9 @@ struct NodeStateInfo {
     float snr;                // SNR gần nhất (dB)
     time_t lastSeen;          // Thời điểm nhận gói tin cuối cùng
     uint32_t packetsReceived; // Số gói dữ liệu đã nhận từ Node này trong phiên
+    uint32_t maxPacketId;     // Số thứ tự gói lớn nhất đã nhận (để tính PDR)
+    double rssiSum;           // Tổng RSSI (tính trung bình)
+    double snrSum;            // Tổng SNR (tính trung bình)
     bool cfgConfirmed;        // Đã xác nhận cấu hình tần số OTA ổn định
     double pendingFreq;       // Tần số đang chờ xác nhận cấu hình OTA
 };
@@ -364,7 +367,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].channelId = channelId;
             g_nodes[idx].cfgConfirmed = true;
         }
-        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " ĐÃ HOÀN THÀNH 600 GÓI TIN", nodeId, freq, rssi, snr);
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " ĐÃ HOÀN THÀNH 1000 GÓI TIN", nodeId, freq, rssi, snr);
         return;
     }
 
@@ -415,23 +418,8 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                 pkt.rawLen = (uint8_t)(len > 255 ? 255 : len);
                 memcpy(pkt.payload, rxBuffer, pkt.rawLen);
 
-                // Cập nhật trạng thái Node vào bảng in-memory trực tiếp từ gói tin dữ liệu thực tế
-                char sourceNode = (char)rxBuffer[0];
-                if (sourceNode >= 'A' && sourceNode <= 'C') {
-                    int nIdx = sourceNode - 'A';
-                    std::lock_guard<std::mutex> lock(g_nodesMutex);
-                    g_nodes[nIdx].online = true;
-                    g_nodes[nIdx].lastSeen = time(NULL);
-                    g_nodes[nIdx].rssi = rssi;
-                    g_nodes[nIdx].snr = snr;
-                    g_nodes[nIdx].state = "TX";
-                    g_nodes[nIdx].packetsReceived++;
-                    g_nodes[nIdx].frequency = radio->getFrequency();
-                    g_nodes[nIdx].channelId = channelId;
-                    g_nodes[nIdx].cfgConfirmed = true;
-                }
-
                 // Phân tích định dạng gói tin thực nghiệm: "<Node><PktID>*<data>"
+                char sourceNode = (char)rxBuffer[0];
                 if (sourceNode >= 'A' && sourceNode <= 'C') {
                     pkt.sourceNode = sourceNode;
                     const char* starPos = (const char*)memchr(rxBuffer, '*', len);
@@ -447,23 +435,37 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     }
                 } else if (rxBuffer[0] == 'T' && len >= 5 && rxBuffer[1] >= 'A' && rxBuffer[1] <= 'C') {
                     pkt.sourceNode = (char)rxBuffer[1];
-                    int nIdx = pkt.sourceNode - 'A';
-                    {
-                        std::lock_guard<std::mutex> lock(g_nodesMutex);
-                        g_nodes[nIdx].online = true;
-                        g_nodes[nIdx].lastSeen = time(NULL);
-                        g_nodes[nIdx].rssi = rssi;
-                        g_nodes[nIdx].snr = snr;
-                        g_nodes[nIdx].state = "TX";
-                        g_nodes[nIdx].packetsReceived++;
-                        g_nodes[nIdx].frequency = radio->getFrequency();
-                        g_nodes[nIdx].channelId = channelId;
-                        g_nodes[nIdx].cfgConfirmed = true;
-                    }
                     pkt.packetId = ((uint16_t)rxBuffer[2] << 8) | rxBuffer[3];
                     pkt.payloadSize = rxBuffer[4];
                 } else {
                     continue;
+                }
+
+                // Cập nhật trạng thái Node, RSSI, SNR và PDR vào bảng in-memory
+                if (pkt.sourceNode >= 'A' && pkt.sourceNode <= 'C') {
+                    int nIdx = pkt.sourceNode - 'A';
+                    std::lock_guard<std::mutex> lock(g_nodesMutex);
+                    if (pkt.packetId > 0 && g_nodes[nIdx].maxPacketId > pkt.packetId &&
+                        (g_nodes[nIdx].maxPacketId - pkt.packetId > 50)) {
+                        g_nodes[nIdx].packetsReceived = 0;
+                        g_nodes[nIdx].maxPacketId = 0;
+                        g_nodes[nIdx].rssiSum = 0.0;
+                        g_nodes[nIdx].snrSum = 0.0;
+                    }
+                    g_nodes[nIdx].online = true;
+                    g_nodes[nIdx].lastSeen = time(NULL);
+                    g_nodes[nIdx].rssi = rssi;
+                    g_nodes[nIdx].snr = snr;
+                    g_nodes[nIdx].rssiSum += rssi;
+                    g_nodes[nIdx].snrSum += snr;
+                    g_nodes[nIdx].state = "TX";
+                    g_nodes[nIdx].packetsReceived++;
+                    if (pkt.packetId > g_nodes[nIdx].maxPacketId) {
+                        g_nodes[nIdx].maxPacketId = pkt.packetId;
+                    }
+                    g_nodes[nIdx].frequency = radio->getFrequency();
+                    g_nodes[nIdx].channelId = channelId;
+                    g_nodes[nIdx].cfgConfirmed = true;
                 }
 
                 // Thống kê kênh
@@ -484,7 +486,7 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     int ackLen = snprintf(ackBuf, sizeof(ackBuf), "ACK:%c:%u:%d:%.1f",
                                           pkt.sourceNode, (unsigned int)pkt.packetId, pkt.rssi, pkt.snr);
                     if (ackLen > 0) {
-                        usleep(8000); // Chờ 8 ms cho ESP32 chuyển từ TX sang RX
+                        usleep(15000); // Chờ 15 ms để ESP32 chuyển xong từ TX sang RXCONTINUOUS
                         radio->sendPacket((const uint8_t*)ackBuf, (size_t)ackLen, 250);
                     }
                 }
@@ -571,6 +573,15 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
             g_totalPackets.store(0);
             memset(channelCounts, 0, sizeof(channelCounts));
             memset(nodeCounts, 0, sizeof(nodeCounts));
+            {
+                std::lock_guard<std::mutex> lock(g_nodesMutex);
+                for (int i = 0; i < 3; i++) {
+                    g_nodes[i].packetsReceived = 0;
+                    g_nodes[i].maxPacketId = 0;
+                    g_nodes[i].rssiSum = 0.0;
+                    g_nodes[i].snrSum = 0.0;
+                }
+            }
 
             printf("\n=============================================================================\n");
             printf("[SESSION] >>> ĐÃ ĐỔI PHIÊN ĐO ĐẠC MỚI: \"%s\" <<<\n", currentSession.c_str());
@@ -683,6 +694,19 @@ std::string buildStatusJson() {
         session = g_sessionName;
     }
 
+    uint64_t sumRx = 0;
+    uint64_t sumExpected = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_nodesMutex);
+        for (int i = 0; i < 3; i++) {
+            sumRx += g_nodes[i].packetsReceived;
+            sumExpected += g_nodes[i].maxPacketId;
+        }
+    }
+    double avgPdr = (sumExpected > 0)
+        ? std::min(100.0, 100.0 * (double)sumRx / (double)sumExpected)
+        : 0.0;
+
     ss << "{\n";
     // Gateway info
     ss << "  \"gateway\": {\n";
@@ -690,6 +714,7 @@ std::string buildStatusJson() {
     ss << "    \"uptime_sec\": " << uptime << ",\n";
     ss << "    \"session_name\": \"" << session << "\",\n";
     ss << "    \"total_packets\": " << g_totalPackets.load() << ",\n";
+    ss << "    \"avg_pdr\": " << avgPdr << ",\n";
     ss << "    \"total_crc_errors\": " << g_totalCrcErrors.load() << ",\n";
     ss << "    \"control_packets\": " << g_totalControlPackets.load() << ",\n";
     ss << "    \"channels\": [\n";
@@ -706,6 +731,16 @@ std::string buildStatusJson() {
         time_t now = time(NULL);
         for (int i = 0; i < 3; i++) {
             long lastSeenSec = (g_nodes[i].lastSeen > 0) ? (long)(now - g_nodes[i].lastSeen) : -1;
+            double nodePdr = (g_nodes[i].maxPacketId > 0)
+                ? std::min(100.0, 100.0 * (double)g_nodes[i].packetsReceived / (double)g_nodes[i].maxPacketId)
+                : 0.0;
+            double rssiAvg = (g_nodes[i].packetsReceived > 0)
+                ? (g_nodes[i].rssiSum / (double)g_nodes[i].packetsReceived)
+                : 0.0;
+            double snrAvg = (g_nodes[i].packetsReceived > 0)
+                ? (g_nodes[i].snrSum / (double)g_nodes[i].packetsReceived)
+                : 0.0;
+
             ss << "    {\n";
             ss << "      \"id\": \"" << g_nodes[i].id << "\",\n";
             ss << "      \"online\": " << (g_nodes[i].online ? "true" : "false") << ",\n";
@@ -714,8 +749,12 @@ std::string buildStatusJson() {
             ss << "      \"channel_id\": " << g_nodes[i].channelId << ",\n";
             ss << "      \"rssi\": " << g_nodes[i].rssi << ",\n";
             ss << "      \"snr\": " << g_nodes[i].snr << ",\n";
+            ss << "      \"rssi_avg\": " << rssiAvg << ",\n";
+            ss << "      \"snr_avg\": " << snrAvg << ",\n";
             ss << "      \"last_seen_sec\": " << lastSeenSec << ",\n";
             ss << "      \"packets\": " << g_nodes[i].packetsReceived << ",\n";
+            ss << "      \"expected\": " << g_nodes[i].maxPacketId << ",\n";
+            ss << "      \"pdr\": " << nodePdr << ",\n";
             ss << "      \"cfg_confirmed\": " << (g_nodes[i].cfgConfirmed ? "true" : "false") << "\n";
             ss << "    }" << (i < 2 ? "," : "") << "\n";
         }

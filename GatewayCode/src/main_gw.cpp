@@ -259,6 +259,11 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
     char timeStr[32];
     getTimeStamp(timeStr, sizeof(timeStr));
 
+    // Bỏ qua bản tin ACK nếu có radio trên Gateway bắt được tiếng vọng (echo)
+    if (text.find("ACK:") == 0) {
+        return;
+    }
+
     // 1. Bản tin phản hồi Ping (CTRL:PONG:<node>:<ch>:<freq>:<state>)
     if (text.find("CTRL:PONG:") == 0 && text.length() >= 12) {
         char nodeId = text[10];
@@ -475,6 +480,15 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                 addEventLog(pkt.timestamp, "DATA", "Nhận gói #" + std::to_string(pkt.packetId),
                             pkt.sourceNode, pkt.frequency, pkt.rssi, pkt.snr, pkt.payloadSize, pkt.packetId);
 
+                // ── BƯỚC 3: PHẢN HỒI ACK THỜI GIAN THỰC CHO END-NODE TINYML ─
+                // Định dạng: "ACK:<NodeID>:<PktID>:<RSSI>:<SNR>"
+                if (pkt.sourceNode >= 'A' && pkt.sourceNode <= 'C' && pkt.packetId > 0) {
+                    char ackBuf[64];
+                    snprintf(ackBuf, sizeof(ackBuf), "ACK:%c:%u:%d:%.1f",
+                             pkt.sourceNode, pkt.packetId, pkt.rssi, pkt.snr);
+                    radio->sendPacket((const uint8_t*)ackBuf, strlen(ackBuf), 150);
+                }
+
                 // Đẩy vào hàng đợi để Task_Logger ghi CSV/TXT (Non-blocking)
                 queue->push(pkt);
             } else if (len == -1) {
@@ -592,6 +606,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
                    pkt.packetId, pkt.payloadSize, pkt.rssi, pkt.snr);
 
             std::string payloadStr((const char*)pkt.payload, pkt.rawLen);
+            std::string safePayloadStr = toAsciiString(pkt.payload, pkt.rawLen, pkt.rawLen);
             std::string previewStr = toAsciiString(pkt.payload, pkt.rawLen, 40);
             printf("   └─ [Payload %uB] \"%s\"\n", pkt.rawLen, previewStr.c_str());
 
@@ -608,7 +623,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
             if (txtFile) {
                 int snrInt = (int)std::round(pkt.snr);
                 fprintf(txtFile, "%s -> %s size_of_message %u RSSI %d SNR %d Frequency %.3f\n",
-                        pkt.timestamp, payloadStr.c_str(), pkt.payloadSize, pkt.rssi, snrInt, pkt.frequency);
+                        pkt.timestamp, safePayloadStr.c_str(), pkt.payloadSize, pkt.rssi, snrInt, pkt.frequency);
                 fflush(txtFile);
             }
 

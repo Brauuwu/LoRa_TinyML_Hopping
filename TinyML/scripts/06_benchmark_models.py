@@ -3,7 +3,7 @@
 """
 06_benchmark_models.py
 Huấn luyện và so sánh các kiến trúc mạng nơ-ron cho Channel Hopping:
-  1. Baseline FCNN (MLP)
+  1. FCNN (MLP)
   2. 1D-CNN (Temporal Convolution)
   3. GRU (Gated Recurrent Unit)
   4. Depthwise Separable 1D-CNN (MobileNet-style)
@@ -114,13 +114,13 @@ def load_data():
 # ── Định nghĩa các kiến trúc mô hình ─────────────────────────────────────
 
 def build_fcnn(T, F, num_ch):
-    """1. Baseline FCNN"""
+    """1. FCNN"""
     m = tf.keras.Sequential([
         layers.Input(shape=(T * F,)),
         layers.Dense(10, activation='relu'),
         layers.Dense(10, activation='relu', kernel_regularizer=regularizers.L1(1e-4)),
         layers.Dense(num_ch, activation='softmax')
-    ], name="Baseline_FCNN")
+    ], name="FCNN")
     return m, True
 
 

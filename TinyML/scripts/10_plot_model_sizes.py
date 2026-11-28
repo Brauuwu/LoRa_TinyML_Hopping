@@ -3,7 +3,7 @@
 """
 10_plot_model_sizes.py
 Phân tích và trực quan hóa kích thước bộ nhớ (Memory Footprint) của các mô hình TinyML:
-  1. Kích thước thực tế của 5 kiến trúc TinyML trên hệ thống (Baseline FCNN, 1D-CNN, GRU, Separable CNN, ResNet-1D):
+  1. Kích thước thực tế của 5 kiến trúc TinyML trên hệ thống (FCNN, 1D-CNN, GRU, Separable CNN, ResNet-1D):
      - Dung lượng FlatBuffer TensorFlow Lite (.tflite) lưu trên Flash
      - Dung lượng mã nguồn mảng C Header (.h) nhúng vào firmware ESP32
      - Số lượng tham số mạng (Parameters)
@@ -40,11 +40,11 @@ os.makedirs(FIGURES_DIR, exist_ok=True)
 def get_actual_model_files_data():
     """Đọc kích thước thực tế của các file mô hình đã huấn luyện trong thư mục models/"""
     model_keys = [
-        ("Baseline_FCNN", "model_baseline_fcnn.h", "Baseline_FCNN.tflite"),
+        ("FCNN", "model_fcnn.h", "FCNN.tflite"),
         ("1D_CNN", "model_1d_cnn.h", "1D_CNN.tflite"),
-        ("GRU_RNN", "model_gru_rnn.h", "GRU_RNN.tflite"),
         ("Separable_1D_CNN", "model_separable_1d_cnn.h", "Separable_1D_CNN.tflite"),
         ("ResNet_1D", "model_resnet_1d.h", "ResNet_1D.tflite"),
+        ("GRU_RNN", "model_gru_rnn.h", "GRU_RNN.tflite"),
     ]
 
     # Đọc benchmark summary nếu có
@@ -58,7 +58,11 @@ def get_actual_model_files_data():
     records = []
     for name, h_file, tflite_file in model_keys:
         h_path = os.path.join(MODELS_DIR, h_file)
+        if name == "FCNN" and not os.path.exists(h_path):
+            h_path = os.path.join(MODELS_DIR, "model_baseline_fcnn.h")
         tflite_path = os.path.join(MODELS_DIR, tflite_file)
+        if name == "FCNN" and not os.path.exists(tflite_path):
+            tflite_path = os.path.join(MODELS_DIR, "Baseline_FCNN.tflite")
 
         tflite_kb = round(os.path.getsize(tflite_path) / 1024.0, 2) if os.path.exists(tflite_path) else 8.5
         h_kb = round(os.path.getsize(h_path) / 1024.0, 2) if os.path.exists(h_path) else round(tflite_kb * 6.5, 2)
@@ -84,8 +88,10 @@ def measure_channel_scalability():
     """
     scale_csv = os.path.join(MODELS_DIR, "model_sizes_scalability.csv")
     if os.path.exists(scale_csv):
-        print(f"\n[DATA] Đã có file đo đạc sẵn: {scale_csv}")
-        return pd.read_csv(scale_csv)
+        cached = pd.read_csv(scale_csv)
+        if 'GRU_TFLite_KB' in cached.columns:
+            print(f"\n[DATA] Đã có file đo đạc sẵn: {scale_csv}")
+            return cached
 
     print("\n[TFLITE] Đang biên dịch thực tế các mô hình từ 2 đến 9 kênh để đo bộ nhớ...")
     import tensorflow as tf
@@ -95,7 +101,7 @@ def measure_channel_scalability():
     channels = list(range(2, 10))
 
     for c in channels:
-        # 1. Baseline FCNN (90 features -> 16 -> 12 -> C)
+        # 1. FCNN (90 features -> 16 -> 12 -> C)
         m_fcnn = tf.keras.Sequential([
             layers.Input(shape=(90,)),
             layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4)),
@@ -122,6 +128,19 @@ def measure_channel_scalability():
         tflite_sep_kb = round(len(tflite_sep_bytes) / 1024.0, 2)
         h_sep_kb = round((len(tflite_sep_bytes) * 6 + 1200) / 1024.0, 2)
 
+        # 3. GRU-RNN ((10, 9) -> GRU16(unroll) -> Drop -> Dense16 -> C)
+        m_gru = tf.keras.Sequential([
+            layers.Input(shape=(10, 9), name="input_seq"),
+            layers.GRU(16, return_sequences=False, unroll=True, kernel_regularizer=regularizers.l2(2e-4), name="gru_layer"),
+            layers.Dropout(0.15, name="drop_1"),
+            layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4), name="dense_gru"),
+            layers.Dense(c, activation='softmax', name="output")
+        ])
+        conv_gru = tf.lite.TFLiteConverter.from_keras_model(m_gru)
+        tflite_gru_bytes = conv_gru.convert()
+        tflite_gru_kb = round(len(tflite_gru_bytes) / 1024.0, 2)
+        h_gru_kb = round((len(tflite_gru_bytes) * 6 + 1200) / 1024.0, 2)
+
         rows.append({
             'Channels': f"{c} Ch",
             'FCNN_TFLite_KB': tflite_fcnn_kb,
@@ -129,7 +148,10 @@ def measure_channel_scalability():
             'FCNN_Params': m_fcnn.count_params(),
             'SepCNN_TFLite_KB': tflite_sep_kb,
             'SepCNN_C_Header_KB': h_sep_kb,
-            'SepCNN_Params': m_sep.count_params()
+            'SepCNN_Params': m_sep.count_params(),
+            'GRU_TFLite_KB': tflite_gru_kb,
+            'GRU_C_Header_KB': h_gru_kb,
+            'GRU_Params': m_gru.count_params()
         })
 
     df_scale = pd.DataFrame(rows)
@@ -158,7 +180,7 @@ def plot_charts(df_models, df_scale):
     axes[0].set_ylabel('Size on Flash / Disk (KB)', fontsize=10, fontweight='bold')
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(df_models['Model'], rotation=20, ha='right', fontsize=9)
-    axes[0].set_ylim(0, max(df_models['C_Header_KB']) * 1.25)
+    axes[0].set_ylim(0, max(max(df_models['TFLite_KB']), max(df_models['C_Header_KB'])) * 1.25)
     axes[0].legend(fontsize=9, loc='upper left', framealpha=0.95)
     axes[0].grid(axis='y', linestyle='--', alpha=0.5)
 
@@ -182,7 +204,7 @@ def plot_charts(df_models, df_scale):
 
     for bar in b3:
         y = bar.get_height()
-        axes[1].text(bar.get_x() + bar.get_width() / 2.0, y + 50, f"{int(y):,}", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
+        axes[1].text(bar.get_x() + bar.get_width() / 2.0, y + 50, f"{int(y)}", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
 
     plt.tight_layout()
     out_footprint = os.path.join(FIGURES_DIR, "model_size_footprint.png")
@@ -197,23 +219,22 @@ def plot_charts(df_models, df_scale):
     x_ch = np.arange(len(df_scale))
     w_ch = 0.22
 
-    b_fcnn_tfl = ax.bar(x_ch - 1.5 * w_ch, df_scale['FCNN_TFLite_KB'], w_ch, label='FCNN (TFLite)', color='#2ca02c', alpha=0.9)
-    b_sep_tfl  = ax.bar(x_ch - 0.5 * w_ch, df_scale['SepCNN_TFLite_KB'], w_ch, label='Separable CNN (TFLite)', color='#1f77b4', alpha=0.9)
-    b_fcnn_h   = ax.bar(x_ch + 0.5 * w_ch, df_scale['FCNN_C_Header_KB'], w_ch, label='FCNN (C Header)', color='#e67e22', alpha=0.85)
-    b_sep_h    = ax.bar(x_ch + 1.5 * w_ch, df_scale['SepCNN_C_Header_KB'], w_ch, label='Separable CNN (C Header)', color='#9b59b6', alpha=0.85)
+    b_fcnn_tfl = ax.bar(x_ch - 1.0 * w_ch, df_scale['FCNN_TFLite_KB'], w_ch, label='FCNN (.tflite)', color='#2563EB', alpha=0.9)
+    b_sep_tfl  = ax.bar(x_ch,              df_scale['SepCNN_TFLite_KB'], w_ch, label='Separable 1D-CNN (.tflite)', color='#059669', alpha=0.9)
+    b_gru_tfl  = ax.bar(x_ch + 1.0 * w_ch, df_scale['GRU_TFLite_KB'], w_ch, label='GRU-RNN (.tflite, Mô hình chốt)', color='#DC2626', alpha=0.9)
 
-    ax.set_title('TinyML Model Footprint vs Number of LoRa Channels (2 to 9 Channels)', fontsize=11, fontweight='bold')
+    ax.set_title('TinyML FlatBuffer Footprint vs Number of LoRa Channels', fontsize=11, fontweight='bold')
     ax.set_xlabel('Number of Channels (Classes)', fontsize=10, fontweight='bold')
-    ax.set_ylabel('Size on Disk (KB)', fontsize=10, fontweight='bold')
+    ax.set_ylabel('TFLite FlatBuffer Size (KB)', fontsize=10, fontweight='bold')
     ax.set_xticks(x_ch)
     ax.set_xticklabels(df_scale['Channels'], fontsize=9.5)
-    ax.set_ylim(0, 80)
-    ax.legend(fontsize=8.5, loc='upper left', framealpha=0.95)
+    ax.set_ylim(0, 52)
+    ax.legend(fontsize=8.8, loc='upper left', ncol=3, framealpha=0.95)
     ax.grid(axis='y', linestyle='--', alpha=0.5)
 
-    for bar in b_sep_tfl:
+    for bar in b_gru_tfl:
         y = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, y + 0.8, f"{y:.1f}", ha='center', va='bottom', fontsize=7.5, fontweight='bold')
+        ax.text(bar.get_x() + bar.get_width() / 2.0, y + 0.8, f"{y:.2f}", ha='center', va='bottom', fontsize=7.5, fontweight='bold', color='#991B1B')
 
     plt.tight_layout()
     out_scale = os.path.join(FIGURES_DIR, "channel_scalability_footprint.png")
