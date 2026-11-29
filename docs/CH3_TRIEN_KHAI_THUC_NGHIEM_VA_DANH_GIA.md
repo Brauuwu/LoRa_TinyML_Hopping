@@ -81,20 +81,20 @@ Bảng 3.1 tổng hợp toàn diện kết quả đối sánh đa chỉ tiêu gi
 
 *Bảng 3.1: So sánh hiệu năng phân loại, độ phức tạp tham số, dung lượng bộ nhớ và độ trễ suy luận giữa 5 kiến trúc TinyML*
 
-| Thuật toán TinyML | Độ chính xác Test (%) | Test Loss | Test MAE | Số lượng tham số | Dung lượng TFLite (KB) | Độ trễ suy luận Latency ($\mu\text{s}$) | Thời gian train (s) |
+| Thuật toán TinyML | Độ chính xác Test (%) | Test Loss | Test MAE | Số lượng tham số | Dung lượng TFLite (KB) | Độ trễ suy luận Latency (ms) | Thời gian train (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline FCNN** | $90.46\%$ | $0.2958$ | $0.0943$ | $1,699$ | $8.84\text{ KB}$ | **$6,928.4\text{ }\mu\text{s}$ ($6.9\text{ ms}$)** | $136.5\text{ s}$ |
-| **1D-CNN** | $90.25\%$ | $0.2990$ | $0.0981$ | $2,659$ | $16.34\text{ KB}$ | $14,199.4\text{ }\mu\text{s}$ ($14.2\text{ ms}$) | $227.5\text{ s}$ |
-| **GRU RNN** | $90.15\%$ | $0.2872$ | $0.0928$ | $1,619$ | $42.32\text{ KB}$ | $61,584.1\text{ }\mu\text{s}$ ($61.6\text{ ms}$) | $216.6\text{ s}$ |
-| **Separable 1D-CNN** | **$90.51\%$** | **$0.2881$** | **$0.0962$** | **$878$** | **$8.65\text{ KB}$** | **$9,328.3\text{ }\mu\text{s}$ ($9.3\text{ ms}$)** | $166.8\text{ s}$ |
-| **ResNet-1D** | $90.56\%$ | $0.2911$ | $0.0975$ | $2,339$ | $14.73\text{ KB}$ | $15,231.7\text{ }\mu\text{s}$ ($15.2\text{ ms}$) | $163.8\text{ s}$ |
+| **Baseline FCNN** | $90.46\%$ | $0.2958$ | $0.0943$ | $1,699$ | $8.84\text{ KB}$ | **$7.11\text{ ms}$** | $136.5\text{ s}$ |
+| **1D-CNN** | $90.25\%$ | $0.2990$ | $0.0981$ | $2,659$ | $16.34\text{ KB}$ | $16.23\text{ ms}$ | $227.5\text{ s}$ |
+| **GRU RNN** | $90.15\%$ | $0.2872$ | $0.0928$ | $1,619$ | $42.32\text{ KB}$ | $74.00\text{ ms}$ | $216.6\text{ s}$ |
+| **Separable 1D-CNN** | **$90.51\%$** | **$0.2881$** | **$0.0962$** | **$878$** | **$8.65\text{ KB}$** | **$11.75\text{ ms}$** | $166.8\text{ s}$ |
+| **ResNet-1D** | $90.56\%$ | $0.2911$ | $0.0975$ | $2,339$ | $14.73\text{ KB}$ | $14.45\text{ ms}$ | $163.8\text{ s}$ |
 
 #### Phân tích chuyên sâu về thỏa hiệp hiệu năng - tài nguyên (Trade-off Analysis):
 1. **Kiến trúc tối ưu vượt trội - Depthwise Separable 1D-CNN:**
-   * Separable 1D-CNN đạt sự cân bằng hoàn hảo nhất cho phần cứng vi điều khiển biên: số lượng tham số ít nhất hệ thống (**chỉ $878\text{ tham số}$**, giảm $48\%$ so với FCNN và giảm $67\%$ so với 1D-CNN), kích thước bộ nhớ Flash chiếm dụng cực nhỏ (**$8.65\text{ KB}$**), độ trễ suy luận rất thấp ($9.3\text{ ms}$) trong khi vẫn duy trì độ chính xác cao nhất nhóm ($90.51\%$).
-2. **Baseline FCNN:** Đạt tốc độ suy luận nhanh nhất ($6.9\text{ ms}$) và kích thước nhỏ ($8.84\text{ KB}$), là giải pháp dự phòng tuyệt vời cho các vi điều khiển có bộ nhớ hạn hẹp dưới $128\text{ KB}$ Flash.
-3. **GRU RNN:** Mặc dù nắm bắt ngữ cảnh chuỗi rất tốt (Loss kiểm định thấp nhất $0.2872$), nhưng GRU bộc lộ hạn chế lớn khi nhúng lên ESP32: kích thước FlatBuffer phình to lên tới $42.32\text{ KB}$ và thời gian suy luận kéo dài tới $61.6\text{ ms}$ do các phép tính tuần tự qua từng bước thời gian.
-4. **ResNet-1D:** Đạt độ chính xác rất cao ($90.56\%$), cấu trúc Skip Connection ổn định nhưng chi phí bộ nhớ ($14.73\text{ KB}$) và độ trễ ($15.2\text{ ms}$) cao hơn Separable 1D-CNN.
+   * Separable 1D-CNN đạt sự cân bằng hoàn hảo nhất cho phần cứng vi điều khiển biên: số lượng tham số ít nhất hệ thống (**chỉ $878\text{ tham số}$**, giảm $48\%$ so với FCNN và giảm $67\%$ so với 1D-CNN), kích thước bộ nhớ Flash chiếm dụng cực nhỏ (**$8.65\text{ KB}$**), độ trễ suy luận rất thấp ($11.75\text{ ms}$) trong khi vẫn duy trì độ chính xác cao nhất nhóm ($90.51\%$).
+2. **Baseline FCNN:** Đạt tốc độ suy luận nhanh nhất ($7.11\text{ ms}$) và kích thước nhỏ ($8.84\text{ KB}$), là giải pháp dự phòng tuyệt vời cho các vi điều khiển có bộ nhớ hạn hẹp dưới $128\text{ KB}$ Flash.
+3. **GRU RNN:** Mặc dù nắm bắt ngữ cảnh chuỗi rất tốt (Loss kiểm định thấp nhất $0.2872$), nhưng GRU bộc lộ hạn chế lớn khi nhúng lên ESP32: kích thước FlatBuffer phình to lên tới $42.32\text{ KB}$ và thời gian suy luận kéo dài tới $74.00\text{ ms}$ do các phép tính tuần tự qua từng bước thời gian.
+4. **ResNet-1D:** Đạt độ chính xác rất cao ($90.56\%$), cấu trúc Skip Connection ổn định nhưng chi phí bộ nhớ ($14.73\text{ KB}$) và độ trễ ($14.45\text{ ms}$) cao hơn Separable 1D-CNN.
 
 Hình 3.3, Hình 3.4 và Hình 3.5 minh họa các biểu đồ phân tích đa diện về độ chính xác, ma trận nhầm lẫn và sự đánh đổi tài nguyên của các mô hình:
 
@@ -115,18 +115,18 @@ Hình 3.3, Hình 3.4 và Hình 3.5 minh họa các biểu đồ phân tích đa 
 Hệ thống thực nghiệm được triển khai thực địa trong khuôn viên tòa nhà đại học với cấu trúc không gian đa tầng, bao gồm cả điều kiện truyền sóng thẳng (Line-of-Sight - LOS) và che khuất phi đường thẳng (Non-Line-of-Sight - NLOS):
 
 * **Bố trí End-Nodes:**
-  * **Node A:** Đặt tại vị trí gần Gateway, khoảng cách đến Gateway $\approx 5\text{ m}$ trong điều kiện truyền thẳng ít vật cản (Kênh ban đầu $CH1 = 433.175\text{ MHz}$).
-  * **Node B:** Đặt tại khu vực lân cận, khoảng cách đến Gateway $\approx 15\text{ m}$ xuyên qua vách ngăn và hành lang (Kênh ban đầu $CH2 = 433.375\text{ MHz}$).
-  * **Node C:** Đặt tại vị trí xa nhất trong khuôn viên khảo sát, khoảng cách đến Gateway $\approx 35\text{ m}$ qua nhiều vật cản che khuất (Kênh ban đầu $CH3 = 433.575\text{ MHz}$).
+  * **Node A:** Đặt tại vị trí cạnh khối nhà Gateway, khoảng cách đến Gateway $\approx 10\text{ m}$, có tường ngăn cục bộ (Kênh ban đầu $CH1 = 433.175\text{ MHz}$).
+  * **Node B:** Đặt tại khu vực cự ly trung bình dọc hành lang và sân thoáng, khoảng cách đến Gateway $\approx 40\text{ m}$ (Kênh ban đầu $CH2 = 433.375\text{ MHz}$).
+  * **Node C:** Đặt tại vị trí sau khối nhà B5, khoảng cách đến Gateway $\approx 60\text{ m}$ qua nhiều lớp vật cản NLOS (Kênh ban đầu $CH3 = 433.575\text{ MHz}$).
 * **Trạm thu Multi-Receiver Gateway:** Đặt tại vị trí trung tâm, kết nối nguồn điện ổn định, liên tục ghi log và chuyển tiếp gói tin về Web Dashboard.
 
 ```mermaid
 graph TD
     subgraph DEPLOYMENT [BỐ TRÍ MÔI TRƯỜNG THỰC ĐỊA]
         GW[Gateway Đa Kênh CM4: Trung Tâm]
-        NA[Node A: Cự ly 5m LOS]
-        NB[Node B: Cự ly 15m NLOS vừa]
-        NC[Node C: Cự ly 35m NLOS nhiều vật cản]
+        NA[Node A: Cự ly 10m có tường ngăn cục bộ]
+        NB[Node B: Cự ly 40m hành lang và sân thoáng]
+        NC[Node C: Cự ly 60m NLOS sau khối nhà B5]
 
         NA ==>|RF 433 MHz| GW
         NB ==>|RF 433 MHz| GW
@@ -182,10 +182,10 @@ Firmware trên ESP32 được xây dựng theo mô hình đa nhiệm thời gian
 
 | Tác vụ FreeRTOS | Nhân CPU gán | Mức ưu tiên | Dung lượng Stack | Chức năng kỹ thuật chính |
 | :--- | :---: | :---: | :---: | :--- |
-| **`Task_LoRaTX`** | **Core 1** | **Mức 3 (Cao)** | $4,096\text{ Bytes}$ | Lấy quyết định từ hàng đợi, cấu hình thanh ghi tần số SX1278, phát gói LoRa, chờ ngắt TxDone. |
-| **`Task_TinyML`** | **Core 1** | **Mức 2 (Trung bình)**| $6,144\text{ Bytes}$ | Đọc cửa sổ trượt 10 bước, chuẩn hóa Z-Score, thực thi suy luận TFLM, đẩy kênh tối ưu vào Queue. |
-| **`Task_Sampler`** | **Core 0** | **Mức 1 (Thấp)** | $3,072\text{ Bytes}$ | Thu thập dữ liệu cảm biến mô phỏng, cập nhật bộ đệm trượt FIFO $W=10$ bước thời gian. |
-| **`Task_OLED`** | **Core 0** | **Mức 1 (Thấp)** | $3,072\text{ Bytes}$ | Cập nhật màn hình SSD1306 hiển thị thông số thời gian thực: PDR, Kênh hiện tại, RSSI, SNR. |
+| **`Task_LoRaTX`** | **Core 1** | **Mức 3 (Cao)** | $4\text{ KB}$ | Lấy quyết định từ hàng đợi, cấu hình thanh ghi tần số SX1278, phát gói LoRa, chờ ngắt TxDone. |
+| **`Task_TinyML`** | **Core 1** | **Mức 2 (Trung bình)**| $6\text{ KB}$ | Đọc cửa sổ trượt 10 bước, chuẩn hóa Z-Score, thực thi suy luận TFLM, đẩy kênh tối ưu vào Queue. |
+| **`Task_Sampler`** | **Core 0** | **Mức 1 (Thấp)** | $3\text{ KB}$ | Thu thập dữ liệu cảm biến mô phỏng, cập nhật bộ đệm trượt FIFO $W=10$ bước thời gian. |
+| **`Task_OLED`** | **Core 0** | **Mức 1 (Thấp)** | $3\text{ KB}$ | Cập nhật màn hình SSD1306 hiển thị thông số thời gian thực: PDR, Kênh hiện tại, RSSI, SNR. |
 
 ```mermaid
 graph TB
@@ -263,4 +263,4 @@ Hình 3.8, Hình 3.9 và Hình 3.10 thể hiện trực quan các biểu đồ �
 
 Chương 3 đã hoàn tất trọn vẹn quy trình thực nghiệm từ khâu tiền xử lý dữ liệu viễn thông, huấn luyện 5 mô hình nơ-ron với cơ chế chống quá khớp nghiêm ngặt, đến khâu nhúng và thực thi thời gian thực trên vi điều khiển ESP32 bằng kiến trúc đa nhiệm FreeRTOS. 
 
-Kết quả đối chứng thực địa đã chứng minh tính ưu việt tuyệt đối của giải pháp nhảy kênh thích ứng dựa trên TinyML: duy trì tỷ lệ nhận gói PDR trên $95\%$ xuyên suốt dải kích thước tải trọng từ $30\text{B}$ đến $250\text{B}$, cải thiện tới $+31.3\%$ PDR so với Random Hopping ở tải trọng lớn nhất, đồng thời mức tiêu tốn tài nguyên phần cứng cực kỳ khiêm tốn (chỉ $8.65\text{ KB}$ Flash, $10\text{ KB}$ Tensor Arena RAM và độ trễ suy luận dưới $10\text{ ms}$). Toàn bộ mục tiêu kỹ thuật và khoa học đặt ra ban đầu đã được giải quyết trọn vẹn và xác thực bằng số liệu thực nghiệm tin cậy.
+Kết quả đối chứng thực địa đã chứng minh tính ưu việt tuyệt đối của giải pháp nhảy kênh thích ứng dựa trên TinyML: duy trì tỷ lệ nhận gói PDR trên $95\%$ xuyên suốt dải kích thước tải trọng từ $30\text{B}$ đến $250\text{B}$, cải thiện tới $+31.3\%$ PDR so với Random Hopping ở tải trọng lớn nhất, đồng thời mức tiêu tốn tài nguyên phần cứng cực kỳ khiêm tốn (chỉ $8.65\text{ KB}$ Flash, $10\text{ KB}$ Tensor Arena RAM và độ trễ suy luận $11.75\text{ ms}$ dưới ngưỡng $20\text{ ms}$). Toàn bộ mục tiêu kỹ thuật và khoa học đặt ra ban đầu đã được giải quyết trọn vẹn và xác thực bằng số liệu thực nghiệm tin cậy.

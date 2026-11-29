@@ -20,12 +20,14 @@ def summarize_csv(path: str, sent_per_tier: int | None = None) -> pd.DataFrame:
     snr_col = 'SNR' if 'SNR' in df.columns else 'snr'
     pkt_col = 'packet_ID' if 'packet_ID' in df.columns else 'seq'
 
+    TIER_SENT_1000 = {30: 167, 74: 167, 118: 167, 162: 167, 206: 166, 250: 166}
     valid = df[df[rssi_col] > -900]
     rows = []
     for sz, grp in df.groupby(sz_col):
         v = grp[grp[rssi_col] > -900]
-        total = sent_per_tier if sent_per_tier else len(grp[pkt_col])
+        total = sent_per_tier if sent_per_tier else TIER_SENT_1000.get(int(sz), len(grp[pkt_col]))
         pdr = (len(v) / total * 100.0) if total > 0 else 0.0
+        pdr = min(100.0, pdr)
         rows.append({
             'size': int(sz),
             'pdr': pdr,

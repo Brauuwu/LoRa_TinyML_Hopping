@@ -191,7 +191,7 @@
               <span class="m-val" id="snr-A">-- dB</span>
             </div>
             <div class="metric-box">
-              <span class="m-label">Gói (ACK)</span>
+              <span class="m-label">PDR</span>
               <span class="m-val highlight" id="pkts-A">0 / 1000</span>
             </div>
           </div>
@@ -209,6 +209,25 @@
                 <option value="433.575">CH3: 433.575 MHz</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('A')">Áp Dụng</button>
+            </div>
+          </div>
+
+          <div class="payload-box">
+            <div class="payload-top">
+              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-badge stable" id="payload-badge-A">Auto</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-payload-A" class="form-select">
+                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="30">30 Bytes (Tier 1)</option>
+                <option value="74">74 Bytes (Tier 2)</option>
+                <option value="118">118 Bytes (Tier 3)</option>
+                <option value="162">162 Bytes (Tier 4)</option>
+                <option value="206">206 Bytes (Tier 5)</option>
+                <option value="250">250 Bytes (Tier 6)</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('A')">Áp Dụng</button>
             </div>
           </div>
 
@@ -252,7 +271,7 @@
               <span class="m-val" id="snr-B">-- dB</span>
             </div>
             <div class="metric-box">
-              <span class="m-label">Gói (ACK)</span>
+              <span class="m-label">PDR</span>
               <span class="m-val highlight" id="pkts-B">0 / 1000</span>
             </div>
           </div>
@@ -270,6 +289,25 @@
                 <option value="433.575">CH3: 433.575 MHz</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('B')">Áp Dụng</button>
+            </div>
+          </div>
+
+          <div class="payload-box">
+            <div class="payload-top">
+              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-badge stable" id="payload-badge-B">Auto</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-payload-B" class="form-select">
+                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="30">30 Bytes (Tier 1)</option>
+                <option value="74">74 Bytes (Tier 2)</option>
+                <option value="118">118 Bytes (Tier 3)</option>
+                <option value="162">162 Bytes (Tier 4)</option>
+                <option value="206">206 Bytes (Tier 5)</option>
+                <option value="250">250 Bytes (Tier 6)</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('B')">Áp Dụng</button>
             </div>
           </div>
 
@@ -313,7 +351,7 @@
               <span class="m-val" id="snr-C">-- dB</span>
             </div>
             <div class="metric-box">
-              <span class="m-label">Gói (ACK)</span>
+              <span class="m-label">PDR</span>
               <span class="m-val highlight" id="pkts-C">0 / 1000</span>
             </div>
           </div>
@@ -331,6 +369,25 @@
                 <option value="433.575" selected>CH3: 433.575 MHz</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('C')">Áp Dụng</button>
+            </div>
+          </div>
+
+          <div class="payload-box">
+            <div class="payload-top">
+              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-badge stable" id="payload-badge-C">Auto</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-payload-C" class="form-select">
+                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="30">30 Bytes (Tier 1)</option>
+                <option value="74">74 Bytes (Tier 2)</option>
+                <option value="118">118 Bytes (Tier 3)</option>
+                <option value="162">162 Bytes (Tier 4)</option>
+                <option value="206">206 Bytes (Tier 5)</option>
+                <option value="250">250 Bytes (Tier 6)</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('C')">Áp Dụng</button>
             </div>
           </div>
 

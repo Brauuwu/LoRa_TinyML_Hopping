@@ -29,7 +29,7 @@ Sau quá trình nghiên cứu lý thuyết, thiết kế kiến trúc phần c�
   * Số lượng tham số ít nhất: **$878\text{ tham số}$** (tiết kiệm hơn $63\%$ phép tính so với CNN tiêu chuẩn).
   * Dung lượng tệp FlatBuffer TFLite cực kỳ nhỏ: **$8.65\text{ KB}$**.
   * Không gian bộ nhớ đệm Tensor Arena tĩnh chỉ: **$10\text{ KB}$ RAM**.
-  * Độ trễ suy luận thời gian thực siêu nhanh: **$9.3\text{ ms}$** trên xung nhịp ESP32 $240\text{ MHz}$.
+  * Độ trễ suy luận thời gian thực siêu nhanh: **$11.75\text{ ms}$** trên xung nhịp ESP32 $240\text{ MHz}$.
   * Độ chính xác kiểm thử độc lập cao nhất nhóm: **$90.51\%$**.
 * Đã phát triển firmware nhúng thời gian thực đa nhiệm trên nền tảng FreeRTOS, phân bổ tối ưu các tác vụ thu thập cảm biến, hiển thị OLED, suy luận TFLM và phát sóng RF trên cả 2 nhân vi xử lý (Core 0 và Core 1).
 

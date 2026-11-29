@@ -79,6 +79,7 @@ struct NodeStateInfo {
     double snrSum;            // Tổng SNR (tính trung bình)
     bool cfgConfirmed;        // Đã xác nhận cấu hình tần số OTA ổn định
     double pendingFreq;       // Tần số đang chờ xác nhận cấu hình OTA
+    uint8_t payloadSize;      // Kích thước payload hiện tại (0 = Auto 30-250B)
 };
 
 // ── Cấu trúc sự kiện hiển thị trên Web Console ──────────────────────────────
@@ -147,9 +148,9 @@ static std::atomic<bool> g_sessionChanged(false);
 // Bảng thông tin trạng thái 3 Node A, B, C
 static std::mutex g_nodesMutex;
 static NodeStateInfo g_nodes[3] = {
-    {'A', false, "WAIT", MODULE1_FREQ, 1, -120, 0.0f, 0, 0, true, MODULE1_FREQ},
-    {'B', false, "WAIT", MODULE2_FREQ, 2, -120, 0.0f, 0, 0, true, MODULE2_FREQ},
-    {'C', false, "WAIT", MODULE3_FREQ, 3, -120, 0.0f, 0, 0, true, MODULE3_FREQ}
+    {'A', false, "WAIT", MODULE1_FREQ, 1, -120, 0.0f, 0, 0, 0, 0.0, 0.0, true, MODULE1_FREQ, 0},
+    {'B', false, "WAIT", MODULE2_FREQ, 2, -120, 0.0f, 0, 0, 0, 0.0, 0.0, true, MODULE2_FREQ, 0},
+    {'C', false, "WAIT", MODULE3_FREQ, 3, -120, 0.0f, 0, 0, 0, 0.0, 0.0, true, MODULE3_FREQ, 0}
 };
 
 // Thống kê gói theo 3 kênh phần cứng (khởi tạo riêng lẻ để tương thích GCC 14)
@@ -262,6 +263,11 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
     char timeStr[32];
     getTimeStamp(timeStr, sizeof(timeStr));
 
+    // Bỏ qua bản tin ACK nếu có radio trên Gateway bắt được tiếng vọng (echo)
+    if (text.find("ACK:") == 0) {
+        return;
+    }
+
     // 1. Bản tin phản hồi Ping (CTRL:PONG:<node>:<ch>:<freq>:<state>)
     if (text.find("CTRL:PONG:") == 0 && text.length() >= 12) {
         char nodeId = text[10];
@@ -323,6 +329,10 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].online = true;
             g_nodes[idx].lastSeen = now;
             g_nodes[idx].state = "TX";
+            g_nodes[idx].packetsReceived = 0;
+            g_nodes[idx].maxPacketId = 0;
+            g_nodes[idx].rssiSum = 0.0;
+            g_nodes[idx].snrSum = 0.0;
 
             // Chống spam log: Chỉ ghi log nếu cách lần ghi trước > 2 giây
             if (now - lastStartLog[idx] < 2) return;
@@ -353,7 +363,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
         return;
     }
 
-    // 5. Bản tin xác nhận hoàn thành đợt phát 600 gói (CTRL:ACK:DONE:<node>)
+    // 5. Bản tin xác nhận hoàn thành đợt phát 1000 gói (CTRL:ACK:DONE:<node>)
     if (text.find("CTRL:ACK:DONE:") == 0 && text.length() >= 15) {
         char nodeId = text[14];
         int idx = nodeId - 'A';
@@ -363,11 +373,31 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].online = true;
             g_nodes[idx].lastSeen = now;
             g_nodes[idx].state = "FINISHED";
+            g_nodes[idx].maxPacketId = 1000;
             g_nodes[idx].frequency = freq;
             g_nodes[idx].channelId = channelId;
             g_nodes[idx].cfgConfirmed = true;
         }
         addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " ĐÃ HOÀN THÀNH 1000 GÓI TIN", nodeId, freq, rssi, snr);
+        printf("\n[SESSION COMPLETE] >>> Node [%c] ĐÃ HOÀN THÀNH ĐỦ 1000 GÓI TIN! <<<\n\n", nodeId);
+        return;
+    }
+
+    // 6. Bản tin xác nhận cấu hình kích thước payload (CTRL:ACK:SIZE:<node>:<size>)
+    if (text.find("CTRL:ACK:SIZE:") == 0 && text.length() >= 16) {
+        char nodeId = text[14];
+        int sizeVal = atoi(text.substr(16).c_str());
+        int idx = nodeId - 'A';
+        if (idx >= 0 && idx < 3) {
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            g_nodes[idx].online = true;
+            g_nodes[idx].lastSeen = time(NULL);
+            g_nodes[idx].payloadSize = (uint8_t)sizeVal;
+        }
+        std::string szDesc = (sizeVal == 0) ? "Tự động (30-250B)" : (std::to_string(sizeVal) + " Bytes");
+        addEventLog(timeStr, "CTRL", "Xác nhận đổi kích thước Payload Node " + std::string(1, nodeId) + " -> " + szDesc + " OK",
+                    nodeId, freq, rssi, snr);
+        printf("\n[PAYLOAD SIZE ACK] >>> Node [%c] đã xác nhận kích thước Payload: %s <<<\n\n", nodeId, szDesc.c_str());
         return;
     }
 
@@ -418,20 +448,32 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                 pkt.rawLen = (uint8_t)(len > 255 ? 255 : len);
                 memcpy(pkt.payload, rxBuffer, pkt.rawLen);
 
-                // Phân tích định dạng gói tin thực nghiệm: "<Node><PktID>*<data>"
+                // Phân tích định dạng gói tin thực nghiệm
                 char sourceNode = (char)rxBuffer[0];
                 if (sourceNode >= 'A' && sourceNode <= 'C') {
                     pkt.sourceNode = sourceNode;
-                    const char* starPos = (const char*)memchr(rxBuffer, '*', len);
-                    if (starPos != nullptr) {
-                        pkt.packetId = (uint16_t)atoi((const char*)&rxBuffer[1]);
-                        pkt.payloadSize = (uint8_t)len;
-                    } else if (len >= 4) {
-                        pkt.packetId = ((uint16_t)rxBuffer[1] << 8) | rxBuffer[2];
-                        pkt.payloadSize = rxBuffer[3];
-                    } else {
-                        pkt.packetId = 0;
-                        pkt.payloadSize = (uint8_t)len;
+                    // Phân biệt chính xác giữa ASCII cũ "<Node><digits>*<data>" và nhị phân TinyML
+                    bool isAsciiFmt = false;
+                    if (len >= 3 && isdigit(rxBuffer[1])) {
+                        for (int k = 2; k < len && k < 8; k++) {
+                            if (rxBuffer[k] == '*') {
+                                char idBuf[8] = {0};
+                                memcpy(idBuf, &rxBuffer[1], k - 1);
+                                pkt.packetId = (uint16_t)atoi(idBuf);
+                                pkt.payloadSize = (uint8_t)len;
+                                isAsciiFmt = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!isAsciiFmt) {
+                        if (len >= 4) {
+                            pkt.packetId = ((uint16_t)rxBuffer[1] << 8) | rxBuffer[2];
+                            pkt.payloadSize = rxBuffer[3];
+                        } else {
+                            pkt.packetId = 0;
+                            pkt.payloadSize = (uint8_t)len;
+                        }
                     }
                 } else if (rxBuffer[0] == 'T' && len >= 5 && rxBuffer[1] >= 'A' && rxBuffer[1] <= 'C') {
                     pkt.sourceNode = (char)rxBuffer[1];
@@ -445,13 +487,15 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                 if (pkt.sourceNode >= 'A' && pkt.sourceNode <= 'C') {
                     int nIdx = pkt.sourceNode - 'A';
                     std::lock_guard<std::mutex> lock(g_nodesMutex);
-                    if (pkt.packetId > 0 && g_nodes[nIdx].maxPacketId > pkt.packetId &&
-                        (g_nodes[nIdx].maxPacketId - pkt.packetId > 50)) {
+
+                    // Chỉ reset khi Node phát gói #0 bắt đầu phiên mới từ trạng thái không phải đang TX
+                    if (pkt.packetId == 0 && g_nodes[nIdx].state != "TX") {
                         g_nodes[nIdx].packetsReceived = 0;
                         g_nodes[nIdx].maxPacketId = 0;
                         g_nodes[nIdx].rssiSum = 0.0;
                         g_nodes[nIdx].snrSum = 0.0;
                     }
+
                     g_nodes[nIdx].online = true;
                     g_nodes[nIdx].lastSeen = time(NULL);
                     g_nodes[nIdx].rssi = rssi;
@@ -460,9 +504,13 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     g_nodes[nIdx].snrSum += snr;
                     g_nodes[nIdx].state = "TX";
                     g_nodes[nIdx].packetsReceived++;
-                    if (pkt.packetId > g_nodes[nIdx].maxPacketId) {
+
+                    // Chỉ cập nhật maxPacketId với packetId hợp lệ (0 <= packetId <= 1000)
+                    // Bỏ qua packetId nhiễu bit (> 1000) để không làm hỏng chỉ số PDR
+                    if (pkt.packetId <= 1000 && pkt.packetId > g_nodes[nIdx].maxPacketId) {
                         g_nodes[nIdx].maxPacketId = pkt.packetId;
                     }
+
                     g_nodes[nIdx].frequency = radio->getFrequency();
                     g_nodes[nIdx].channelId = channelId;
                     g_nodes[nIdx].cfgConfirmed = true;
@@ -614,6 +662,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
                    pkt.packetId, pkt.payloadSize, pkt.rssi, pkt.snr);
 
             std::string payloadStr((const char*)pkt.payload, pkt.rawLen);
+            std::string safePayloadStr = toAsciiString(pkt.payload, pkt.rawLen, pkt.rawLen);
             std::string previewStr = toAsciiString(pkt.payload, pkt.rawLen, 40);
             printf("   └─ [Payload %uB] \"%s\"\n", pkt.rawLen, previewStr.c_str());
 
@@ -630,7 +679,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
             if (txtFile) {
                 int snrInt = (int)std::round(pkt.snr);
                 fprintf(txtFile, "%s -> %s size_of_message %u RSSI %d SNR %d Frequency %.3f\n",
-                        pkt.timestamp, payloadStr.c_str(), pkt.payloadSize, pkt.rssi, snrInt, pkt.frequency);
+                        pkt.timestamp, safePayloadStr.c_str(), pkt.payloadSize, pkt.rssi, snrInt, pkt.frequency);
                 fflush(txtFile);
             }
 
@@ -641,6 +690,16 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
                        SAMPLES_PER_BURST, sessionPackets, channelCounts[0], channelCounts[1], channelCounts[2],
                        nodeCounts[0], nodeCounts[1], nodeCounts[2], g_totalCrcErrors.load());
                 printf("--------------+----------+------+--------+------+------------+---------\n");
+            }
+
+            // Mốc hoàn thành 1000 gói tin đánh giá hiệu năng
+            if (sessionPackets == 1000) {
+                printf("\n=============================================================================\n");
+                printf("[EVAL TARGET REACHED] >>> PHIÊN ĐÃ THU ĐỦ 1000 GÓI TIN ĐÁNH GIÁ HIỆU NĂNG! <<<\n");
+                printf("=============================================================================\n\n");
+                char tStr[32];
+                getTimeStamp(tStr, sizeof(tStr));
+                addEventLog(tStr, "SYSTEM", "Phiên đo đã đạt mốc mục tiêu 1000 gói tin hoàn tất!");
             }
         }
     }
@@ -700,7 +759,10 @@ std::string buildStatusJson() {
         std::lock_guard<std::mutex> lock(g_nodesMutex);
         for (int i = 0; i < 3; i++) {
             sumRx += g_nodes[i].packetsReceived;
-            sumExpected += g_nodes[i].maxPacketId;
+            uint32_t exp = (g_nodes[i].state == "FINISHED" || g_nodes[i].packetsReceived >= 1000)
+                ? 1000
+                : std::max(g_nodes[i].packetsReceived, std::min(g_nodes[i].maxPacketId, (uint32_t)1000));
+            sumExpected += exp;
         }
     }
     double avgPdr = (sumExpected > 0)
@@ -731,8 +793,11 @@ std::string buildStatusJson() {
         time_t now = time(NULL);
         for (int i = 0; i < 3; i++) {
             long lastSeenSec = (g_nodes[i].lastSeen > 0) ? (long)(now - g_nodes[i].lastSeen) : -1;
-            double nodePdr = (g_nodes[i].maxPacketId > 0)
-                ? std::min(100.0, 100.0 * (double)g_nodes[i].packetsReceived / (double)g_nodes[i].maxPacketId)
+            uint32_t exp = (g_nodes[i].state == "FINISHED" || g_nodes[i].packetsReceived >= 1000)
+                ? 1000
+                : std::max(g_nodes[i].packetsReceived, std::min(g_nodes[i].maxPacketId, (uint32_t)1000));
+            double nodePdr = (exp > 0)
+                ? std::min(100.0, 100.0 * (double)g_nodes[i].packetsReceived / (double)exp)
                 : 0.0;
             double rssiAvg = (g_nodes[i].packetsReceived > 0)
                 ? (g_nodes[i].rssiSum / (double)g_nodes[i].packetsReceived)
@@ -755,7 +820,8 @@ std::string buildStatusJson() {
             ss << "      \"packets\": " << g_nodes[i].packetsReceived << ",\n";
             ss << "      \"expected\": " << g_nodes[i].maxPacketId << ",\n";
             ss << "      \"pdr\": " << nodePdr << ",\n";
-            ss << "      \"cfg_confirmed\": " << (g_nodes[i].cfgConfirmed ? "true" : "false") << "\n";
+            ss << "      \"cfg_confirmed\": " << (g_nodes[i].cfgConfirmed ? "true" : "false") << ",\n";
+            ss << "      \"payload_size\": " << (int)g_nodes[i].payloadSize << "\n";
             ss << "    }" << (i < 2 ? "," : "") << "\n";
         }
     }
@@ -825,6 +891,17 @@ void task_console_controller() {
             broadcastCommand("CMD:START:B");
         } else if (line == "start C" || line == "C") {
             broadcastCommand("CMD:START:C");
+        } else if (line.rfind("size", 0) == 0 || line.rfind("SIZE", 0) == 0) {
+            std::stringstream ss(line);
+            std::string cmdName, p1, p2;
+            ss >> cmdName >> p1 >> p2;
+            if (p2.empty() && !p1.empty()) {
+                broadcastCommand("CMD:SIZE:ALL:" + p1);
+            } else if (!p2.empty() && !p1.empty()) {
+                broadcastCommand("CMD:SIZE:" + p1 + ":" + p2);
+            } else {
+                printf("[CMD] Cú pháp: size <Node> <Bytes> hoặc size <Bytes> (0 = Auto)\n");
+            }
         } else {
             broadcastCommand(line);
         }
@@ -943,10 +1020,26 @@ int main(int argc, char* argv[]) {
             cmd = "CMD:STOP:" + target;
             broadcastCommand(cmd);
             msg = "Đã gửi lệnh DỪNG / RESET tới Node: " + target;
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            for (int i = 0; i < 3; i++) {
+                if (target == "ALL" || target.find(g_nodes[i].id) != std::string::npos) {
+                    g_nodes[i].state = "WAIT";
+                }
+            }
         } else {
             cmd = "CMD:START:" + target;
             broadcastCommand(cmd);
             msg = "Đã gửi lệnh PHÁT DỮ LIỆU (START) tới Node: " + target;
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            for (int i = 0; i < 3; i++) {
+                if (target == "ALL" || target.find(g_nodes[i].id) != std::string::npos) {
+                    g_nodes[i].packetsReceived = 0;
+                    g_nodes[i].maxPacketId = 0;
+                    g_nodes[i].rssiSum = 0.0;
+                    g_nodes[i].snrSum = 0.0;
+                    g_nodes[i].state = "TX";
+                }
+            }
         }
         return true;
     });
@@ -965,6 +1058,23 @@ int main(int argc, char* argv[]) {
         broadcastCommand(cmdBuf);
 
         msg = "Đang gửi lệnh cấu hình tần số " + std::to_string(freq) + " MHz tới Node " + std::string(1, node) + ". Chờ xác nhận...";
+        return true;
+    });
+
+    webServer.setPayloadSizeHandler([](char node, int size, std::string& msg) {
+        int idx = node - 'A';
+        if (idx >= 0 && idx < 3) {
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            g_nodes[idx].payloadSize = (uint8_t)size;
+        }
+
+        // Tạo lệnh cấu hình OTA: CMD:SIZE:<node>:<size>
+        char cmdBuf[64];
+        snprintf(cmdBuf, sizeof(cmdBuf), "CMD:SIZE:%c:%d", node, size);
+        broadcastCommand(cmdBuf);
+
+        std::string szDesc = (size == 0) ? "Tự động (30-250B)" : (std::to_string(size) + " Bytes");
+        msg = "Đang gửi lệnh cấu hình Payload " + szDesc + " tới Node " + std::string(1, node) + ". Chờ xác nhận...";
         return true;
     });
 

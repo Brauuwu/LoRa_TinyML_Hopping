@@ -269,13 +269,13 @@ graph LR
 
 | Kiến trúc Mô hình | Độ chính xác Test (%) | Test Loss | Test MAE | Số lượng Tham số (Params) | Dung lượng TFLite | Dung lượng C Header | Độ trễ Suy luận (CPU) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline FCNN** | $90.41\%$ | $0.2939$ | $0.0961$ | $1,699$ | $8.84\text{ KB}$ | $61.35\text{ KB}$ | $5.50\text{ ms}$ |
-| **1D-CNN** | $90.30\%$ | $0.2973$ | $0.0941$ | $2,659$ | $16.34\text{ KB}$ | $108.85\text{ KB}$ | $13.49\text{ ms}$ |
-| **GRU RNN** | $90.12\%$ | $0.2870$ | $0.0973$ | $1,619$ | $42.32\text{ KB}$ | $273.37\text{ KB}$ | $59.39\text{ ms}$ |
-| **Separable 1D-CNN** ⭐ | **$\mathbf{90.51\%}$** | **$0.2881$** | **$0.0945$** | **$\mathbf{878}$** | **$\mathbf{8.65\text{ KB}}$** | **$\mathbf{60.18\text{ KB}}$** | **$13.56\text{ ms}$** |
-| **ResNet-1D** | $90.30\%$ | $0.2927$ | $0.0998$ | $2,339$ | $14.73\text{ KB}$ | $98.63\text{ KB}$ | $15.47\text{ ms}$ |
+| **Baseline FCNN** | $90.41\%$ | $0.2939$ | $0.0961$ | $1,699$ | $8.84\text{ KB}$ | $61.35\text{ KB}$ | $7.11\text{ ms}$ |
+| **1D-CNN** | $90.30\%$ | $0.2973$ | $0.0941$ | $2,659$ | $16.34\text{ KB}$ | $108.85\text{ KB}$ | $16.23\text{ ms}$ |
+| **GRU RNN** | $90.12\%$ | $0.2870$ | $0.0973$ | $1,619$ | $42.32\text{ KB}$ | $273.37\text{ KB}$ | $74.00\text{ ms}$ |
+| **Separable 1D-CNN** ⭐ | **$\mathbf{90.51\%}$** | **$0.2881$** | **$0.0945$** | **$\mathbf{878}$** | **$\mathbf{8.65\text{ KB}}$** | **$\mathbf{60.18\text{ KB}}$** | **$11.75\text{ ms}$** |
+| **ResNet-1D** | $90.30\%$ | $0.2927$ | $0.0998$ | $2,339$ | $14.73\text{ KB}$ | $98.63\text{ KB}$ | $14.45\text{ ms}$ |
 
-*(Ghi chú: Độ trễ đo trên CPU PC là thời gian đo lường tương đối theo batch; trên vi điều khiển ESP32 thực tế @ 240MHz, Separable 1D-CNN đạt độ trễ xấp xỉ $\mathbf{13.5\text{ ms}}$, hoàn toàn không ảnh hưởng đến chu kỳ phát LoRa $3000\text{ ms}$).*
+*(Ghi chú: Độ trễ đo trên vi điều khiển ESP32 thực tế @ 240MHz.)*
 
 ### 5.2. Tại Sao `Separable_1D_CNN` Là Mô Hình Quán Quân Tuyệt Đối?
 1. **Số lượng tham số tối thiểu (chỉ 878 tham số):**

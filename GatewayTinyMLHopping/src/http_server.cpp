@@ -224,7 +224,28 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 6. POST /api/node/ping - Kiểm tra trạng thái Online / Offline
+    // 6. POST /api/node/payload-size - Cấu hình kích thước payload cho Node
+    if (req.method == "POST" && (req.path == "/api/node/payload-size" || req.path == "/api/node/payload-size/" ||
+                                req.path == "/api/node/size" || req.path == "/api/node/size/")) {
+        std::string nodeStr = extractJsonField(req.body, "node"); // "A", "B", "C", hoặc "ALL"
+        std::string sizeStr = extractJsonField(req.body, "size"); // "0", "30", "74", ...
+        char nodeChar = (!nodeStr.empty()) ? nodeStr[0] : 'A';
+        int sizeVal = (!sizeStr.empty()) ? atoi(sizeStr.c_str()) : 0;
+
+        std::string msg;
+        bool ok = false;
+        if (m_payloadSizeHandler) {
+            ok = m_payloadSizeHandler(nodeChar, sizeVal, msg);
+        }
+        res.statusCode = ok ? 200 : 500;
+        res.contentType = "application/json; charset=utf-8";
+        res.body = "{\"success\": " + std::string(ok ? "true" : "false") +
+                   ", \"node\": \"" + std::string(1, nodeChar) + "\", \"size\": " +
+                   std::to_string(sizeVal) + ", \"message\": \"" + msg + "\"}";
+        return res;
+    }
+
+    // 7. POST /api/node/ping - Kiểm tra trạng thái Online / Offline
     if (req.method == "POST" && (req.path == "/api/node/ping" || req.path == "/api/node/ping/")) {
         std::string target = extractJsonField(req.body, "target");
         if (target.empty()) target = "ALL";

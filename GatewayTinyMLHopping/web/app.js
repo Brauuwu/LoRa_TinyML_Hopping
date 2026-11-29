@@ -92,8 +92,23 @@ function renderDashboard(data) {
 
   const elTotal = document.getElementById("stat-total-packets");
   if (elTotal) elTotal.textContent = data.gateway.total_packets || 0;
+
+  // PDR Trung Bình: tính toán chuẩn xác từ danh sách các node
+  let totalRx = 0;
+  let totalExp = 0;
+  if (data.nodes && Array.isArray(data.nodes)) {
+    data.nodes.forEach(n => {
+      const rx = n.packets || 0;
+      let exp = (n.expected && n.expected <= MAX_PACKETS_TARGET && n.expected >= rx)
+        ? n.expected
+        : (rx >= 100 || n.state === "FINISHED" ? MAX_PACKETS_TARGET : Math.max(rx, 1));
+      totalRx += rx;
+      totalExp += exp;
+    });
+  }
+  const calcAvgPdr = (totalExp > 0) ? Math.min(100.0, (totalRx / totalExp) * 100.0) : Number(data.gateway.avg_pdr || 0);
   const elAvgPdr = document.getElementById("stat-avg-pdr");
-  if (elAvgPdr) elAvgPdr.textContent = `${Number(data.gateway.avg_pdr || 0).toFixed(1)}%`;
+  if (elAvgPdr) elAvgPdr.textContent = `${calcAvgPdr.toFixed(1)}%`;
   const elCtrl = document.getElementById("stat-control-packets");
   if (elCtrl) elCtrl.textContent = data.gateway.control_packets || 0;
   const elCrc = document.getElementById("stat-crc-errors");
@@ -180,7 +195,11 @@ function renderDashboard(data) {
       }
 
       const pkts = node.packets || 0;
-      const pdr = Number(node.pdr || 0);
+      let pdr = Number(node.pdr || 0);
+      // Lọc bỏ lỗi khi maxPacketId từ gateway bị nhảy vọt do nhiễu bit
+      if (node.expected && (node.expected > MAX_PACKETS_TARGET || (pdr < 20.0 && pkts >= 100))) {
+        pdr = Math.min(100.0, (pkts / MAX_PACKETS_TARGET) * 100.0);
+      }
       const pktsElem = document.getElementById(`pkts-${id}`);
       if (pktsElem) {
         pktsElem.textContent = `${pkts} / ${MAX_PACKETS_TARGET} (${pdr.toFixed(1)}%)`;
@@ -200,6 +219,17 @@ function renderDashboard(data) {
           otaBadge.className = "ota-badge pending";
           otaBadge.textContent = "CHỜ XÁC NHẬN ⏳";
         }
+      }
+
+      const payloadBadge = document.getElementById(`payload-badge-${id}`);
+      if (payloadBadge) {
+        const sz = node.payload_size || 0;
+        payloadBadge.className = "payload-badge stable";
+        payloadBadge.textContent = (sz === 0) ? "Auto" : `${sz}B`;
+      }
+      const selectPayload = document.getElementById(`select-payload-${id}`);
+      if (selectPayload && document.activeElement !== selectPayload && node.payload_size !== undefined) {
+        selectPayload.value = String(node.payload_size || 0);
       }
     });
   }
@@ -528,6 +558,41 @@ async function applyOtaConfig(node) {
     }
   } catch (err) {
     showToast("Không thể gửi yêu cầu cấu hình OTA!", "error");
+  }
+}
+
+async function applyPayloadConfig(node) {
+  const select = document.getElementById(`select-payload-${node}`);
+  const size = parseInt(select.value, 10);
+  const badge = document.getElementById(`payload-badge-${node}`);
+  if (badge) {
+    badge.className = "payload-badge pending";
+    badge.textContent = "ĐANG GỬI ⏳";
+  }
+
+  try {
+    const res = await fetch("/api/node/payload-size", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ node: node, size: size })
+    });
+    const data = await res.json();
+    if (data.success) {
+      const szName = (size === 0) ? "Tự động (30–250B)" : `${size} Bytes`;
+      showToast(`Đã gửi lệnh đổi Payload Node ${node} sang ${szName}...`, "info");
+    } else {
+      showToast(`Lỗi cấu hình: ${data.message}`, "error");
+      if (badge) {
+        badge.className = "payload-badge";
+        badge.textContent = "LỖI";
+      }
+    }
+  } catch (err) {
+    showToast("Không thể gửi yêu cầu cấu hình Payload Size!", "error");
+    if (badge) {
+      badge.className = "payload-badge";
+      badge.textContent = "LỖI";
+    }
   }
 }
 

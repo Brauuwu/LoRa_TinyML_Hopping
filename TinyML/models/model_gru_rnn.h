@@ -1,2 +1,2 @@
-// GRU_RNN (42016 bytes)
-const unsigned int model_gru_rnn_len = 42016;
+// GRU_RNN (42428 bytes)
+const unsigned int model_gru_rnn_len = 42428;

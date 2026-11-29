@@ -179,7 +179,7 @@ $$\text{Record} = \langle \text{Timestamp, Node\_ID, Packet\_ID, Frequency, RSSI
 ### 2.2.4. Kịch bản thu thập dữ liệu
 Nhằm tạo ra tập dữ liệu phản ánh toàn diện các trạng thái vô tuyến thực tế từ điều kiện lý tưởng đến trạng thái xung đột gay gắt, kịch bản thu thập dữ liệu được thiết kế theo quy trình quét kích thước tải trọng (Payload Sweeping Protocol) [7]:
 
-* **Phân bổ không gian thực nghiệm:** 03 End-Nodes A, B, C được đặt tại 3 vị trí phân tán xung quanh Gateway ở các cự ly lần lượt $1\text{ m}$, $15\text{ m}$ và $30\text{ m}$ để khảo sát cả điều kiện truyền thẳng lẫn suy hao qua tường ngăn và hành lang.
+* **Phân bổ không gian thực nghiệm:** 03 End-Nodes A, B, C được đặt tại 3 vị trí phân tán xung quanh Gateway ở các cự ly lần lượt $10\text{ m}$, $40\text{ m}$ và $60\text{ m}$ để khảo sát cả điều kiện truyền thẳng lẫn suy hao qua nhiều lớp vật cản NLOS.
 * **Kịch bản bước nhảy kích thước gói tin:** Kích thước gói tin được tăng dần tuần tự qua 6 nấc:
   $$\text{Payload Steps} \in \{ 30\text{ Bytes}, 74\text{ Bytes}, 118\text{ Bytes}, 162\text{ Bytes}, 206\text{ Bytes}, 250\text{ Bytes} \}$$
 * **Số lượng mẫu đo đạc:** Tại mỗi nấc kích thước tải trọng, mỗi node phát chính xác $1,200\text{ gói tin}$ với khoảng thời gian nghỉ giữa 2 lần phát (Inter-Packet Interval) là $1.5\text{ giây}$.

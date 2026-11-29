@@ -20,7 +20,7 @@
 #include "tinyml_engine.h"
 
 // ── Node & Experiment Configuration ─────────────────────────────────────────
-#define NODE_ID               'A'    // 'A', 'B', or 'C'
+#define NODE_ID               'B'    // 'A', 'B', or 'C'
 #define DEFAULT_CHANNEL_IDX   ((NODE_ID == 'A') ? 0 : ((NODE_ID == 'B') ? 1 : 2))
 #define DEFAULT_HOPPING_MODE   2     // 0: Fixed, 1: Random, 2: TinyML
 #define PAYLOAD_SIZE          30     // Default payload size (bytes)
@@ -99,6 +99,7 @@ TaskHandle_t hTinyMLTask = nullptr;
 // ── Shared Telemetry & History State (Protected by xHistoryMutex) ───────────
 volatile NodeState g_nodeState = STATE_WAIT_CMD;
 volatile bool g_resetSeqRequested = false;
+volatile uint8_t g_configuredPayloadSize = 0;  // 0 = Auto 6-tier sweep (30..250B), >0 = fixed size
 volatile int g_hoppingMode = DEFAULT_HOPPING_MODE;
 int g_currentChannel = DEFAULT_CHANNEL_IDX;
 float g_currentFreq = CHANNELS[DEFAULT_CHANNEL_IDX];
@@ -333,6 +334,28 @@ void handleDownlinkCommand(const String& rxData) {
           snprintf(ackMsg, sizeof(ackMsg), "CTRL:ACK:CFG:%c:%.3f", NODE_ID, g_currentFreq);
           vTaskDelay(pdMS_TO_TICKS(50));
           sendControlResponse(ackMsg);
+        }
+      }
+    }
+    return;
+  }
+
+  if (payload.startsWith("SIZE:") || payload.startsWith("PAYLOAD:")) {
+    int firstColon = payload.indexOf(':');
+    int secondColon = payload.indexOf(':', firstColon + 1);
+    if (firstColon >= 0 && secondColon > firstColon) {
+      String targetNode = payload.substring(firstColon + 1, secondColon);
+      int newSize = payload.substring(secondColon + 1).toInt();
+      if (isTargetMatched(targetNode, NODE_ID)) {
+        if (newSize == 0 || (newSize >= 4 && newSize <= 250)) {
+          g_configuredPayloadSize = (uint8_t)newSize;
+          Serial.printf("[DOWNLINK] Cấu hình Payload size -> %d B (%s)\n",
+                        g_configuredPayloadSize,
+                        (g_configuredPayloadSize == 0) ? "AUTO 6-Tier Sweep" : "Fixed");
+          char ackSize[64];
+          snprintf(ackSize, sizeof(ackSize), "CTRL:ACK:SIZE:%c:%d", NODE_ID, g_configuredPayloadSize);
+          vTaskDelay(pdMS_TO_TICKS(random(30, 80)));
+          sendControlResponse(ackSize);
         }
       }
     }
@@ -644,6 +667,16 @@ void vTaskSensorApp(void* pvParameters) {
         resetTelemetryStats();
         seqCounter = 0;
         Serial.println("[CMD] Switched to MODE 2 (TINYML)");
+      } else if (cmd.startsWith("SIZE=")) {
+        int sz = cmd.substring(5).toInt();
+        if (sz == 0 || (sz >= 4 && sz <= 250)) {
+          g_configuredPayloadSize = (uint8_t)sz;
+          Serial.printf("[CMD] Configured Payload Size = %d B (%s)\n",
+                        g_configuredPayloadSize,
+                        (g_configuredPayloadSize == 0) ? "AUTO 6-Tier Sweep" : "Fixed");
+        } else {
+          Serial.println("[CMD] Kích thước không hợp lệ (hợp lệ: 0 cho Tự động, hoặc 4..250)");
+        }
       } else if (cmd == "RESET") {
         resetTelemetryStats();
         seqCounter = 0;
@@ -685,9 +718,13 @@ void vTaskSensorApp(void* pvParameters) {
 
         TxJob job;
         job.seq = seqCounter;
-        int tierIdx = (int)((seqCounter - 1) / 167);
-        if (tierIdx > 5) tierIdx = 5;
-        job.size = PAYLOAD_SIZES[tierIdx];
+        if (g_configuredPayloadSize > 0) {
+          job.size = g_configuredPayloadSize;
+        } else {
+          int tierIdx = (int)((seqCounter - 1) / 167);
+          if (tierIdx > 5) tierIdx = 5;
+          job.size = PAYLOAD_SIZES[tierIdx];
+        }
         xQueueSend(xTxQueue, &job, 0);
       }
     }
@@ -732,13 +769,17 @@ void vTaskDisplayUI(void* pvParameters) {
         display.setTextColor(SSD1306_WHITE);
         display.setCursor(0, 15);
         display.printf("Freq: %.3f MHz", freq);
-        display.setCursor(0, 27);
+        display.setCursor(0, 26);
+        if (g_configuredPayloadSize == 0) {
+          display.print("Payload: Auto 30-250B");
+        } else {
+          display.printf("Payload: %u Bytes", g_configuredPayloadSize);
+        }
+        display.setCursor(0, 38);
         display.print("Trang thai: Cho GW");
         for (uint8_t i = 0; i < waitDots; i++) display.print(".");
-        display.setCursor(0, 41);
+        display.setCursor(0, 52);
         display.println(">> CHO LENH START <<");
-        display.setCursor(0, 53);
-        display.println("Hoac bam nut BOOT");
       } else if (st == STATE_FINISHED) {
         display.printf("NODE %c - %s", NODE_ID, modeName);
         display.setCursor(102, 2);
@@ -766,7 +807,11 @@ void vTaskDisplayUI(void* pvParameters) {
         display.setCursor(0, 27);
         display.printf("TX  : %lu / %u", (unsigned long)tx, MAX_EXPERIMENT_PACKETS);
         display.setCursor(0, 39);
-        display.printf("Hops: %lu lan", (unsigned long)hops);
+        if (g_configuredPayloadSize == 0) {
+          display.printf("Hops: %lu | Sz:Auto", (unsigned long)hops);
+        } else {
+          display.printf("Hops: %lu | Sz:%uB", (unsigned long)hops, g_configuredPayloadSize);
+        }
         display.setCursor(0, 51);
         display.printf("Inf : %lu us", infUs);
       }
@@ -788,7 +833,7 @@ void setup() {
   Serial.printf("  Model: %s | Size: %u B | Mode: %d\n",
                 TINYML_MODEL_NAME, model_len, DEFAULT_HOPPING_MODE);
   Serial.println("  State: WAIT (Gateway CMD:START, BOOT btn, or Serial START)");
-  Serial.println("  Serial cmds: START | STOP | MODE=0/1/2 | STAT | RESET");
+  Serial.println("  Serial cmds: START | STOP | MODE=0/1/2 | SIZE=<bytes> | STAT | RESET");
   Serial.println("==================================================");
 
   Wire.begin(OLED_SDA, OLED_SCL);
