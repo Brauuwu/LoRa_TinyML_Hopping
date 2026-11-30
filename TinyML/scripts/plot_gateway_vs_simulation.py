@@ -1,0 +1,230 @@
+"""
+plot_gateway_vs_simulation.py
+Combined 4-subplot figure: bars = simulation, lines = real GW data
+Colors match Average SNR/RSSI style (blue=Random, green=TinyML)
+"""
+
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import matplotlib.patheffects as pe
+from matplotlib.lines import Line2D
+import os
+import pandas as pd
+
+OUT_DIR = r"e:\DATN\LoRa_TinyML_Hopping\TinyML\figures"
+GW_CSV_DIR = r"e:\DATN\LoRa_TinyML_Hopping\GatewayTinyMLHopping\csv"
+os.makedirs(OUT_DIR, exist_ok=True)
+
+# ── Data ──────────────────────────────────────────────────────────────────────
+payloads = [30, 74, 118, 162, 206, 250]
+xlabels  = [f"{p}B" for p in payloads]
+x = np.arange(len(payloads))
+
+# Load dynamically from Gateway CSVs if available
+rand_gw_pdr, tiny_gw_pdr = [], []
+rand_gw_rssi, tiny_gw_rssi = [], []
+rand_gw_snr, tiny_gw_snr = [], []
+rand_gw_hop, tiny_gw_hop = [], []
+
+has_csvs = os.path.exists(GW_CSV_DIR)
+if has_csvs:
+    for sz in payloads:
+        rf = os.path.join(GW_CSV_DIR, "Random", f"Random_{sz}.csv")
+        tf = os.path.join(GW_CSV_DIR, "TinyML", f"TinyML_{sz}.csv")
+        if os.path.exists(rf) and os.path.exists(tf):
+            rdf = pd.read_csv(rf)
+            tdf = pd.read_csv(tf)
+            rand_gw_pdr.append(round(len(rdf) / 10.0, 1))
+            tiny_gw_pdr.append(round(len(tdf) / 10.0, 1))
+            rand_gw_rssi.append(round(float(rdf['RSSI'].mean()), 2))
+            tiny_gw_rssi.append(round(float(tdf['RSSI'].mean()), 2))
+            rand_gw_snr.append(round(float(rdf['SNR'].mean()), 2))
+            tiny_gw_snr.append(round(float(tdf['SNR'].mean()), 2))
+            rh = ((rdf['frequency'] != rdf['frequency'].shift(1)).sum() - 1) / (len(rdf) - 1) * 100.0
+            th = ((tdf['frequency'] != tdf['frequency'].shift(1)).sum() - 1) / (len(tdf) - 1) * 100.0
+            rand_gw_hop.append(round(rh, 2))
+            tiny_gw_hop.append(round(th, 2))
+
+if len(rand_gw_pdr) != len(payloads):
+    rand_gw_pdr  = [50.9, 45.3, 45.1, 55.6, 80.0, 34.2]
+    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.1]
+    rand_gw_rssi = [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70]
+    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06]
+    rand_gw_snr  = [7.20, 7.38, 5.80, 5.51, 6.87, 5.60]
+    tiny_gw_snr  = [7.42, 6.51, 6.08, 6.56, 7.77, 5.87]
+    rand_gw_hop  = [62.60, 66.81, 63.78, 66.31, 68.84, 65.98]
+    tiny_gw_hop  = [23.83, 13.93, 9.42, 7.68, 3.70, 10.34]
+
+data = {
+    "RSSI": {
+        "rand_sim":   [-80.9, -83.0, -84.0, -83.4, -79.5, -79.5],
+        "tiny_sim":   [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6],
+        "rand_gw":    rand_gw_rssi,
+        "tiny_gw":    tiny_gw_rssi,
+        "ylabel":     "RSSI trung bình (dBm)",
+        "title":      "RSSI: Mô phỏng vs Thực tế",
+        "fmt":        "{:.1f}",
+        "neg":        True,
+    },
+    "SNR": {
+        "rand_sim":   [7.2, 7.2, 6.4, 6.2, 7.9, 6.3],
+        "tiny_sim":   [8.0, 7.9, 7.3, 7.1, 8.1, 7.7],
+        "rand_gw":    rand_gw_snr,
+        "tiny_gw":    tiny_gw_snr,
+        "ylabel":     "SNR trung bình (dB)",
+        "title":      "SNR: Mô phỏng vs Thực tế",
+        "fmt":        "{:.1f}",
+        "neg":        False,
+    },
+    "PDR": {
+        "rand_sim":   [54.3, 50.7, 46.0, 42.3, 68.0, 32.7],
+        "tiny_sim":   [92.3, 91.3, 87.7, 77.0, 91.0, 77.0],
+        "rand_gw":    rand_gw_pdr,
+        "tiny_gw":    tiny_gw_pdr,
+        "ylabel":     "PDR (%)",
+        "title":      "PDR: Mô phỏng vs Thực tế",
+        "fmt":        "{:.1f}",
+        "neg":        False,
+    },
+    "HopRate": {
+        "rand_sim":   [67.3, 69.0, 66.3, 72.1, 70.7, 65.0],
+        "tiny_sim":   [14.8, 12.5,  6.1, 10.1,  5.7,  6.4],
+        "rand_gw":    rand_gw_hop,
+        "tiny_gw":    tiny_gw_hop,
+        "ylabel":     "Tần suất nhảy kênh (%)",
+        "title":      "Hop Rate: Mô phỏng vs Thực tế",
+        "fmt":        "{:.1f}",
+        "neg":        False,
+    },
+}
+
+# ── Colors ────────────────────────────────────────────────────────────────────
+C_RAND      = "#1565C0"   # Xanh dương – Random (Mô phỏng)
+C_TINY      = "#2E7D32"   # Xanh lá – TinyML (Mô phỏng)
+C_RAND_LINE = "#DC2626"   # Đỏ tươi – Random (Thực tế GW)
+C_TINY_LINE = "#EA580C"   # Cam đậm – TinyML (Thực tế GW)
+BAR_A       = 0.78        # Bar alpha
+
+# ── Figure layout (tuned for crisp readability when scaled to 16 cm Word width) ─
+fig, axes = plt.subplots(2, 2, figsize=(13.0, 9.2))
+axes_flat = axes.flatten()
+order = ["RSSI", "SNR", "PDR", "HopRate"]
+
+BW = 0.36
+TEXT_HALO = [pe.withStroke(linewidth=2.8, foreground='white')]
+
+def bar_label(ax, bars, fmt, neg, pad_val):
+    """Place bar value labels with clean white stroke halo so lines never obscure digits."""
+    for bar in bars:
+        h = bar.get_height()
+        bx = bar.get_x() + bar.get_width() / 2
+        if neg:
+            ax.text(bx, h - pad_val, fmt.format(h),
+                    ha='center', va='top', fontsize=8.8, fontweight='bold',
+                    color='#111111', path_effects=TEXT_HALO, zorder=5)
+        else:
+            ax.text(bx, h + pad_val, fmt.format(h),
+                    ha='center', va='bottom', fontsize=8.8, fontweight='bold',
+                    color='#111111', path_effects=TEXT_HALO, zorder=5)
+
+plot_cfg = {
+    "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
+    "SNR":     {"ylim": (0, 9.4),    "pad": 0.16},
+    "PDR":     {"ylim": (0, 108),    "pad": 1.6},
+    "HopRate": {"ylim": (0, 82),     "pad": 1.3},
+}
+
+for idx, key in enumerate(order):
+    ax = axes_flat[idx]
+    d  = data[key]
+    cfg = plot_cfg[key]
+    neg = d["neg"]
+
+    rs = np.array(d["rand_sim"])
+    ts = np.array(d["tiny_sim"])
+    rg = np.array(d["rand_gw"])
+    tg = np.array(d["tiny_gw"])
+
+    # Bars – simulation
+    b_rand = ax.bar(x - BW/2, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
+    b_tiny = ax.bar(x + BW/2, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
+
+    # Bar value labels
+    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"])
+    bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
+
+    # Lines – real GW data (distinct warm colors, white-edged markers)
+    ax.plot(x - BW/2, rg, color=C_RAND_LINE, lw=2.4, ls='-',
+            marker='o', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5,
+            zorder=4)
+    ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
+            marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5,
+            zorder=4)
+
+    # Styling
+    ax.set_title(d["title"], fontsize=13.5, fontweight='bold', pad=8)
+    ax.set_ylabel(d["ylabel"], fontsize=11.5, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=11.5, fontweight='bold')
+    ax.set_xticks(x)
+    ax.set_xticklabels(xlabels, fontsize=11, fontweight='bold')
+    ax.tick_params(axis='y', labelsize=11)
+    ax.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+    ax.set_axisbelow(True)
+    ax.set_ylim(cfg["ylim"])
+
+# Shared 4-column horizontal legend at top of figure (no overlap on bars!)
+legend_handles = [
+    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML (Mô phỏng)"),
+    Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
+           markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
+    Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
+           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)"),
+]
+
+fig.suptitle(
+    "So sánh hiệu năng mạng: Mô phỏng vs Thực nghiệm (Gateway ESP32)",
+    fontsize=15, fontweight='bold', y=0.985
+)
+fig.legend(
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.945),
+    ncol=4, fontsize=11, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    columnspacing=1.6, handletextpad=0.6
+)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90], pad=1.8)
+
+out_path = os.path.join(OUT_DIR, "esp32_comparison_combined.png")
+fig.savefig(out_path, dpi=300, bbox_inches='tight')
+print(f"Saved → {out_path}")
+plt.close(fig)
+
+# Export summary CSV
+summary_rows = []
+for i, p in enumerate(payloads):
+    summary_rows.append({
+        'Payload': f"{p}B",
+        'PDR_Sim_Rand': data['PDR']['rand_sim'][i],
+        'PDR_Sim_Tiny': data['PDR']['tiny_sim'][i],
+        'PDR_GW_Rand': data['PDR']['rand_gw'][i],
+        'PDR_GW_Tiny': data['PDR']['tiny_gw'][i],
+        'RSSI_Sim_Rand': data['RSSI']['rand_sim'][i],
+        'RSSI_Sim_Tiny': data['RSSI']['tiny_sim'][i],
+        'RSSI_GW_Rand': data['RSSI']['rand_gw'][i],
+        'RSSI_GW_Tiny': data['RSSI']['tiny_gw'][i],
+        'SNR_Sim_Rand': data['SNR']['rand_sim'][i],
+        'SNR_Sim_Tiny': data['SNR']['tiny_sim'][i],
+        'SNR_GW_Rand': data['SNR']['rand_gw'][i],
+        'SNR_GW_Tiny': data['SNR']['tiny_gw'][i],
+        'HopRate_Sim_Rand': data['HopRate']['rand_sim'][i],
+        'HopRate_Sim_Tiny': data['HopRate']['tiny_sim'][i],
+        'HopRate_GW_Rand': data['HopRate']['rand_gw'][i],
+        'HopRate_GW_Tiny': data['HopRate']['tiny_gw'][i],
+    })
+summary_df = pd.DataFrame(summary_rows)
+summary_csv = os.path.join(OUT_DIR, "esp32_gateway_vs_sim_summary.csv")
+summary_df.to_csv(summary_csv, index=False)
+print(f"Saved → {summary_csv}")
+

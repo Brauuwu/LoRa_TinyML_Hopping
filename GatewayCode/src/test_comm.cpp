@@ -43,6 +43,7 @@
 
 #include "config.h"
 #include "sx1278_wiringpi.h"
+#include "lorawan.h"
 
 // ── Cấu hình số lượng gói test ─────────────────────────────────────────────
 #define TARGET_TEST_PACKETS 100       // Mục tiêu test: 100 gói (trước đây là 50)
@@ -177,24 +178,33 @@ void task_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<TestPacket>* queue
                 continue;
             }
 
-            if (len >= 4) {
-                pkt.rawLen = (uint8_t)(len > 255 ? 255 : len);
-                memcpy(pkt.payload, rxBuffer, pkt.rawLen);
+            if (len >= 12) {
+                LoRaWANFrame lwFrame;
+                if (!lorawan_decode_frame(rxBuffer, (size_t)len,
+                                          LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY,
+                                          &lwFrame) || lwFrame.isDownlink) {
+                    continue;
+                }
 
-                // Hỗ trợ cả 2 chuẩn gói tin:
+                const uint8_t* appBuf = lwFrame.appPayload;
+                int appLen = (int)lwFrame.appPayloadLen;
+                pkt.rawLen = (uint8_t)(appLen > 255 ? 255 : appLen);
+                memcpy(pkt.payload, appBuf, pkt.rawLen);
+
+                // Hỗ trợ cả 2 chuẩn gói tin bên trong LoRaWAN FRMPayload:
                 // 1. Chuẩn Comm Test:      [Byte 0]: 'T', [Byte 1]: Node ('A'..'C'), [Byte 2..3]: PktID, [Byte 4]: Size
                 // 2. Chuẩn Data Collection: [Byte 0]: Node ('A'..'C'), [Byte 1..2]: PktID, [Byte 3]: Size
-                if (rxBuffer[0] == 'T' && len >= 5 && rxBuffer[1] >= 'A' && rxBuffer[1] <= 'C') {
+                if (appBuf[0] == 'T' && appLen >= 5 && appBuf[1] >= 'A' && appBuf[1] <= 'C') {
                     pkt.crcError    = false;
-                    pkt.nodeId      = (char)rxBuffer[1];
-                    pkt.packetId    = ((uint16_t)rxBuffer[2] << 8) | rxBuffer[3];
-                    pkt.payloadSize = rxBuffer[4];
+                    pkt.nodeId      = (char)appBuf[1];
+                    pkt.packetId    = ((uint16_t)appBuf[2] << 8) | appBuf[3];
+                    pkt.payloadSize = appBuf[4];
                     queue->push(pkt);
-                } else if (rxBuffer[0] >= 'A' && rxBuffer[0] <= 'C') {
+                } else if (appLen >= 4 && appBuf[0] >= 'A' && appBuf[0] <= 'C') {
                     pkt.crcError    = false;
-                    pkt.nodeId      = (char)rxBuffer[0];
-                    pkt.packetId    = ((uint16_t)rxBuffer[1] << 8) | rxBuffer[2];
-                    pkt.payloadSize = rxBuffer[3];
+                    pkt.nodeId      = (char)appBuf[0];
+                    pkt.packetId    = ((uint16_t)appBuf[1] << 8) | appBuf[2];
+                    pkt.payloadSize = appBuf[3];
                     queue->push(pkt);
                 }
             }

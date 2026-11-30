@@ -5,7 +5,7 @@
 
 > **MỤC ĐÍCH TÀI LIỆU (AGENT BRIEFING):**
 > Tài liệu này là **Single Source of Truth (SSOT)** tập hợp 100% tri thức kỹ thuật, kiến trúc phần cứng, firmware nhúng FreeRTOS, quy trình xử lý dữ liệu viễn thông, các mô hình học máy siêu nhẹ (TinyML), kết quả thực nghiệm và hướng dẫn vận hành cho toàn bộ dự án **LoRa TinyML Channel Hopping**.
-> Bất kỳ AI Agent hoặc kỹ sư nào khi tiếp nhận dự án đều có thể đọc tài liệu này để nắm bắt toàn diện hệ thống mà không cần giả định, suy đoán hay tìm kiếm thêm bên ngoài.
+> Bất kỳ AI Agent hoặc kỹ sư nào khi tiếp nhận dự án đều có thể đọc tài liệu này để nắm bắt toàn diện hệ thống mà không cần tìm kiếm thêm bên ngoài.
 
 ---
 

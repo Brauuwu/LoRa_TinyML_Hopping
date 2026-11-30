@@ -9,7 +9,7 @@ Phân tích và trực quan hóa kích thước bộ nhớ (Memory Footprint) c�
      - Số lượng tham số mạng (Parameters)
   2. Phân tích khả năng mở rộng bộ nhớ (Scalability) khi tăng số lượng kênh truyền từ 2 đến 9 kênh:
      - Đo đạc trực tiếp qua TensorFlow Lite Converter thực tế
-     - Hoàn toàn KHÔNG dùng số liệu giả định hay hardcode
+     - Không dùng số liệu hardcode
 
 Đầu ra:
   - TinyML/models/model_sizes_scalability.csv

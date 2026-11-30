@@ -173,6 +173,8 @@ function renderDashboard(data) {
       }
 
       const pkts = node.packets || 0;
+      const fcntElem = document.getElementById(`fcnt-${id}`);
+      if (fcntElem) fcntElem.textContent = node.fcnt !== undefined ? node.fcnt : 0;
       const pktsElem = document.getElementById(`pkts-${id}`);
       if (pktsElem) {
         pktsElem.textContent = `${pkts} / ${MAX_PACKETS_TARGET}`;

@@ -18,13 +18,16 @@
 #include <Adafruit_SSD1306.h>
 #include "model.h"
 #include "tinyml_engine.h"
+#include "lorawan.h"
+
+static uint32_t g_ulFcnt = 0;
 
 // ── Node & Experiment Configuration ─────────────────────────────────────────
 #define NODE_ID               'B'    // 'A', 'B', or 'C'
 #define DEFAULT_CHANNEL_IDX   ((NODE_ID == 'A') ? 0 : ((NODE_ID == 'B') ? 1 : 2))
 #define DEFAULT_HOPPING_MODE   2     // 0: Fixed, 1: Random, 2: TinyML
 #define PAYLOAD_SIZE          30     // Default payload size (bytes)
-static const uint8_t PAYLOAD_SIZES[6] = {30, 74, 118, 162, 206, 250};
+static const uint8_t PAYLOAD_SIZES[6] = {30, 74, 118, 162, 206, 242};
 #define MAX_EXPERIMENT_PACKETS 1000  // Maximum packets per evaluation session
 #define TX_INTERVAL_MS      3000     // Base TX period (ms) + 0..500 ms jitter
 #define ACK_TIMEOUT_MS      1500     // Closed-loop ACK wait window (ms)
@@ -99,7 +102,7 @@ TaskHandle_t hTinyMLTask = nullptr;
 // ── Shared Telemetry & History State (Protected by xHistoryMutex) ───────────
 volatile NodeState g_nodeState = STATE_WAIT_CMD;
 volatile bool g_resetSeqRequested = false;
-volatile uint8_t g_configuredPayloadSize = 0;  // 0 = Auto 6-tier sweep (30..250B), >0 = fixed size
+volatile uint8_t g_configuredPayloadSize = 0;  // 0 = Auto 6-tier sweep (30..242B), >0 = fixed size
 volatile int g_hoppingMode = DEFAULT_HOPPING_MODE;
 int g_currentChannel = DEFAULT_CHANNEL_IDX;
 float g_currentFreq = CHANNELS[DEFAULT_CHANNEL_IDX];
@@ -260,17 +263,53 @@ bool isTargetMatched(String targetStr, char myNodeId) {
 }
 
 void sendControlResponse(const char* msg) {
+  uint8_t lwPhy[256];
+  size_t lwPhyLen = 0;
+  size_t msgLen = strlen(msg);
+  size_t appLen = (msgLen > LORAWAN_MAX_APP_PAYLOAD) ? LORAWAN_MAX_APP_PAYLOAD : msgLen;
+  lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_UP,
+                       lorawan_node_to_devaddr(NODE_ID),
+                       0,
+                       g_ulFcnt++,
+                       LORAWAN_FPORT_CTRL,
+                       (const uint8_t*)msg,
+                       appLen,
+                       LORAWAN_DEFAULT_NWKSKEY,
+                       LORAWAN_DEFAULT_APPSKEY,
+                       lwPhy,
+                       &lwPhyLen);
+
   radio.clearDio0Action();
   radio.standby();
-  int state = radio.transmit(msg);
+  int state = radio.transmit(lwPhy, lwPhyLen);
   if (state == RADIOLIB_ERR_NONE) {
-    Serial.printf("[CTRL TX] Sent: %s\n", msg);
+    Serial.printf("[CTRL TX LoRaWAN] Sent: %s\n", msg);
   } else {
-    Serial.printf("[CTRL TX] Error: %d\n", state);
+    Serial.printf("[CTRL TX LoRaWAN] Error: %d\n", state);
   }
   g_rxDoneFlag = false;
   radio.setDio0Action(onLoRaDio0, RISING);
   radio.startReceive();
+}
+
+bool readLoRaWANDownlink(String& outPayload) {
+  size_t rawLen = radio.getPacketLength();
+  if (rawLen == 0 || rawLen > 255) return false;
+  uint8_t rawBuf[256];
+  int rxState = radio.readData(rawBuf, rawLen);
+  if (rxState != RADIOLIB_ERR_NONE) return false;
+
+  LoRaWANFrame lwFrame;
+  if (!lorawan_decode_frame(rawBuf, rawLen, LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY, &lwFrame)) {
+    return false;
+  }
+  if (!lwFrame.isDownlink) return false;
+  uint32_t myDevAddr = lorawan_node_to_devaddr(NODE_ID);
+  if (lwFrame.devAddr != myDevAddr && lwFrame.devAddr != LORAWAN_DEVADDR_BROADCAST) {
+    return false;
+  }
+  outPayload = String((const char*)lwFrame.appPayload);
+  return (outPayload.length() > 0);
 }
 
 void handleDownlinkCommand(const String& rxData) {
@@ -347,7 +386,7 @@ void handleDownlinkCommand(const String& rxData) {
       String targetNode = payload.substring(firstColon + 1, secondColon);
       int newSize = payload.substring(secondColon + 1).toInt();
       if (isTargetMatched(targetNode, NODE_ID)) {
-        if (newSize == 0 || (newSize >= 4 && newSize <= 250)) {
+        if (newSize == 0 || (newSize >= 4 && newSize <= 242)) {
           g_configuredPayloadSize = (uint8_t)newSize;
           Serial.printf("[DOWNLINK] Cấu hình Payload size -> %d B (%s)\n",
                         g_configuredPayloadSize,
@@ -425,8 +464,7 @@ void vTaskLoRaRadio(void* pvParameters) {
     if (g_rxDoneFlag || digitalRead(LORA_DIO0) == HIGH) {
       g_rxDoneFlag = false;
       String rxMsg;
-      int rxState = radio.readData(rxMsg);
-      if (rxState == RADIOLIB_ERR_NONE && rxMsg.length() > 0) {
+      if (readLoRaWANDownlink(rxMsg)) {
         handleDownlinkCommand(rxMsg);
       }
       radio.startReceive();
@@ -473,11 +511,26 @@ void vTaskLoRaRadio(void* pvParameters) {
       payload[2] = (uint8_t)(job.seq & 0xFF);
       payload[3] = job.size;
 
+      uint8_t lwPhy[256];
+      size_t lwPhyLen = 0;
+      size_t appLen = (job.size > LORAWAN_MAX_APP_PAYLOAD) ? LORAWAN_MAX_APP_PAYLOAD : (size_t)job.size;
+      lorawan_encode_frame(LORAWAN_MTYPE_CONFIRMED_UP,
+                           lorawan_node_to_devaddr(NODE_ID),
+                           0,
+                           g_ulFcnt++,
+                           LORAWAN_FPORT_DATA,
+                           payload,
+                           appLen,
+                           LORAWAN_DEFAULT_NWKSKEY,
+                           LORAWAN_DEFAULT_APPSKEY,
+                           lwPhy,
+                           &lwPhyLen);
+
       radio.clearDio0Action();
       radio.standby();
       digitalWrite(LED_PIN, HIGH);
       unsigned long tTx = millis();
-      int txState = radio.transmit(payload, job.size);
+      int txState = radio.transmit(lwPhy, lwPhyLen);
       unsigned long airTime = millis() - tTx;
 
       bool ackReceived = false;
@@ -497,8 +550,7 @@ void vTaskLoRaRadio(void* pvParameters) {
             if (g_rxDoneFlag || digitalRead(LORA_DIO0) == HIGH) {
               g_rxDoneFlag = false;
               String rxMsg;
-              int rxState = radio.readData(rxMsg);
-              if (rxState == RADIOLIB_ERR_NONE && rxMsg.length() > 0) {
+              if (readLoRaWANDownlink(rxMsg)) {
                 if (parseAckMessage(rxMsg, job.seq, ackRssi, ackSnr)) {
                   ackReceived = true;
                   break;
@@ -669,13 +721,13 @@ void vTaskSensorApp(void* pvParameters) {
         Serial.println("[CMD] Switched to MODE 2 (TINYML)");
       } else if (cmd.startsWith("SIZE=")) {
         int sz = cmd.substring(5).toInt();
-        if (sz == 0 || (sz >= 4 && sz <= 250)) {
+        if (sz == 0 || (sz >= 4 && sz <= 242)) {
           g_configuredPayloadSize = (uint8_t)sz;
           Serial.printf("[CMD] Configured Payload Size = %d B (%s)\n",
                         g_configuredPayloadSize,
                         (g_configuredPayloadSize == 0) ? "AUTO 6-Tier Sweep" : "Fixed");
         } else {
-          Serial.println("[CMD] Kích thước không hợp lệ (hợp lệ: 0 cho Tự động, hoặc 4..250)");
+          Serial.println("[CMD] Kích thước không hợp lệ (hợp lệ: 0 cho Tự động, hoặc 4..242)");
         }
       } else if (cmd == "RESET") {
         resetTelemetryStats();
@@ -771,7 +823,7 @@ void vTaskDisplayUI(void* pvParameters) {
         display.printf("Freq: %.3f MHz", freq);
         display.setCursor(0, 26);
         if (g_configuredPayloadSize == 0) {
-          display.print("Payload: Auto 30-250B");
+          display.print("Payload: Auto 30-242B");
         } else {
           display.printf("Payload: %u Bytes", g_configuredPayloadSize);
         }

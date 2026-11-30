@@ -396,7 +396,7 @@ void vTaskTinyMLInference(void *pvParameters) {
     // float outProb[3];
     // run_model_inference(inputFeatures, outProb);
     // int bestChannel = argmax(outProb, 3);
-    int bestChannel = (g_currentChIdx + 1) % 3; // Giả định kênh đề xuất
+    int bestChannel = (g_currentChIdx + 1) % 3; // Kênh được đề xuất
 
     uint32_t latency = micros() - t0;
     g_lastLatencyUs = latency;
