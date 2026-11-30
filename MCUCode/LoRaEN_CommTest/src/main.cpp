@@ -23,6 +23,7 @@
 #include <RadioLib.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include "lorawan.h"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // CẤU HÌNH TEST
@@ -176,10 +177,26 @@ void loop() {
         txBuffer[TEST_PAYLOAD_SIZE - 1] = '\0';
     }
 
+    // Đóng gói khung LoRaWAN 1.0.x (MHDR + FHDR + FPort + Encrypted FRMPayload + MIC)
+    uint8_t lwPhy[256];
+    size_t lwPhyLen = 0;
+    size_t appLen = (TEST_PAYLOAD_SIZE > LORAWAN_MAX_APP_PAYLOAD) ? LORAWAN_MAX_APP_PAYLOAD : TEST_PAYLOAD_SIZE;
+    lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_UP,
+                         lorawan_node_to_devaddr(NODE_ID),
+                         0,
+                         (uint32_t)packetId,
+                         LORAWAN_FPORT_DATA,
+                         txBuffer,
+                         appLen,
+                         LORAWAN_DEFAULT_NWKSKEY,
+                         LORAWAN_DEFAULT_APPSKEY,
+                         lwPhy,
+                         &lwPhyLen);
+
     // Truyền
     digitalWrite(LED_PIN, HIGH);
     unsigned long t0 = millis();
-    int state = radio.transmit(txBuffer, TEST_PAYLOAD_SIZE);
+    int state = radio.transmit(lwPhy, lwPhyLen);
     unsigned long airTime = millis() - t0;
     digitalWrite(LED_PIN, LOW);
 

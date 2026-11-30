@@ -195,6 +195,8 @@ function renderDashboard(data) {
       }
 
       const pkts = node.packets || 0;
+      const fcntElem = document.getElementById(`fcnt-${id}`);
+      if (fcntElem) fcntElem.textContent = node.fcnt !== undefined ? node.fcnt : 0;
       let pdr = Number(node.pdr || 0);
       // Lọc bỏ lỗi khi maxPacketId từ gateway bị nhảy vọt do nhiễu bit
       if (node.expected && (node.expected > MAX_PACKETS_TARGET || (pdr < 20.0 && pkts >= 100))) {
@@ -578,7 +580,7 @@ async function applyPayloadConfig(node) {
     });
     const data = await res.json();
     if (data.success) {
-      const szName = (size === 0) ? "Tự động (30–250B)" : `${size} Bytes`;
+      const szName = (size === 0) ? "Tự động (30–242B)" : `${size} Bytes`;
       showToast(`Đã gửi lệnh đổi Payload Node ${node} sang ${szName}...`, "info");
     } else {
       showToast(`Lỗi cấu hình: ${data.message}`, "error");

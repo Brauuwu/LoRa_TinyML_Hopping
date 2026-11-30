@@ -44,6 +44,7 @@
 #include "config.h"
 #include "sx1278_wiringpi.h"
 #include "http_server.h"
+#include "lorawan.h"
 
 // ── Cấu hình số lượng gói tin ──────────────────────────────────────────────
 #define SAMPLES_PER_BURST   100       // Số gói mỗi mức payload (100 gói)
@@ -79,7 +80,8 @@ struct NodeStateInfo {
     double snrSum;            // Tổng SNR (tính trung bình)
     bool cfgConfirmed;        // Đã xác nhận cấu hình tần số OTA ổn định
     double pendingFreq;       // Tần số đang chờ xác nhận cấu hình OTA
-    uint8_t payloadSize;      // Kích thước payload hiện tại (0 = Auto 30-250B)
+    uint8_t payloadSize;      // Kích thước payload hiện tại (0 = Auto 30-242B)
+    uint32_t lastFcnt;        // Frame Counter (FCnt) LoRaWAN gần nhất
 };
 
 // ── Cấu trúc sự kiện hiển thị trên Web Console ──────────────────────────────
@@ -137,6 +139,7 @@ public:
 static std::atomic<bool> g_running(true);
 static std::atomic<uint32_t> g_totalPackets(0);
 static std::atomic<uint32_t> g_totalCrcErrors(0);
+static std::atomic<uint32_t> g_totalMicErrors(0);
 static std::atomic<uint32_t> g_totalControlPackets(0);
 static time_t g_startTime = time(NULL);
 
@@ -228,22 +231,50 @@ bool setRealtimePriority(pthread_t thread, int priority) {
     return true;
 }
 
+static std::atomic<uint32_t> g_dlFcnt(0);
+
+static uint32_t lorawanExtractTargetDevAddr(const std::string& cmd) {
+    size_t pos = cmd.find(':');
+    while (pos != std::string::npos && pos + 1 < cmd.length()) {
+        char ch = cmd[pos + 1];
+        if ((ch >= 'A' && ch <= 'C') && (pos + 2 == cmd.length() || cmd[pos + 2] == ':')) {
+            return lorawan_node_to_devaddr(ch);
+        }
+        pos = cmd.find(':', pos + 1);
+    }
+    return LORAWAN_DEVADDR_BROADCAST;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
-// HÀM PHÁT LỆNH DOWNLINK TỔNG QUÁT TỚI CÁC END-NODE
+// HÀM PHÁT LỆNH DOWNLINK TỔNG QUÁT TỚI CÁC END-NODE (ĐÓNG GÓI LORAWAN)
 // ═══════════════════════════════════════════════════════════════════════════
 void broadcastCommand(const std::string& cmd) {
     if (!g_radio1 || !g_radio2 || !g_radio3) return;
 
-    printf("\n[DOWNLINK] >>> ĐANG GỬI LỆNH: \"%s\" TỚI CÁC END-NODE... <<<\n", cmd.c_str());
+    uint32_t targetDevAddr = lorawanExtractTargetDevAddr(cmd);
+    uint32_t fcnt = g_dlFcnt.fetch_add(1);
+    uint8_t phyBuf[256];
+    size_t phyLen = 0;
+
+    if (!lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_DOWN, targetDevAddr, 0, fcnt,
+                              LORAWAN_FPORT_CTRL, (const uint8_t*)cmd.c_str(), cmd.length(),
+                              LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY,
+                              phyBuf, &phyLen)) {
+        printf("[DOWNLINK] Lỗi đóng gói LoRaWAN cho lệnh: %s\n", cmd.c_str());
+        return;
+    }
+
+    printf("\n[DOWNLINK] >>> ĐANG GỬI LỆNH LORAWAN (DevAddr=0x%08X, FCnt=%u): \"%s\" <<<\n",
+           targetDevAddr, fcnt, cmd.c_str());
     char timeStr[32];
     getTimeStamp(timeStr, sizeof(timeStr));
     addEventLog(timeStr, "DOWNLINK", cmd);
 
     bool ok1 = false, ok2 = false, ok3 = false;
     for (int rep = 0; rep < 2; rep++) {
-        ok1 = g_radio1->sendPacket((const uint8_t*)cmd.c_str(), cmd.length(), 250);
-        ok2 = g_radio2->sendPacket((const uint8_t*)cmd.c_str(), cmd.length(), 250);
-        ok3 = g_radio3->sendPacket((const uint8_t*)cmd.c_str(), cmd.length(), 250);
+        ok1 = g_radio1->sendPacket(phyBuf, phyLen, 250);
+        ok2 = g_radio2->sendPacket(phyBuf, phyLen, 250);
+        ok3 = g_radio3->sendPacket(phyBuf, phyLen, 250);
         usleep(25000); // 25ms giữa các đợt phát
     }
     printf("[DOWNLINK] Trạng thái phát: CH1 (%.3f MHz): %s | CH2 (%.3f MHz): %s | CH3 (%.3f MHz): %s\n\n",
@@ -394,7 +425,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].lastSeen = time(NULL);
             g_nodes[idx].payloadSize = (uint8_t)sizeVal;
         }
-        std::string szDesc = (sizeVal == 0) ? "Tự động (30-250B)" : (std::to_string(sizeVal) + " Bytes");
+        std::string szDesc = (sizeVal == 0) ? "Tự động (30-242B)" : (std::to_string(sizeVal) + " Bytes");
         addEventLog(timeStr, "CTRL", "Xác nhận đổi kích thước Payload Node " + std::string(1, nodeId) + " -> " + szDesc + " OK",
                     nodeId, freq, rssi, snr);
         printf("\n[PAYLOAD SIZE ACK] >>> Node [%c] đã xác nhận kích thước Payload: %s <<<\n\n", nodeId, szDesc.c_str());
@@ -428,11 +459,30 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
 
             int len = radio->readPacket(rxBuffer, sizeof(rxBuffer), rssi, snr);
 
-            if (len >= 4) {
+            if (len >= 12) {
+                // ── BƯỚC 0: GIẢI MÃ & XÁC THỰC KHUNG LORAWAN 1.0.x ───────────
+                LoRaWANFrame lwFrame;
+                if (!lorawan_decode_frame(rxBuffer, (size_t)len,
+                                          LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY,
+                                          &lwFrame)) {
+                    g_totalMicErrors.fetch_add(1);
+                    continue; // Bỏ qua gói tin sai MIC hoặc không đúng chuẩn LoRaWAN
+                }
+                if (lwFrame.isDownlink) {
+                    continue; // Bỏ qua echo downlink của chính Gateway
+                }
+
+                const uint8_t* appBuf = lwFrame.appPayload;
+                int appLen = (int)lwFrame.appPayloadLen;
+                if (appLen < 4) {
+                    continue;
+                }
+
                 // ── BƯỚC 1: BỘ LỌC BẢN TIN ĐIỀU KHIỂN (CONTROL PACKETS) ─────
                 // Kiểm tra nếu là bản tin điều khiển PING, PONG, ACK, CFG, CMD
-                if (memcmp(rxBuffer, "CTRL:", 5) == 0 || memcmp(rxBuffer, "ACK:", 4) == 0 || memcmp(rxBuffer, "CMD:", 4) == 0) {
-                    handleControlPacket((const char*)rxBuffer, len, channelId, radio->getFrequency(), rssi, snr);
+                if (lwFrame.fport == LORAWAN_FPORT_CTRL ||
+                    memcmp(appBuf, "CTRL:", 5) == 0 || memcmp(appBuf, "ACK:", 4) == 0 || memcmp(appBuf, "CMD:", 4) == 0) {
+                    handleControlPacket((const char*)appBuf, appLen, channelId, radio->getFrequency(), rssi, snr);
                     // TUYỆT ĐỐI KHÔNG ĐẨY VÀO HÀNG ĐỢI GHI CSV/TXT!
                     continue;
                 }
@@ -445,40 +495,40 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                 pkt.rssi = rssi;
                 pkt.snr = snr;
                 pkt.crcError = false;
-                pkt.rawLen = (uint8_t)(len > 255 ? 255 : len);
-                memcpy(pkt.payload, rxBuffer, pkt.rawLen);
+                pkt.rawLen = (uint8_t)(appLen > 255 ? 255 : appLen);
+                memcpy(pkt.payload, appBuf, pkt.rawLen);
 
                 // Phân tích định dạng gói tin thực nghiệm
-                char sourceNode = (char)rxBuffer[0];
+                char sourceNode = (char)appBuf[0];
                 if (sourceNode >= 'A' && sourceNode <= 'C') {
                     pkt.sourceNode = sourceNode;
                     // Phân biệt chính xác giữa ASCII cũ "<Node><digits>*<data>" và nhị phân TinyML
                     bool isAsciiFmt = false;
-                    if (len >= 3 && isdigit(rxBuffer[1])) {
-                        for (int k = 2; k < len && k < 8; k++) {
-                            if (rxBuffer[k] == '*') {
+                    if (appLen >= 3 && isdigit(appBuf[1])) {
+                        for (int k = 2; k < appLen && k < 8; k++) {
+                            if (appBuf[k] == '*') {
                                 char idBuf[8] = {0};
-                                memcpy(idBuf, &rxBuffer[1], k - 1);
+                                memcpy(idBuf, &appBuf[1], k - 1);
                                 pkt.packetId = (uint16_t)atoi(idBuf);
-                                pkt.payloadSize = (uint8_t)len;
+                                pkt.payloadSize = (uint8_t)appLen;
                                 isAsciiFmt = true;
                                 break;
                             }
                         }
                     }
                     if (!isAsciiFmt) {
-                        if (len >= 4) {
-                            pkt.packetId = ((uint16_t)rxBuffer[1] << 8) | rxBuffer[2];
-                            pkt.payloadSize = rxBuffer[3];
+                        if (appLen >= 4) {
+                            pkt.packetId = ((uint16_t)appBuf[1] << 8) | appBuf[2];
+                            pkt.payloadSize = appBuf[3];
                         } else {
                             pkt.packetId = 0;
-                            pkt.payloadSize = (uint8_t)len;
+                            pkt.payloadSize = (uint8_t)appLen;
                         }
                     }
-                } else if (rxBuffer[0] == 'T' && len >= 5 && rxBuffer[1] >= 'A' && rxBuffer[1] <= 'C') {
-                    pkt.sourceNode = (char)rxBuffer[1];
-                    pkt.packetId = ((uint16_t)rxBuffer[2] << 8) | rxBuffer[3];
-                    pkt.payloadSize = rxBuffer[4];
+                } else if (appBuf[0] == 'T' && appLen >= 5 && appBuf[1] >= 'A' && appBuf[1] <= 'C') {
+                    pkt.sourceNode = (char)appBuf[1];
+                    pkt.packetId = ((uint16_t)appBuf[2] << 8) | appBuf[3];
+                    pkt.payloadSize = appBuf[4];
                 } else {
                     continue;
                 }
@@ -514,6 +564,7 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     g_nodes[nIdx].frequency = radio->getFrequency();
                     g_nodes[nIdx].channelId = channelId;
                     g_nodes[nIdx].cfgConfirmed = true;
+                    g_nodes[nIdx].lastFcnt = lwFrame.fcnt;
                 }
 
                 // Thống kê kênh
@@ -521,21 +572,32 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     g_channelPackets[channelId - 1].fetch_add(1);
                 }
 
-                // Ghi vào bộ đệm Web Console
-                addEventLog(pkt.timestamp, "DATA", "Nhận gói #" + std::to_string(pkt.packetId),
+                // Ghi vào bộ đệm Web Console (kèm thông tin LoRaWAN DevAddr/FCnt/MIC)
+                char lwInfo[64];
+                snprintf(lwInfo, sizeof(lwInfo), " [0x%08X FCnt=%u MIC=OK]", lwFrame.devAddr, lwFrame.fcnt);
+                addEventLog(pkt.timestamp, "DATA", "Nhận gói #" + std::to_string(pkt.packetId) + lwInfo,
                             pkt.sourceNode, pkt.frequency, pkt.rssi, pkt.snr, pkt.payloadSize, pkt.packetId);
 
                 // Đẩy vào hàng đợi để Task_Logger ghi CSV/TXT (Non-blocking)
                 queue->push(pkt);
 
-                // Phản hồi ACK vòng kín kèm RSSI và SNR thực tế về đúng Node vừa phát
+                // Phản hồi ACK vòng kín kèm RSSI và SNR thực tế về đúng Node vừa phát (Đóng gói LoRaWAN Downlink)
                 {
                     char ackBuf[48];
                     int ackLen = snprintf(ackBuf, sizeof(ackBuf), "ACK:%c:%u:%d:%.1f",
                                           pkt.sourceNode, (unsigned int)pkt.packetId, pkt.rssi, pkt.snr);
                     if (ackLen > 0) {
-                        usleep(15000); // Chờ 15 ms để ESP32 chuyển xong từ TX sang RXCONTINUOUS
-                        radio->sendPacket((const uint8_t*)ackBuf, (size_t)ackLen, 250);
+                        uint8_t ackPhy[128];
+                        size_t ackPhyLen = 0;
+                        uint32_t ackFcnt = g_dlFcnt.fetch_add(1);
+                        if (lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_DOWN, lwFrame.devAddr,
+                                                 LORAWAN_FCTRL_ACK, ackFcnt, LORAWAN_FPORT_CTRL,
+                                                 (const uint8_t*)ackBuf, (size_t)ackLen,
+                                                 LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY,
+                                                 ackPhy, &ackPhyLen)) {
+                            usleep(15000); // Chờ 15 ms để ESP32 chuyển xong từ TX sang RXCONTINUOUS
+                            radio->sendPacket(ackPhy, ackPhyLen, 250);
+                        }
                     }
                 }
             } else if (len == -1) {
@@ -778,6 +840,7 @@ std::string buildStatusJson() {
     ss << "    \"total_packets\": " << g_totalPackets.load() << ",\n";
     ss << "    \"avg_pdr\": " << avgPdr << ",\n";
     ss << "    \"total_crc_errors\": " << g_totalCrcErrors.load() << ",\n";
+    ss << "    \"total_mic_errors\": " << g_totalMicErrors.load() << ",\n";
     ss << "    \"control_packets\": " << g_totalControlPackets.load() << ",\n";
     ss << "    \"channels\": [\n";
     ss << "      {\"id\": 1, \"freq\": " << MODULE1_FREQ << ", \"packets\": " << g_channelPackets[0].load() << "},\n";
@@ -817,7 +880,11 @@ std::string buildStatusJson() {
             ss << "      \"rssi_avg\": " << rssiAvg << ",\n";
             ss << "      \"snr_avg\": " << snrAvg << ",\n";
             ss << "      \"last_seen_sec\": " << lastSeenSec << ",\n";
+            char devAddrBuf[16];
+            snprintf(devAddrBuf, sizeof(devAddrBuf), "0x%08X", lorawan_node_to_devaddr(g_nodes[i].id));
             ss << "      \"packets\": " << g_nodes[i].packetsReceived << ",\n";
+            ss << "      \"dev_addr\": \"" << devAddrBuf << "\",\n";
+            ss << "      \"fcnt\": " << g_nodes[i].lastFcnt << ",\n";
             ss << "      \"expected\": " << g_nodes[i].maxPacketId << ",\n";
             ss << "      \"pdr\": " << nodePdr << ",\n";
             ss << "      \"cfg_confirmed\": " << (g_nodes[i].cfgConfirmed ? "true" : "false") << ",\n";
@@ -1073,7 +1140,7 @@ int main(int argc, char* argv[]) {
         snprintf(cmdBuf, sizeof(cmdBuf), "CMD:SIZE:%c:%d", node, size);
         broadcastCommand(cmdBuf);
 
-        std::string szDesc = (size == 0) ? "Tự động (30-250B)" : (std::to_string(size) + " Bytes");
+        std::string szDesc = (size == 0) ? "Tự động (30-242B)" : (std::to_string(size) + " Bytes");
         msg = "Đang gửi lệnh cấu hình Payload " + szDesc + " tới Node " + std::string(1, node) + ". Chờ xác nhận...";
         return true;
     });

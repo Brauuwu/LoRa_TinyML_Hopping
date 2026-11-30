@@ -26,7 +26,7 @@
           <h1 class="brand-title">LoRaWAN Gateway</h1>
           <span class="mode-chip eval">TINYML EVALUATION</span>
         </div>
-        <p class="brand-sub">CM4 &bull; 3&times; SX1278 (433 MHz)</p>
+        <p class="brand-sub">CM4 &bull; 3&times; SX1278 (433 MHz) &bull; LoRaWAN 1.0.x ABP (AES-128 + CMAC)</p>
       </div>
     </div>
 
@@ -164,7 +164,7 @@
             <label class="custom-chk"><input type="checkbox" class="node-select-chk" value="A"></label>
             <div class="node-avatar avatar-A">A</div>
             <div class="node-id-block">
-              <div class="node-name">Node A</div>
+              <div class="node-name">Node A <span style="font-size:0.72rem;opacity:0.75;font-weight:500;">(0x2601100A • FCnt: <span id="fcnt-A">0</span>)</span></div>
               <div class="node-status-badge offline" id="badge-status-A">
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
@@ -219,13 +219,13 @@
             </div>
             <div class="payload-controls">
               <select id="select-payload-A" class="form-select">
-                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="0" selected>Tự động (30–242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
                 <option value="162">162 Bytes (Tier 4)</option>
                 <option value="206">206 Bytes (Tier 5)</option>
-                <option value="250">250 Bytes (Tier 6)</option>
+                <option value="242">242 Bytes (Tier 6)</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('A')">Áp Dụng</button>
             </div>
@@ -244,7 +244,7 @@
             <label class="custom-chk"><input type="checkbox" class="node-select-chk" value="B"></label>
             <div class="node-avatar avatar-B">B</div>
             <div class="node-id-block">
-              <div class="node-name">Node B</div>
+              <div class="node-name">Node B <span style="font-size:0.72rem;opacity:0.75;font-weight:500;">(0x2601100B • FCnt: <span id="fcnt-B">0</span>)</span></div>
               <div class="node-status-badge offline" id="badge-status-B">
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
@@ -299,13 +299,13 @@
             </div>
             <div class="payload-controls">
               <select id="select-payload-B" class="form-select">
-                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="0" selected>Tự động (30–242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
                 <option value="162">162 Bytes (Tier 4)</option>
                 <option value="206">206 Bytes (Tier 5)</option>
-                <option value="250">250 Bytes (Tier 6)</option>
+                <option value="242">242 Bytes (Tier 6)</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('B')">Áp Dụng</button>
             </div>
@@ -324,7 +324,7 @@
             <label class="custom-chk"><input type="checkbox" class="node-select-chk" value="C"></label>
             <div class="node-avatar avatar-C">C</div>
             <div class="node-id-block">
-              <div class="node-name">Node C</div>
+              <div class="node-name">Node C <span style="font-size:0.72rem;opacity:0.75;font-weight:500;">(0x2601100C • FCnt: <span id="fcnt-C">0</span>)</span></div>
               <div class="node-status-badge offline" id="badge-status-C">
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
@@ -379,13 +379,13 @@
             </div>
             <div class="payload-controls">
               <select id="select-payload-C" class="form-select">
-                <option value="0" selected>Tự động (30–250B)</option>
+                <option value="0" selected>Tự động (30–242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
                 <option value="162">162 Bytes (Tier 4)</option>
                 <option value="206">206 Bytes (Tier 5)</option>
-                <option value="250">250 Bytes (Tier 6)</option>
+                <option value="242">242 Bytes (Tier 6)</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('C')">Áp Dụng</button>
             </div>

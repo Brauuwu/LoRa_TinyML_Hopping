@@ -20,6 +20,9 @@
 #include <RadioLib.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include "lorawan.h"
+
+static uint32_t g_ulFcnt = 0;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. CẤU HÌNH ĐỊNH DANH NODE (NODE ID)
@@ -45,7 +48,7 @@ int currentChannelNum = SELECTED_CHANNEL_NUM;
 // 3. THIẾT LẬP KỊCH BẢN PHÁT GÓI TIN DỮ LIỆU (TRAFFIC SCENARIO)
 // ═══════════════════════════════════════════════════════════════════════════
 #define SAMPLES_PER_BURST   100   // Mỗi kích thước phát đúng 100 gói (0..99)
-const int PAYLOAD_SIZES[6]  = {30, 74, 118, 162, 206, 250}; // 6 mức kích thước
+const int PAYLOAD_SIZES[6]  = {30, 74, 118, 162, 206, 242}; // 6 mức kích thước
 const int NUM_SIZES         = 6;
 
 // Khoảng thời gian nghỉ giữa 2 lần phát liên tiếp
@@ -225,7 +228,7 @@ void oledShowFinished() {
   display.setCursor(0, 28);
   display.printf("Tong : %u/600 Pkts", totalPacketsSent);
   display.setCursor(0, 40);
-  display.print("Du 6 Sizes (30->250B)");
+  display.print("Du 6 Sizes (30->242B)");
   display.setCursor(0, 52);
   display.print(">> DA DUNG PHAT <<");
   display.display();
@@ -235,14 +238,51 @@ void oledShowFinished() {
 // Ghi chú: Mọi bản tin điều khiển có tiền tố "CTRL:" để Gateway phân loại
 // và TUYỆT ĐỐI LOẠI BỎ khỏi tập dữ liệu thu thập (CSV & TXT).
 void sendControlResponse(const String& ctrlMsg) {
+  uint8_t lwPhy[256];
+  size_t lwPhyLen = 0;
+  size_t appLen = (ctrlMsg.length() > LORAWAN_MAX_APP_PAYLOAD) ? LORAWAN_MAX_APP_PAYLOAD : ctrlMsg.length();
+  lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_UP,
+                       lorawan_node_to_devaddr(NODE_ID),
+                       0,
+                       g_ulFcnt++,
+                       LORAWAN_FPORT_CTRL,
+                       (const uint8_t*)ctrlMsg.c_str(),
+                       appLen,
+                       LORAWAN_DEFAULT_NWKSKEY,
+                       LORAWAN_DEFAULT_APPSKEY,
+                       lwPhy,
+                       &lwPhyLen);
+
   digitalWrite(LED_PIN, HIGH);
   radio.standby();
   delay(10);
-  radio.transmit((uint8_t*)ctrlMsg.c_str(), ctrlMsg.length());
+  radio.transmit(lwPhy, lwPhyLen);
   digitalWrite(LED_PIN, LOW);
   delay(10);
   radio.startReceive();
-  Serial.printf("[CTRL TX] Đã gửi phản hồi: \"%s\"\n", ctrlMsg.c_str());
+  Serial.printf("[CTRL TX LoRaWAN] Đã gửi phản hồi: \"%s\"\n", ctrlMsg.c_str());
+}
+
+bool readLoRaWANDownlink(String& outPayload) {
+  size_t rawLen = radio.getPacketLength();
+  if (rawLen == 0 || rawLen > 255) return false;
+  uint8_t rawBuf[256];
+  int rxState = radio.readData(rawBuf, rawLen);
+  if (rxState != RADIOLIB_ERR_NONE) {
+    Serial.printf("[RX LORA] Lỗi đọc gói tin (Code: %d)\n", rxState);
+    return false;
+  }
+  LoRaWANFrame lwFrame;
+  if (!lorawan_decode_frame(rawBuf, rawLen, LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY, &lwFrame)) {
+    return false;
+  }
+  if (!lwFrame.isDownlink) return false;
+  uint32_t myDevAddr = lorawan_node_to_devaddr(NODE_ID);
+  if (lwFrame.devAddr != myDevAddr && lwFrame.devAddr != LORAWAN_DEVADDR_BROADCAST) {
+    return false;
+  }
+  outPayload = String((const char*)lwFrame.appPayload);
+  return (outPayload.length() > 0);
 }
 
 // ── Setup ───────────────────────────────────────────────────────────────────
@@ -492,8 +532,7 @@ void loop() {
     if (g_rxFlag || digitalRead(LORA_DIO0) == HIGH) {
       g_rxFlag = false;
       String rxData;
-      int rxState = radio.readData(rxData);
-      if (rxState == RADIOLIB_ERR_NONE && rxData.length() > 0) {
+      if (readLoRaWANDownlink(rxData)) {
         String cmdReceived = "";
         if (handleDownlinkPacket(rxData, cmdReceived)) {
           nodeState = STATE_TRANSMITTING;
@@ -521,14 +560,10 @@ void loop() {
       g_rxFlag = false;
 
       String rxData;
-      int rxState = radio.readData(rxData);
-
-      if (rxState == RADIOLIB_ERR_NONE && rxData.length() > 0) {
+      if (readLoRaWANDownlink(rxData)) {
         if (handleDownlinkPacket(rxData, cmdReceived)) {
           triggered = true;
         }
-      } else {
-        Serial.printf("[RX LORA] Lỗi đọc gói tin (Code: %d)\n", rxState);
       }
 
       // Nếu chưa kích hoạt, tiếp tục đưa SX1278 vào chế độ nhận
@@ -608,8 +643,7 @@ void loop() {
   if (g_rxFlag || digitalRead(LORA_DIO0) == HIGH) {
     g_rxFlag = false;
     String rxData;
-    int rxState = radio.readData(rxData);
-    if (rxState == RADIOLIB_ERR_NONE && rxData.length() > 0) {
+    if (readLoRaWANDownlink(rxData)) {
       String unusedCmd = "";
       handleDownlinkPacket(rxData, unusedCmd);
       if (nodeState != STATE_TRANSMITTING) {
@@ -636,11 +670,26 @@ void loop() {
     }
     txBuffer[currentPayloadSize] = '\0';
 
+    uint8_t lwPhy[256];
+    size_t lwPhyLen = 0;
+    size_t appLen = (currentPayloadSize > LORAWAN_MAX_APP_PAYLOAD) ? LORAWAN_MAX_APP_PAYLOAD : (size_t)currentPayloadSize;
+    lorawan_encode_frame(LORAWAN_MTYPE_UNCONFIRMED_UP,
+                         lorawan_node_to_devaddr(NODE_ID),
+                         0,
+                         g_ulFcnt++,
+                         LORAWAN_FPORT_DATA,
+                         (const uint8_t*)txBuffer,
+                         appLen,
+                         LORAWAN_DEFAULT_NWKSKEY,
+                         LORAWAN_DEFAULT_APPSKEY,
+                         lwPhy,
+                         &lwPhyLen);
+
     digitalWrite(LED_PIN, HIGH);
     radio.standby();
     unsigned long t0 = millis();
 
-    int state = radio.transmit((uint8_t*)txBuffer, currentPayloadSize);
+    int state = radio.transmit(lwPhy, lwPhyLen);
 
     unsigned long airTime = millis() - t0;
     digitalWrite(LED_PIN, LOW);
@@ -662,7 +711,7 @@ void loop() {
       packetCount = 0;
       sizeIndex++;
 
-      // KIỂM TRA ĐÃ GỬI XONG MỨC KÍCH THƯỚC CUỐI CÙNG CHƯA (250 BYTES)
+      // KIỂM TRA ĐÃ GỬI XONG MỨC KÍCH THƯỚC CUỐI CÙNG CHƯA (242 BYTES)
       if (sizeIndex >= NUM_SIZES) {
         nodeState = STATE_FINISHED;
 
@@ -670,7 +719,7 @@ void loop() {
         Serial.println("==================================================");
         Serial.printf(" >>> [HOÀN THÀNH KỊCH BẢN] Node [%c] ĐÃ PHÁT ĐỦ %u GÓI TIN! <<<\n", NODE_ID, totalPacketsSent);
         Serial.printf(" Tần số làm việc : %.3f MHz (Kênh %d)\n", currentFrequency, currentChannelNum);
-        Serial.printf(" Chi tiết        : 6 mức kích thước (30B -> 250B) x %d gói\n", SAMPLES_PER_BURST);
+        Serial.printf(" Chi tiết        : 6 mức kích thước (30B -> 242B) x %d gói\n", SAMPLES_PER_BURST);
         Serial.println(" >>> NODE ĐÃ HOÀN THÀNH VÀ DỪNG PHÁT DỮ LIỆU! <<<");
         Serial.println(" (Tiếp tục lắng nghe lệnh RESET/START mới từ Web Gateway)");
         Serial.println("==================================================");

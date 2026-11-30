@@ -7,7 +7,7 @@ CXXFLAGS = -O3 -Wall -std=c++11 -Iinclude
 LDFLAGS = -lwiringPi -lpthread
 
 TARGET_GW = lora_gw_tinyml
-SRCS_GW = src/main_gw_tinyml.cpp src/sx1278_wiringpi.cpp src/http_server.cpp
+SRCS_GW = src/main_gw_tinyml.cpp src/sx1278_wiringpi.cpp src/http_server.cpp src/lorawan.cpp
 OBJS_GW = $(SRCS_GW:.cpp=.o)
 
 all: $(TARGET_GW)
