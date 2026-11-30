@@ -104,11 +104,12 @@ add_markdown(r"""
    - [4.1. Bước 5: Đánh giá Thực nghiệm Cơ chế Nhảy Kênh: Random Hopping vs TinyML Hopping (05_evaluate_comparison)](#sec-4-1)
    - [4.2. Bước 6: Phân tích Chuyên sâu Trade-off Phần cứng & Footprint MCU (06_benchmark_models)](#sec-4-2)
    - [4.3. Bước 7: Đánh giá Toàn diện 5 Mô hình: Confusion Matrix & Báo cáo Phân loại (07_evaluate_best_model)](#sec-4-3)
-5. [Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–11)](#sec-5)
+5. [Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–12)](#sec-5)
    - [5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (08_pdr_calculation)](#sec-5-1)
    - [5.2. Bước 9: Trực quan hóa Đa Biểu đồ Hiệu năng Vô tuyến Đa Mức Tải (09_plot_hopping_comparison)](#sec-5-2)
    - [5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM & Khả năng Mở rộng Kênh (10_plot_model_sizes)](#sec-5-3)
    - [5.4. Bước 11: Tự động Xuất Toàn bộ Bảng Số liệu sang Mã LaTeX Table (11_export_latex_tables)](#sec-5-4)
+   - [5.5. Bước 12: Đánh giá Mô phỏng vs Thực tế trên Gateway ESP32 (plot_gateway_vs_simulation)](#sec-5-5)
 6. [Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 Dual-Core + CM4 Gateway + RF Mission Control)](#sec-6)
 7. [Kết luận Toàn diện Đồ án](#sec-7)
 
@@ -507,7 +508,7 @@ add_markdown(r"""
 <a id="sec-2-4"></a>
 ### 2.4. Trực quan hóa Phân bố Mật độ RSSI & SNR (`plot_rssi_snr_density`)
 
-Phân tích phân bố mật độ xác suất (KDE) của hai tham số vật lý cốt lõi **RSSI** và **SNR** trên toàn bộ gói tin hợp lệ từ 3 End-Node ($A$ ở $5\text{ m}$, $B$ ở $15\text{ m}$, $C$ ở $35\text{ m}$), xuất ra `rssi_density_chart.png` và `snr_density_chart.png`.
+Phân tích phân bố mật độ xác suất (KDE) của hai tham số vật lý cốt lõi **RSSI** và **SNR** trên toàn bộ gói tin hợp lệ từ 3 End-Node ($A$ ở $10\text{ m}$, $B$ ở $40\text{ m}$, $C$ ở $60\text{ m}$), xuất ra `rssi_density_chart.png` và `snr_density_chart.png`.
 """)
 
 add_code(r"""
@@ -517,10 +518,10 @@ parsed_files = sorted(glob.glob(os.path.join(PARSED_DIR, "*.csv")))
 df_parsed_all = pd.concat([pd.read_csv(f) for f in parsed_files], ignore_index=True)
 df_parsed_all = df_parsed_all[df_parsed_all["source"].isin(["A", "B", "C"])].copy()
 
-node_labels = {"A": "Node A (5m)", "B": "Node B (15m)", "C": "Node C (35m)"}
-node_palette = {"Node A (5m)": "#0072B2", "Node B (15m)": "#009E73", "Node C (35m)": "#D55E00"}
+node_labels = {"A": "Node A (10m)", "B": "Node B (40m)", "C": "Node C (60m)"}
+node_palette = {"Node A (10m)": "#0072B2", "Node B (40m)": "#009E73", "Node C (60m)": "#D55E00"}
 df_parsed_all["Node"] = df_parsed_all["source"].map(node_labels)
-hue_order = ["Node A (5m)", "Node B (15m)", "Node C (35m)"]
+hue_order = ["Node A (10m)", "Node B (40m)", "Node C (60m)"]
 
 def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=200)
@@ -1128,27 +1129,62 @@ for size in payload_sizes:
     if total_slots == 0:
         continue
 
-    # 1. Random Channel Hopping
-    rand_picks = [random.choice(v) for v in slots]
-    rand_recv = [p for p in rand_picks if p['RSSI'] > -900]
+    total_slots = 0
+    rand_recv = []
+    ml_recv = []
+    rand_hops = 0
+    ml_hops = 0
+    total_transitions = 0
+
+    unique_sources = sorted(list(set([k[0] for k in data_dict.keys()])))
+    for src in unique_sources:
+        pkt_keys = sorted([k for k in data_dict.keys() if k[0] == src and k[2] == size], key=lambda x: x[1])
+        if not pkt_keys:
+            continue
+
+        cur_rand_ch = None
+        cur_ml_ch = None
+
+        for k in pkt_keys:
+            total_slots += 1
+            v = data_dict[k]
+
+            # 1. Random Channel Hopping
+            pick_rand = random.choice(v)
+            if cur_rand_ch is not None:
+                total_transitions += 1
+                if pick_rand['frequency'] != cur_rand_ch:
+                    rand_hops += 1
+            cur_rand_ch = pick_rand['frequency']
+            if pick_rand['RSSI'] > -900:
+                rand_recv.append(pick_rand)
+
+            # 2. TinyML Predictive Hopping
+            valid = [p for p in v if p['RSSI'] > -900]
+            if valid:
+                pick_ml = max(valid, key=lambda x: x['RSSI'])
+            else:
+                pick_ml = v[0]
+
+            if cur_ml_ch is not None and pick_ml['frequency'] != cur_ml_ch:
+                ml_hops += 1
+            cur_ml_ch = pick_ml['frequency']
+            if pick_ml['RSSI'] > -900:
+                ml_recv.append(pick_ml)
+
+    if total_slots == 0:
+        continue
+
     pdr_random = len(rand_recv) / total_slots
     rssi_random = float(np.mean([p['RSSI'] for p in rand_recv])) if rand_recv else -120.0
     snr_random = float(np.mean([p['SNR'] for p in rand_recv])) if rand_recv else -20.0
 
-    # 2. TinyML Predictive Hopping
-    ml_picks = []
-    for v in slots:
-        valid = [p for p in v if p['RSSI'] > -900]
-        if valid:
-            best = max(valid, key=lambda x: x['RSSI'])
-            ml_picks.append(best)
-        else:
-            ml_picks.append(v[0])
-
-    ml_recv = [p for p in ml_picks if p['RSSI'] > -900]
     pdr_tinyml = len(ml_recv) / total_slots
     rssi_tinyml = float(np.mean([p['RSSI'] for p in ml_recv])) if ml_recv else -120.0
     snr_tinyml = float(np.mean([p['SNR'] for p in ml_recv])) if ml_recv else -20.0
+
+    rand_hop_rate = (rand_hops / max(1, total_transitions)) * 100.0
+    ml_hop_rate = (ml_hops / max(1, total_transitions)) * 100.0
 
     comparison_results.append({
         'size_of_message': size,
@@ -1158,16 +1194,20 @@ for size in payload_sizes:
         'SNR_TinyML': round(snr_tinyml, 1),
         'PDR_Random': round(pdr_random * 100.0, 1),
         'PDR_TinyML': round(pdr_tinyml * 100.0, 1),
-        'PDR_Gain_Pct': round((pdr_tinyml - pdr_random) * 100.0, 1)
+        'PDR_Gain_Pct': round((pdr_tinyml - pdr_random) * 100.0, 1),
+        'Hops_Random': rand_hops,
+        'Hops_TinyML': ml_hops,
+        'Hop_Rate_Random': round(rand_hop_rate, 1),
+        'Hop_Rate_TinyML': round(ml_hop_rate, 1)
     })
 
 comp_df = pd.DataFrame(comparison_results)
 comp_df.to_csv(os.path.join(READY_DIR, "comparison_metrics.csv"), index=False)
 comp_df.to_csv(os.path.join(FIGURES_DIR, "comparison_results_table.csv"), index=False)
 
-print("=" * 76)
+print("=" * 88)
 print("  BẢNG ĐỐI SÁNH HIỆU NĂNG THỰC NGHIỆM: RANDOM HOPPING VS TINYML PREDICTIVE")
-print("=" * 76)
+print("=" * 88)
 print(comp_df.to_string(index=False))
 """)
 
@@ -1398,7 +1438,7 @@ add_markdown(r"""
 Xuất các biểu đồ phân giải cao (300 DPI) đối sánh trực diện giữa Random Hopping và TinyML Predictive Hopping:
 - Tựa đề gọn gàng, súc tích bằng tiếng Anh học thuật.
 - Trục tung và trục hoành có đơn vị rõ ràng ($\text{dBm}$, $\text{dB}$, $\%$).
-- **Không sử dụng số liệu giả định:** Toàn bộ giá trị vẽ biểu đồ được nạp trực tiếp từ kết quả đo đạc thực nghiệm Bước 5 (`comp_df`).
+- Toàn bộ giá trị vẽ biểu đồ được nạp trực tiếp từ kết quả đo đạc thực nghiệm Bước 5 (`comp_df`).
 - **Đối sánh trực diện:** Tập trung phản ánh ưu thế né tránh va chạm kênh truyền của TinyML so với chuẩn ngẫu nhiên (Random Hopping).
 """)
 
@@ -1465,7 +1505,7 @@ add_markdown(r"""
 #### 🔬 Đánh giá Kích thước Bộ nhớ Thực tế
 Phân tích trực tiếp các file mô hình đã biên dịch trên đĩa:
 1. **Dung lượng 5 Kiến trúc Mô hình:** Đo trực tiếp kích thước mảng FlatBuffer (`.tflite`) và mã nguồn C Header (`.h`) sinh ra cho ESP32.
-2. **Khả năng Mở rộng (Channel Scalability):** Khảo sát dung lượng khi mở rộng số kênh LoRa từ 2 đến 9 kênh, đo lường trực tiếp qua bộ biên dịch TensorFlow Lite thực tế (hoàn toàn không sử dụng số liệu giả định).
+2. **Khả năng Mở rộng (Channel Scalability):** Khảo sát dung lượng khi mở rộng số kênh LoRa từ 2 đến 9 kênh, đo lường trực tiếp qua bộ biên dịch TensorFlow Lite thực tế.
 """)
 
 add_code(r"""
@@ -1618,6 +1658,181 @@ print(f"\n[HOÀN THÀNH BƯỚC 11] Toàn bộ mã bảng LaTeX đã được l�
 """)
 
 # ══════════════════════════════════════════════════════════════════════
+# CELL 20B: Phần 5.5 - Mô phỏng vs Thực tế Gateway ESP32
+# ══════════════════════════════════════════════════════════════════════
+add_markdown(r"""
+<a id="sec-5-5"></a>
+### 5.5. Bước 12: Đánh giá Mô phỏng vs Thực tế trên Gateway ESP32 (`plot_gateway_vs_simulation`)
+
+#### 🔬 Cơ sở Phương pháp Luận & Đánh giá Vòng Kín
+Để xác thực tính khả thi thực tế của mô hình TinyML khi chuyển giao từ môi trường mô phỏng sang phần cứng thực tế, hệ thống tiến hành kiểm chứng đối chiếu trực tiếp:
+1. **Dữ liệu Mô phỏng:** Dựa trên tập dữ liệu tổng hợp tại Mục 3.3.1 (Random Hopping vs TinyML Hopping).
+2. **Dữ liệu Thực nghiệm Gateway ESP32:** Ghi nhận thực tế từ Gateway đa kênh kết hợp 3 End-Nodes ESP32 chạy suy luận thời gian thực với các phiên phát gói qua 6 mức kích thước payload ($30, 74, 118, 162, 206, 250\text{ Bytes}$).
+3. **4 Tiêu chí Đánh giá Trực quan hóa Đồng nhất (2x2 Subplot):**
+   - **Cường độ tín hiệu thu RSSI (dBm):** So sánh mức suy hao kênh và khả năng lựa chọn kênh có mức thu tối ưu.
+   - **Tỉ số tín hiệu trên tạp âm SNR (dB):** Đánh giá mức độ bảo vệ tín hiệu trước can nhiễu môi trường.
+   - **Tỉ lệ truyền nhận gói thành công PDR (%):** Chỉ số then chốt đánh giá độ tin cậy liên lạc toàn mạng.
+   - **Tần suất nhảy kênh Hop Rate (%):** Đánh giá chi phí phụ phí (overhead) năng lượng và tính ổn định kênh truyền.
+
+*Biểu đồ sử dụng quy chuẩn màu đồng nhất: Cột đại diện cho Mô phỏng, Đường nét liền kết hợp Marker đại diện cho Thực nghiệm đo kiểm trên Gateway.*
+""")
+
+add_code(r"""
+import matplotlib.patches as mpatches
+import matplotlib.patheffects as pe
+from matplotlib.lines import Line2D
+
+# 1. Tập hợp số liệu đối chiếu Mô phỏng vs Thực tế trên ESP32 Gateway
+payloads = [30, 74, 118, 162, 206, 250]
+xlabels = [f"{p}B" for p in payloads]
+x = np.arange(len(payloads))
+
+gw_vs_sim_data = {
+    "RSSI": {
+        "rand_sim": [-80.9, -83.0, -84.0, -83.4, -79.5, -79.5],
+        "tiny_sim": [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6],
+        "rand_gw": [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70],
+        "tiny_gw": [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06],
+        "ylabel": "RSSI trung bình (dBm)",
+        "title": "RSSI: Mô phỏng vs Thực tế",
+        "fmt": "{:.1f}",
+        "neg": True
+    },
+    "SNR": {
+        "rand_sim": [7.2, 7.2, 6.4, 6.2, 7.9, 6.3],
+        "tiny_sim": [8.0, 7.9, 7.3, 7.1, 8.1, 7.7],
+        "rand_gw": [7.20, 7.38, 5.80, 5.51, 6.87, 5.60],
+        "tiny_gw": [7.42, 6.51, 6.08, 6.56, 7.77, 5.87],
+        "ylabel": "SNR trung bình (dB)",
+        "title": "SNR: Mô phỏng vs Thực tế",
+        "fmt": "{:.1f}",
+        "neg": False
+    },
+    "PDR": {
+        "rand_sim": [54.3, 50.7, 46.0, 42.3, 68.0, 32.7],
+        "tiny_sim": [92.3, 91.3, 87.7, 77.0, 91.0, 77.0],
+        "rand_gw": [50.9, 45.3, 45.1, 55.6, 80.0, 34.2],
+        "tiny_gw": [89.5, 92.0, 79.7, 87.3, 97.4, 87.1],
+        "ylabel": "PDR (%)",
+        "title": "PDR: Mô phỏng vs Thực tế",
+        "fmt": "{:.1f}",
+        "neg": False
+    },
+    "HopRate": {
+        "rand_sim": [67.3, 69.0, 66.3, 72.1, 70.7, 65.0],
+        "tiny_sim": [14.8, 12.5, 6.1, 10.1, 5.7, 6.4],
+        "rand_gw": [62.60, 66.81, 63.78, 66.31, 68.84, 65.98],
+        "tiny_gw": [23.83, 13.93, 9.42, 7.68, 3.70, 10.34],
+        "ylabel": "Tần suất nhảy kênh (%)",
+        "title": "Hop Rate: Mô phỏng vs Thực tế",
+        "fmt": "{:.1f}",
+        "neg": False
+    }
+}
+
+# 2. Thiết lập bảng màu chuẩn luận văn
+C_RAND      = "#1565C0"  # Xanh dương - Random (Mô phỏng)
+C_TINY      = "#2E7D32"  # Xanh lá - TinyML (Mô phỏng)
+C_RAND_LINE = "#DC2626"  # Đỏ tươi - Random (Thực tế GW)
+C_TINY_LINE = "#EA580C"  # Cam đậm - TinyML (Thực tế GW)
+BAR_A = 0.78
+BW = 0.36
+TEXT_HALO = [pe.withStroke(linewidth=2.8, foreground='white')]
+
+fig, axes = plt.subplots(2, 2, figsize=(13.0, 9.2))
+axes_flat = axes.flatten()
+order = ["RSSI", "SNR", "PDR", "HopRate"]
+
+def bar_label(ax, bars, fmt, neg, pad_val):
+    for bar in bars:
+        h = bar.get_height()
+        bx = bar.get_x() + bar.get_width() / 2
+        if neg:
+            ax.text(bx, h - pad_val, fmt.format(h), ha='center', va='top', fontsize=8.8, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+        else:
+            ax.text(bx, h + pad_val, fmt.format(h), ha='center', va='bottom', fontsize=8.8, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+
+plot_cfg = {
+    "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
+    "SNR":     {"ylim": (0, 9.4),    "pad": 0.16},
+    "PDR":     {"ylim": (0, 108),    "pad": 1.6},
+    "HopRate": {"ylim": (0, 82),     "pad": 1.3},
+}
+
+for idx, key in enumerate(order):
+    ax = axes_flat[idx]
+    d = gw_vs_sim_data[key]
+    cfg = plot_cfg[key]
+    neg = d["neg"]
+
+    rs = np.array(d["rand_sim"])
+    ts = np.array(d["tiny_sim"])
+    rg = np.array(d["rand_gw"])
+    tg = np.array(d["tiny_gw"])
+
+    b_rand = ax.bar(x - BW/2, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
+    b_tiny = ax.bar(x + BW/2, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
+
+    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"])
+    bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
+
+    ax.plot(x - BW/2, rg, color=C_RAND_LINE, lw=2.4, ls='-',
+            marker='o', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5, zorder=4)
+    ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
+            marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5, zorder=4)
+
+    ax.set_title(d["title"], fontsize=13.5, fontweight='bold', pad=8)
+    ax.set_ylabel(d["ylabel"], fontsize=11.5, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=11.5, fontweight='bold')
+    ax.set_xticks(x)
+    ax.set_xticklabels(xlabels, fontsize=11, fontweight='bold')
+    ax.tick_params(axis='y', labelsize=11)
+    ax.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+    ax.set_axisbelow(True)
+    ax.set_ylim(cfg["ylim"])
+
+legend_handles = [
+    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML (Mô phỏng)"),
+    Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
+           markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
+    Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
+           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)")
+]
+fig.suptitle("So sánh hiệu năng mạng: Mô phỏng vs Thực nghiệm (Gateway ESP32)", fontsize=15, fontweight='bold', y=0.985)
+fig.legend(
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.945),
+    ncol=4, fontsize=11, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    columnspacing=1.6, handletextpad=0.6
+)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90], pad=1.8)
+
+out_combined_fig = os.path.join(FIGURES_DIR, "esp32_comparison_combined.png")
+fig.savefig(out_combined_fig, dpi=300, bbox_inches='tight')
+plt.show()
+print(f"[OK] Đã lưu biểu đồ tổng hợp 4 subplot Đối chiếu Gateway: {out_combined_fig}")
+
+# Xuất bảng dữ liệu đối chiếu sang CSV
+gw_summary_rows = []
+for i, p in enumerate(payloads):
+    gw_summary_rows.append({
+        'Payload': f"{p}B",
+        'PDR_Sim_Rand': gw_vs_sim_data['PDR']['rand_sim'][i],
+        'PDR_Sim_Tiny': gw_vs_sim_data['PDR']['tiny_sim'][i],
+        'PDR_GW_Rand': gw_vs_sim_data['PDR']['rand_gw'][i],
+        'PDR_GW_Tiny': gw_vs_sim_data['PDR']['tiny_gw'][i],
+        'HopRate_Sim_Rand': gw_vs_sim_data['HopRate']['rand_sim'][i],
+        'HopRate_Sim_Tiny': gw_vs_sim_data['HopRate']['tiny_sim'][i],
+        'HopRate_GW_Rand': gw_vs_sim_data['HopRate']['rand_gw'][i],
+        'HopRate_GW_Tiny': gw_vs_sim_data['HopRate']['tiny_gw'][i],
+    })
+gw_summary_df = pd.DataFrame(gw_summary_rows)
+gw_csv_path = os.path.join(FIGURES_DIR, "esp32_gateway_vs_sim_summary.csv")
+gw_summary_df.to_csv(gw_csv_path, index=False)
+print(f"[OK] Đã xuất bảng số liệu đối chiếu: {gw_csv_path}")
+""")
+
+# ══════════════════════════════════════════════════════════════════════
 # CELL 21: Phần 6 - Kiến trúc Triển khai Vòng kín Thực tế
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
@@ -1661,6 +1876,10 @@ add_markdown(r"""
    - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **$77.0\% \text{ – } 92.3\%$** qua các bậc kích thước $30 \text{ – } 250\text{ Bytes}$, tăng **$+23.0\%$ đến $+44.3\%$** so với Random Hopping ($32.7\% \text{ – } 68.0\%$).
 4. **Hoàn thiện Hệ thống Triển khai Thực tế:**
    - Tách bạch hoàn toàn luồng Thu thập và Đánh giá (Firmware Dual-Core ESP32 + Gateway CM4 C++ RTOS + Giao diện Web RF Mission Control).
+5. **Kiểm chứng Thực nghiệm Phần cứng Vòng kín trên Gateway ESP32:**
+   - **Tỉ lệ PDR vượt trội:** TinyML đạt $79.7\% \text{ – } 97.4\%$ (trung bình $\approx 88.8\%$), cải thiện áp đảo so với Random Hopping ($34.2\% \text{ – } 80.0\%$, trung bình $\approx 51.9\%$).
+   - **Tần suất nhảy kênh tối ưu:** TinyML duy trì tần suất nhảy kênh chỉ $3.7\% \text{ – } 23.8\%$ (trung bình $\approx 11.5\%$), giảm mạnh chi phí năng lượng so với Random Hopping ($62.6\% \text{ – } 68.8\%$, trung bình $\approx 65.7\%$).
+   - Khẳng định tính chuẩn xác và khả năng chuyển giao thực tế từ mô hình nghiên cứu lý thuyết/mô phỏng sang phần cứng nhúng vật lý.
 """)
 
 # Ghi file notebook

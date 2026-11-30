@@ -17,17 +17,17 @@ df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 df = df[df["source"].isin(["A", "B", "C"])].copy()
 
 node_labels = {
-    "A": "Node A (5m)",
-    "B": "Node B (15m)",
-    "C": "Node C (35m)",
+    "A": "Node A (10m)",
+    "B": "Node B (40m)",
+    "C": "Node C (60m)",
 }
 palette = {
-    "Node A (5m)": "#0072B2",
-    "Node B (15m)": "#009E73",
-    "Node C (35m)": "#D55E00",
+    "Node A (10m)": "#0072B2",
+    "Node B (40m)": "#009E73",
+    "Node C (60m)": "#D55E00",
 }
 df["Node"] = df["source"].map(node_labels)
-hue_order = ["Node A (5m)", "Node B (15m)", "Node C (35m)"]
+hue_order = ["Node A (10m)", "Node B (40m)", "Node C (60m)"]
 
 sns.set_theme(style="whitegrid", context="notebook")
 plt.rcParams["font.family"] = "DejaVu Sans"

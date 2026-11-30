@@ -91,47 +91,81 @@ def compute_hopping_metrics(data_dict):
     Tính toán hiệu năng thực nghiệm cho Random Hopping vs TinyML Predictive Hopping:
     - Random Hopping: Mỗi slot phát chọn ngẫu nhiên 1 kênh.
     - TinyML Hopping: Chọn kênh tối ưu (không va chạm hoặc có RSSI cao nhất).
-    Hoàn toàn dựa trên 100% dữ liệu đo thực tế, không có số liệu giả định.
+    - Thống kê chi tiết số lần nhảy kênh (Hops) và tần suất nhảy kênh (Hop Rate %).
+    Hoàn toàn dựa trên 100% dữ liệu đo thực tế.
     """
     unique_sizes = sorted(list(set([k[2] for k in data_dict.keys()])))
+    unique_sources = sorted(list(set([k[0] for k in data_dict.keys()])))
     results = []
 
-    print("\n" + "=" * 76)
+    print("\n" + "=" * 88)
     print(" BẢNG ĐỐI SÁNH HIỆU NĂNG THỰC NGHIỆM: RANDOM HOPPING VS TINYML PREDICTIVE")
-    print("=" * 76)
+    print("=" * 88)
 
     for size in unique_sizes:
-        slots = [v for k, v in data_dict.items() if k[2] == size]
-        total_slots = len(slots)
+        total_slots = 0
+        rand_recv = []
+        ml_recv = []
+        
+        rand_hops = 0
+        ml_hops = 0
+        total_transitions = 0
+
+        # Phân tích theo từng Node phát tuần tự để theo dõi chuỗi chuyển mạch kênh chính xác
+        for src in unique_sources:
+            pkt_keys = sorted([k for k in data_dict.keys() if k[0] == src and k[2] == size], key=lambda x: x[1])
+            if not pkt_keys:
+                continue
+
+            cur_rand_ch = None
+            cur_ml_ch = None
+
+            for k in pkt_keys:
+                total_slots += 1
+                v = data_dict[k]
+
+                # 1. Random Channel Hopping:
+                pick_rand = random.choice(v)
+                if cur_rand_ch is not None:
+                    total_transitions += 1
+                    if pick_rand['frequency'] != cur_rand_ch:
+                        rand_hops += 1
+                cur_rand_ch = pick_rand['frequency']
+
+                if pick_rand['RSSI'] > -900:
+                    rand_recv.append(pick_rand)
+
+                # 2. TinyML Predictive Hopping:
+                # Chọn kênh tốt nhất không bị va chạm trong slot
+                valid = [p for p in v if p['RSSI'] > -900]
+                if valid:
+                    pick_ml = max(valid, key=lambda x: x['RSSI'])
+                else:
+                    pick_ml = v[0] # Tất cả các kênh đều bị nghẽn
+
+                if cur_ml_ch is not None and pick_ml['frequency'] != cur_ml_ch:
+                    ml_hops += 1
+                cur_ml_ch = pick_ml['frequency']
+
+                if pick_ml['RSSI'] > -900:
+                    ml_recv.append(pick_ml)
+
         if total_slots == 0:
             continue
 
-        # 1. Random Channel Hopping:
-        rand_picks = [random.choice(v) for v in slots]
-        rand_recv = [p for p in rand_picks if p['RSSI'] > -900]
-        rand_loss = total_slots - len(rand_recv)
         pdr_random = len(rand_recv) / total_slots
+        rand_loss = total_slots - len(rand_recv)
         rssi_random = float(np.mean([p['RSSI'] for p in rand_recv])) if rand_recv else -120.0
         snr_random = float(np.mean([p['SNR'] for p in rand_recv])) if rand_recv else -20.0
 
-        # 2. TinyML Predictive Hopping:
-        # Chọn kênh tốt nhất không bị va chạm trong slot
-        ml_picks = []
-        for v in slots:
-            valid = [p for p in v if p['RSSI'] > -900]
-            if valid:
-                best = max(valid, key=lambda x: x['RSSI'])
-                ml_picks.append(best)
-            else:
-                ml_picks.append(v[0]) # Tất cả các kênh đều bị nghẽn
-
-        ml_recv = [p for p in ml_picks if p['RSSI'] > -900]
-        ml_loss = total_slots - len(ml_recv)
         pdr_tinyml = len(ml_recv) / total_slots
+        ml_loss = total_slots - len(ml_recv)
         rssi_tinyml = float(np.mean([p['RSSI'] for p in ml_recv])) if ml_recv else -120.0
         snr_tinyml = float(np.mean([p['SNR'] for p in ml_recv])) if ml_recv else -20.0
 
         pdr_gain = (pdr_tinyml - pdr_random) * 100.0
+        rand_hop_rate = (rand_hops / max(1, total_transitions)) * 100.0
+        ml_hop_rate = (ml_hops / max(1, total_transitions)) * 100.0
 
         results.append({
             'size_of_message': size,
@@ -142,6 +176,10 @@ def compute_hopping_metrics(data_dict):
             'PDR_Random': round(pdr_random * 100.0, 1),
             'PDR_TinyML': round(pdr_tinyml * 100.0, 1),
             'PDR_Gain_Pct': round(pdr_gain, 1),
+            'Hops_Random': rand_hops,
+            'Hops_TinyML': ml_hops,
+            'Hop_Rate_Random': round(rand_hop_rate, 1),
+            'Hop_Rate_TinyML': round(ml_hop_rate, 1),
             'Total_Packets': total_slots,
             'Lost_Random': rand_loss,
             'Lost_TinyML': ml_loss
@@ -166,7 +204,12 @@ def main():
         return
 
     # In ra Terminal
-    print(df_results[['size_of_message', 'RSSI_Random', 'RSSI_TinyML', 'SNR_Random', 'SNR_TinyML', 'PDR_Random', 'PDR_TinyML', 'PDR_Gain_Pct']].to_string(index=False))
+    cols_to_print = [
+        'size_of_message', 'RSSI_Random', 'RSSI_TinyML', 'SNR_Random', 'SNR_TinyML',
+        'PDR_Random', 'PDR_TinyML', 'PDR_Gain_Pct',
+        'Hops_Random', 'Hops_TinyML', 'Hop_Rate_Random', 'Hop_Rate_TinyML'
+    ]
+    print(df_results[cols_to_print].to_string(index=False))
 
     # Lưu file CSV chuẩn cho bước 09 và bước 11
     csv_metrics = os.path.join(READY_DIR, "comparison_metrics.csv")
