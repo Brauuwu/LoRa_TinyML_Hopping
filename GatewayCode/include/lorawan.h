@@ -116,4 +116,3 @@ void lorawan_crypt_payload(
 );
 
 #endif // LORAWAN_H
-

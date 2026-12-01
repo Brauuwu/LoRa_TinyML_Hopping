@@ -23,7 +23,7 @@
 static uint32_t g_ulFcnt = 0;
 
 // ── Node & Experiment Configuration ─────────────────────────────────────────
-#define NODE_ID               'B'    // 'A', 'B', or 'C'
+#define NODE_ID               'C'    // 'A', 'B', or 'C'
 #define DEFAULT_CHANNEL_IDX   ((NODE_ID == 'A') ? 0 : ((NODE_ID == 'B') ? 1 : 2))
 #define DEFAULT_HOPPING_MODE   2     // 0: Fixed, 1: Random, 2: TinyML
 #define PAYLOAD_SIZE          30     // Default payload size (bytes)

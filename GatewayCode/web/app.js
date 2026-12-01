@@ -93,6 +93,8 @@ function renderDashboard(data) {
   document.getElementById("stat-total-packets").textContent = data.gateway.total_packets || 0;
   document.getElementById("stat-control-packets").textContent = data.gateway.control_packets || 0;
   document.getElementById("stat-crc-errors").textContent = data.gateway.total_crc_errors || 0;
+  const elMic = document.getElementById("stat-mic-errors");
+  if (elMic) elMic.textContent = data.gateway.total_mic_errors || 0;
 
   if (data.gateway.channels && data.gateway.channels.length >= 3) {
     const counts = [

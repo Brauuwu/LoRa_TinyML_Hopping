@@ -113,6 +113,8 @@ function renderDashboard(data) {
   if (elCtrl) elCtrl.textContent = data.gateway.control_packets || 0;
   const elCrc = document.getElementById("stat-crc-errors");
   if (elCrc) elCrc.textContent = data.gateway.total_crc_errors || 0;
+  const elMic = document.getElementById("stat-mic-errors");
+  if (elMic) elMic.textContent = data.gateway.total_mic_errors || 0;
 
   // Channel Spectrum Distribution Bars
   if (data.gateway.channels && data.gateway.channels.length >= 3) {
