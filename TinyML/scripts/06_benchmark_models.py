@@ -287,7 +287,7 @@ def main():
         yval = bar.get_height()
         plt.text(bar.get_x() + bar.get_width() / 2, yval + 1.2,
                  f"{yval:.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-    plt.grid(axis='y', linestyle='--', alpha=0.5)
+    plt.grid(False)
 
     plt.subplot(1, 3, 2)
     bars = plt.bar(df_res['Model'], df_res['Params'], color=colors, width=0.55)
@@ -301,7 +301,7 @@ def main():
         yval = bar.get_height()
         plt.text(bar.get_x() + bar.get_width() / 2, yval + max_p * 0.02,
                  f"{int(yval):,}", ha='center', va='bottom', fontsize=8.5)
-    plt.grid(axis='y', linestyle='--', alpha=0.5)
+    plt.grid(False)
 
     plt.subplot(1, 3, 3)
     bars = plt.bar(df_res['Model'], df_res['TFLite_Size_KB'], color=colors, width=0.55)
@@ -315,7 +315,7 @@ def main():
         yval = bar.get_height()
         plt.text(bar.get_x() + bar.get_width() / 2, yval + max_s * 0.02,
                  f"{yval:.1f} KB", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-    plt.grid(axis='y', linestyle='--', alpha=0.5)
+    plt.grid(False)
 
     plt.tight_layout()
     fig_path = os.path.join(OUT_DIR, "architectures_comparison.png")

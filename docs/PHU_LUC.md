@@ -105,7 +105,7 @@ Bộ dữ liệu sau khi tiền xử lý và trích xuất đặc trưng đượ
 | **Lịch sử cửa sổ trượt** | `feat_0` đến `feat_89` | $90\text{ cột}$ | `float32` | 10 bước trượt liên tiếp ($t-9$ đến $t$), mỗi bước gồm 9 thuộc tính: [CH1, CH2, CH3, SNR, RSSI, Size, Packet_ID, Frequency, Current_CH]. |
 | **Nhãn kênh mục tiêu** | `target_channel` | $1\text{ cột}$ | `int64` | Giá trị nhãn phân loại: `0` (Kênh 433.175 MHz), `1` (Kênh 433.375 MHz), `2` (Kênh 433.575 MHz). |
 | **Kênh hiện tại** | `current_channel` | $1\text{ cột}$ | `int64` | Chỉ số kênh mà node đang phát ở bước hiện tại. |
-| **Kích thước tải trọng** | `size_of_message` | $1\text{ cột}$ | `float64` | Kích thước gói tin thực nghiệm ($30, 74, 118, 162, 206, 250\text{ Bytes}$). |
+| **Kích thước tải trọng** | `size_of_message` | $1\text{ cột}$ | `float64` | Kích thước gói tin thực nghiệm ($30, 74, 118, 162, 206, 242\text{ Bytes}$). |
 | **Định danh trạm phát** | `node_id` | $1\text{ cột}$ | `string` | Định danh trạm phát (`A`, `B`, hoặc `C`). |
 
 *Bảng B.3: Thống kê mô tả các đặc trưng đầu vào trước khi chuẩn hóa Z-Score*

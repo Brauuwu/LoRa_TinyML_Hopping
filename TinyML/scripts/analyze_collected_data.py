@@ -62,7 +62,7 @@ def analyze():
             if src not in scenario_nodes:
                 continue  # Bỏ qua gói nhiễu ngoại lai không thuộc kịch bản đo
             # Lọc các gói tin hợp lệ
-            valid_grp = grp[(grp["size_of_message"].isin([30, 74, 118, 162, 206, 250])) & (grp["packet_ID"] < 100)]
+            valid_grp = grp[(grp["size_of_message"].isin([30, 74, 118, 162, 206, 242])) & (grp["packet_ID"] < 100)]
             received = len(valid_grp)
             expected = 600  # 6 sizes * 100 packets
             lost = max(0, expected - received)

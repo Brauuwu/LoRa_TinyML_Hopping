@@ -20,7 +20,7 @@ def summarize_csv(path: str, sent_per_tier: int | None = None) -> pd.DataFrame:
     snr_col = 'SNR' if 'SNR' in df.columns else 'snr'
     pkt_col = 'packet_ID' if 'packet_ID' in df.columns else 'seq'
 
-    TIER_SENT_1000 = {30: 167, 74: 167, 118: 167, 162: 167, 206: 166, 250: 166}
+    TIER_SENT_1000 = {30: 167, 74: 167, 118: 167, 162: 167, 206: 166, 242: 166}
     valid = df[df[rssi_col] > -900]
     rows = []
     for sz, grp in df.groupby(sz_col):
@@ -52,7 +52,7 @@ def plot_metric(series_map: dict[str, pd.DataFrame], col: str, title: str, ylabe
     ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10, fontweight='bold')
     ax.set_ylabel(ylabel, fontsize=10, fontweight='bold')
     ax.set_title(title, fontsize=11.5, fontweight='bold')
-    ax.grid(True, linestyle='--', alpha=0.45)
+    ax.grid(False)
     ax.legend(frameon=True, fontsize=9.2)
     plt.tight_layout()
     plt.savefig(out_path, dpi=300)

@@ -58,7 +58,7 @@ Bộ tài liệu thuyết minh được biên soạn đầy đủ, học thuật
   * 2.2.1. Sơ đồ khối hệ thống
   * 2.2.2. Triển khai phần cứng hệ thống (ESP32 DevKit V1, SX1278 Ra-02, OLED SSD1306, RPi CM4 Multi-Receiver)
   * 2.2.3. Định dạng gói tin dữ liệu (Cấu trúc byte chặt chẽ 9 trường)
-  * 2.2.4. Kịch bản thu thập dữ liệu (Quét tải trọng $30\text{B} - 250\text{B}$, $21,600\text{ gói tin}$)
+  * 2.2.4. Kịch bản thu thập dữ liệu (Quét tải trọng $30\text{B} - 242\text{B}$, $21,600\text{ gói tin}$)
 * **2.3. Các thuật toán học máy TinyML phù hợp cho lựa chọn kênh tối ưu**
   * 2.3.1. Baseline Multi-Layer Perceptron (FCNN)
   * 2.3.2. Temporal Convolutional Neural Network (1D-CNN)
@@ -125,7 +125,7 @@ Bộ tài liệu thuyết minh được biên soạn đầy đủ, học thuật
 | :--- | :---: | :---: | :---: |
 | **Độ nhận thức kênh (Awareness)** | Không có | Hoàn toàn mù va chạm (Collision-blind) | **Nhận thức lịch sử CSI qua cửa sổ trượt** |
 | **Tỷ lệ nhận gói PDR (Gói 30B)** | $\approx 80\% - 85\%$ | $88.0\%$ | **$99.0\%$ ($+11.0\%$ gain)** |
-| **Tỷ lệ nhận gói PDR (Gói 250B)**| Sụt giảm nghiêm trọng | $63.7\%$ (Va chạm nghiêm trọng) | **$95.0\%$ ($+31.3\%$ gain)** |
+| **Tỷ lệ nhận gói PDR (Gói 242B)**| Sụt giảm nghiêm trọng | $63.7\%$ (Va chạm nghiêm trọng) | **$95.0\%$ ($+31.3\%$ gain)** |
 | **PDR Trung bình toàn dải** | $< 70\%$ | $79.9\%$ | **$97.8\%$ ($+17.9\%$ gain)** |
 | **Chỉ số RSSI trung bình** | $-95.0\text{ dBm}$ | $-94.4\text{ dBm}$ | **$-71.5\text{ dBm}$ ($+22.9\text{ dBm}$)** |
 | **Kiến trúc mô hình tối ưu** | — | — | **Separable 1D-CNN (878 tham số)** |

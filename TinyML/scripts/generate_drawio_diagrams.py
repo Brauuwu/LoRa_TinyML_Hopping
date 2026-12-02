@@ -560,7 +560,7 @@ def build_fig07():
     d = DrawioBuilder("07_dinh_dang_khung_truyen_goi_tin", 1320, 195)
 
     cell_b = "whiteSpace=wrap;html=1;strokeWidth=1.8;fontSize=24;fontStyle=1;fontFamily=" + FONT + ";"
-    d.add_box("KHUNG DỮ LIỆU THU THẬP (ASCII DATA STREAM, N ∈ {30, 74, 118, 162, 206, 250} BYTES)", 25, 20, 1270, 155, ST_SWIM_BLUE, is_container=True)
+    d.add_box("KHUNG DỮ LIỆU THU THẬP (ASCII DATA STREAM, N ∈ {30, 74, 118, 162, 206, 242} BYTES)", 25, 20, 1270, 155, ST_SWIM_BLUE, is_container=True)
     d.add_box("PHY Header\n(Explicit SX1278)", 50, 70, 195, 84, cell_b + "fillColor=#f1f5f9;strokeColor=#475569;fontColor=#0f172a;")
     d.add_box("NODE_ID\n1 Byte ('A'/'B'/'C')", 245, 70, 210, 84, cell_b + "fillColor=#e0f2fe;strokeColor=#0284c7;fontColor=#0c4a6e;")
     d.add_box("packetCount + '*'\nASCII \"%u*\"", 455, 70, 225, 84, cell_b + "fillColor=#f3e8ff;strokeColor=#7c3aed;fontColor=#4c1d95;")

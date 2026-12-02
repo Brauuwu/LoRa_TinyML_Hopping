@@ -158,7 +158,7 @@ Trong đó:
 * Số lượng ký hiệu tải trọng ($N_{payload}$):
   $$N_{payload} = 8 + \max\left(\left\lceil \frac{8 PL - 4 SF + 28 + 16 - 20 H}{4(SF - 2 DE)} \right\rceil (CR + 4), 0\right)$$
   với:
-  * $PL$: Độ dài tải trọng gói tin tính bằng Bytes ($30\text{B} - 250\text{B}$).
+  * $PL$: Độ dài tải trọng gói tin tính bằng Bytes ($30\text{B} - 242\text{B}$).
   * $H$: Bật ($H=0$) hoặc tắt ($H=1$) tiêu đề Implicit Header.
   * $DE$: Bật ($DE=1$) hoặc tắt ($DE=0$) cơ chế tối ưu hóa tốc độ dữ liệu thấp (Low Data Rate Optimization, bắt buộc khi $SF=11, 12$ với $BW=125\text{ kHz}$).
   * $CR$: Tốc độ mã hóa kênh ($CR=1$ tương ứng $4/5$).
@@ -166,7 +166,7 @@ Trong đó:
 Do đó:
 $$T_{payload} = N_{payload} \times T_s$$
 
-Khi kích thước tải trọng $PL$ tăng từ $30\text{ Bytes}$ lên $250\text{ Bytes}$, giá trị $ToA$ kéo dài gấp nhiều lần (từ vài chục mili-giây lên đến hơn $400\text{ ms}$). Điều này tác động trực tiếp và nghiêm trọng đến xác suất xung đột gói tin trên toàn mạng.
+Khi kích thước tải trọng $PL$ tăng từ $30\text{ Bytes}$ lên $242\text{ Bytes}$, giá trị $ToA$ kéo dài gấp nhiều lần (từ vài chục mili-giây lên đến hơn $400\text{ ms}$). Điều này tác động trực tiếp và nghiêm trọng đến xác suất xung đột gói tin trên toàn mạng.
 
 ---
 

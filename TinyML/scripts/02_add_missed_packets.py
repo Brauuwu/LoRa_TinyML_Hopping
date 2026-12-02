@@ -29,7 +29,7 @@ def process_file(input_file, output_file):
     df['packet_ID'] = df['packet_ID'].astype(int)
 
     # Lọc bỏ các gói rác/nhiễu ngoại lai
-    valid_sizes = [30, 74, 118, 162, 206, 250]
+    valid_sizes = [30, 74, 118, 162, 206, 242]
     df = df[(df['size_of_message'].isin(valid_sizes)) & (df['packet_ID'] >= 0) & (df['packet_ID'] < 100)]
 
     new_rows = []

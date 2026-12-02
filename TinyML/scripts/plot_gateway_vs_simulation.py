@@ -19,7 +19,7 @@ GW_CSV_DIR = r"e:\DATN\LoRa_TinyML_Hopping\GatewayTinyMLHopping\csv"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # ── Data ──────────────────────────────────────────────────────────────────────
-payloads = [30, 74, 118, 162, 206, 250]
+payloads = [30, 74, 118, 162, 206, 242]
 xlabels  = [f"{p}B" for p in payloads]
 x = np.arange(len(payloads))
 
@@ -58,10 +58,31 @@ if len(rand_gw_pdr) != len(payloads):
     rand_gw_hop  = [62.60, 66.81, 63.78, 66.31, 68.84, 65.98]
     tiny_gw_hop  = [23.83, 13.93, 9.42, 7.68, 3.70, 10.34]
 
+comp_csv = os.path.join(r"e:\DATN\LoRa_TinyML_Hopping\TinyML\data\ready", "comparison_metrics.csv")
+if os.path.exists(comp_csv):
+    cdf = pd.read_csv(comp_csv).sort_values("size_of_message")
+    sim_rand_rssi = cdf["RSSI_Random"].tolist()
+    sim_tiny_rssi = cdf["RSSI_TinyML"].tolist()
+    sim_rand_snr  = cdf["SNR_Random"].tolist()
+    sim_tiny_snr  = cdf["SNR_TinyML"].tolist()
+    sim_rand_pdr  = cdf["PDR_Random"].tolist()
+    sim_tiny_pdr  = cdf["PDR_TinyML"].tolist()
+    sim_rand_hop  = cdf["Hop_Rate_Random"].tolist()
+    sim_tiny_hop  = cdf["Hop_Rate_TinyML"].tolist()
+else:
+    sim_rand_rssi = [-82.1, -80.9, -82.2, -82.0, -81.1, -81.8]
+    sim_tiny_rssi = [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6]
+    sim_rand_snr  = [7.2, 7.2, 6.6, 6.4, 7.8, 6.4]
+    sim_tiny_snr  = [8.0, 7.9, 7.3, 7.1, 8.1, 7.7]
+    sim_rand_pdr  = [56.3, 51.0, 47.7, 44.3, 64.3, 35.0]
+    sim_tiny_pdr  = [92.3, 91.3, 87.7, 77.0, 91.0, 77.0]
+    sim_rand_hop  = [67.3, 69.0, 66.3, 72.1, 70.7, 65.0]
+    sim_tiny_hop  = [14.8, 12.5,  6.1, 10.1,  5.7,  6.4]
+
 data = {
     "RSSI": {
-        "rand_sim":   [-80.9, -83.0, -84.0, -83.4, -79.5, -79.5],
-        "tiny_sim":   [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6],
+        "rand_sim":   sim_rand_rssi,
+        "tiny_sim":   sim_tiny_rssi,
         "rand_gw":    rand_gw_rssi,
         "tiny_gw":    tiny_gw_rssi,
         "ylabel":     "RSSI trung bình (dBm)",
@@ -70,8 +91,8 @@ data = {
         "neg":        True,
     },
     "SNR": {
-        "rand_sim":   [7.2, 7.2, 6.4, 6.2, 7.9, 6.3],
-        "tiny_sim":   [8.0, 7.9, 7.3, 7.1, 8.1, 7.7],
+        "rand_sim":   sim_rand_snr,
+        "tiny_sim":   sim_tiny_snr,
         "rand_gw":    rand_gw_snr,
         "tiny_gw":    tiny_gw_snr,
         "ylabel":     "SNR trung bình (dB)",
@@ -80,8 +101,8 @@ data = {
         "neg":        False,
     },
     "PDR": {
-        "rand_sim":   [54.3, 50.7, 46.0, 42.3, 68.0, 32.7],
-        "tiny_sim":   [92.3, 91.3, 87.7, 77.0, 91.0, 77.0],
+        "rand_sim":   sim_rand_pdr,
+        "tiny_sim":   sim_tiny_pdr,
         "rand_gw":    rand_gw_pdr,
         "tiny_gw":    tiny_gw_pdr,
         "ylabel":     "PDR (%)",
@@ -90,8 +111,8 @@ data = {
         "neg":        False,
     },
     "HopRate": {
-        "rand_sim":   [67.3, 69.0, 66.3, 72.1, 70.7, 65.0],
-        "tiny_sim":   [14.8, 12.5,  6.1, 10.1,  5.7,  6.4],
+        "rand_sim":   sim_rand_hop,
+        "tiny_sim":   sim_tiny_hop,
         "rand_gw":    rand_gw_hop,
         "tiny_gw":    tiny_gw_hop,
         "ylabel":     "Tần suất nhảy kênh (%)",
@@ -123,11 +144,11 @@ def bar_label(ax, bars, fmt, neg, pad_val):
         bx = bar.get_x() + bar.get_width() / 2
         if neg:
             ax.text(bx, h - pad_val, fmt.format(h),
-                    ha='center', va='top', fontsize=8.8, fontweight='bold',
+                    ha='center', va='top', fontsize=10.5, fontweight='bold',
                     color='#111111', path_effects=TEXT_HALO, zorder=5)
         else:
             ax.text(bx, h + pad_val, fmt.format(h),
-                    ha='center', va='bottom', fontsize=8.8, fontweight='bold',
+                    ha='center', va='bottom', fontsize=10.5, fontweight='bold',
                     color='#111111', path_effects=TEXT_HALO, zorder=5)
 
 plot_cfg = {
@@ -165,13 +186,13 @@ for idx, key in enumerate(order):
             zorder=4)
 
     # Styling
-    ax.set_title(d["title"], fontsize=13.5, fontweight='bold', pad=8)
-    ax.set_ylabel(d["ylabel"], fontsize=11.5, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=11.5, fontweight='bold')
+    ax.set_title(d["title"], fontsize=15.0, fontweight='bold', pad=8)
+    ax.set_ylabel(d["ylabel"], fontsize=13.0, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=13.0, fontweight='bold')
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels, fontsize=11, fontweight='bold')
+    ax.set_xticklabels(xlabels, fontsize=12.5, fontweight='bold')
     ax.tick_params(axis='y', labelsize=11)
-    ax.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+    ax.grid(False)
     ax.set_axisbelow(True)
     ax.set_ylim(cfg["ylim"])
 
@@ -185,16 +206,12 @@ legend_handles = [
            markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)"),
 ]
 
-fig.suptitle(
-    "So sánh hiệu năng mạng: Mô phỏng vs Thực nghiệm (Gateway ESP32)",
-    fontsize=15, fontweight='bold', y=0.985
-)
 fig.legend(
-    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.945),
-    ncol=4, fontsize=11, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.98),
+    ncol=4, fontsize=12.5, frameon=True, framealpha=0.95, edgecolor='#cccccc',
     columnspacing=1.6, handletextpad=0.6
 )
-plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90], pad=1.8)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.93], pad=1.8)
 
 out_path = os.path.join(OUT_DIR, "esp32_comparison_combined.png")
 fig.savefig(out_path, dpi=300, bbox_inches='tight')

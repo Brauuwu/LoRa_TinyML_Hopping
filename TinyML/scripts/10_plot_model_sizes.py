@@ -182,7 +182,7 @@ def plot_charts(df_models, df_scale):
     axes[0].set_xticklabels(df_models['Model'], rotation=20, ha='right', fontsize=9)
     axes[0].set_ylim(0, max(max(df_models['TFLite_KB']), max(df_models['C_Header_KB'])) * 1.25)
     axes[0].legend(fontsize=9, loc='upper left', framealpha=0.95)
-    axes[0].grid(axis='y', linestyle='--', alpha=0.5)
+    axes[0].grid(False)
 
     for bar in b1:
         y = bar.get_height()
@@ -200,7 +200,7 @@ def plot_charts(df_models, df_scale):
     axes[1].set_xticks(range(len(df_models)))
     axes[1].set_xticklabels(df_models['Model'], rotation=20, ha='right', fontsize=9)
     axes[1].set_ylim(0, max(df_models['Parameters']) * 1.22)
-    axes[1].grid(axis='y', linestyle='--', alpha=0.5)
+    axes[1].grid(False)
 
     for bar in b3:
         y = bar.get_height()
@@ -221,7 +221,7 @@ def plot_charts(df_models, df_scale):
 
     b_fcnn_tfl = ax.bar(x_ch - 1.0 * w_ch, df_scale['FCNN_TFLite_KB'], w_ch, label='FCNN (.tflite)', color='#2563EB', alpha=0.9)
     b_sep_tfl  = ax.bar(x_ch,              df_scale['SepCNN_TFLite_KB'], w_ch, label='Separable 1D-CNN (.tflite)', color='#059669', alpha=0.9)
-    b_gru_tfl  = ax.bar(x_ch + 1.0 * w_ch, df_scale['GRU_TFLite_KB'], w_ch, label='GRU-RNN (.tflite, Mô hình chốt)', color='#DC2626', alpha=0.9)
+    b_gru_tfl  = ax.bar(x_ch + 1.0 * w_ch, df_scale['GRU_TFLite_KB'], w_ch, label='GRU-RNN (.tflite)', color='#DC2626', alpha=0.9)
 
     ax.set_title('TinyML FlatBuffer Footprint vs Number of LoRa Channels', fontsize=11, fontweight='bold')
     ax.set_xlabel('Number of Channels (Classes)', fontsize=10, fontweight='bold')
@@ -230,7 +230,7 @@ def plot_charts(df_models, df_scale):
     ax.set_xticklabels(df_scale['Channels'], fontsize=9.5)
     ax.set_ylim(0, 52)
     ax.legend(fontsize=8.8, loc='upper left', ncol=3, framealpha=0.95)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.grid(False)
 
     for bar in b_gru_tfl:
         y = bar.get_height()

@@ -152,7 +152,7 @@ def build_sliding_window_dataset(files, target_dir, channels_cfg):
         1. is_loss (1.0 nếu mất gói/va chạm, 0.0 nếu nhận tốt)
         2. rssi (cường độ tín hiệu, -120 dBm nếu mất gói)
         3. snr (tỷ số tín hiệu trên nhiễu, -20 dB nếu mất gói)
-        4. payload_size (30..250 byte)
+        4. payload_size (30..242 byte)
         5. rolling_loss_10 (tỷ lệ mất gói 10 bước gần nhất)
         6. consecutive_losses (số gói mất liên tiếp)
         7. delta_rssi (độ biến thiên RSSI so với gói trước)

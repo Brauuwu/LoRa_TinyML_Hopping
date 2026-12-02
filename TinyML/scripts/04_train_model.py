@@ -564,7 +564,7 @@ def main():
         plt.xlabel('Epochs', fontsize=8.5)
         plt.ylabel('Metrics', fontsize=8.5)
         plt.legend(loc='center right', fontsize=7.5, framealpha=0.9)
-        plt.grid(True, linestyle='--', alpha=0.4)
+        plt.grid(False)
 
     # Biểu đồ so sánh Accuracy tổng hợp ở subplot thứ 6
     summary_df = pd.DataFrame(benchmark_summary)
@@ -578,7 +578,7 @@ def main():
     for bar in bars:
         yval = bar.get_height()
         plt.text(bar.get_x() + bar.get_width()/2.0, yval + 1.2, f"{yval:.1f}%", ha='center', va='bottom', fontsize=8, fontweight='bold')
-    plt.grid(axis='y', linestyle='--', alpha=0.4)
+    plt.grid(False)
 
     plt.tight_layout()
     chart_path = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
@@ -598,7 +598,7 @@ def main():
         plt.xlabel('Epochs', fontsize=10)
         plt.ylabel('Metrics', fontsize=10)
         plt.legend(loc='center right', fontsize=10, framealpha=0.95)
-        plt.grid(True, linestyle='--', alpha=0.5)
+        plt.grid(False)
         plt.tight_layout()
         single_fig_path = os.path.join(FIGURES_DIR, "training_validation_loss_acc.png")
         plt.savefig(single_fig_path, dpi=300)

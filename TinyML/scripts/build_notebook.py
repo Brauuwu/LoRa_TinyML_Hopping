@@ -205,7 +205,7 @@ Trong mạng cảm biến vô tuyến LoRa, Gateway nhận các gói tin và ghi
 1. `time_slot`: Mốc thời gian Gateway nhận gói tin (độ phân giải mili-giây `hh:mm:ss.ms`).
 2. `source`: Ký hiệu định danh End-Node phát (`A`, `B`, hoặc `C`).
 3. `packet_ID`: Số thứ tự gói tin được End-Node đánh số từ $0$ đến $99$ cho mỗi phiên đo.
-4. `size_of_message`: Kích thước phần tải (Payload) gồm 6 mức thực nghiệm: $30, 74, 118, 162, 206, 250\text{ Bytes}$.
+4. `size_of_message`: Kích thước phần tải (Payload) gồm 6 mức thực nghiệm: $30, 74, 118, 162, 206, 242\text{ Bytes}$.
 5. `RSSI`: Chỉ số cường độ tín hiệu thu nhận (Received Signal Strength Indicator), tính bằng $\text{dBm}$.
 6. `SNR`: Tỷ số tín hiệu trên nhiễu (Signal-to-Noise Ratio), tính bằng $\text{dB}$.
 7. `frequency`: Tần số trung tâm của kênh vô tuyến mà Gateway thu nhận được ($\text{MHz}$).
@@ -313,7 +313,7 @@ def impute_file(in_path, out_path):
     df = df.dropna(subset=['packet_ID'])
     df['packet_ID'] = df['packet_ID'].astype(int)
 
-    valid_sizes = [30, 74, 118, 162, 206, 250]
+    valid_sizes = [30, 74, 118, 162, 206, 242]
     df = df[(df['size_of_message'].isin(valid_sizes)) & (df['packet_ID'] >= 0) & (df['packet_ID'] < 100)]
 
     new_rows = []
@@ -375,7 +375,7 @@ add_markdown(r"""
      1. $\text{is\_loss}$: Cờ mất gói do xung đột ($1.0$ nếu mất gói/va chạm, $0.0$ nếu thu tốt).
      2. $\text{RSSI}$: Cường độ tín hiệu thực tế (gán $-120\text{ dBm}$ nếu mất gói).
      3. $\text{SNR}$: Tỷ số tín hiệu trên nhiễu thực tế (gán $-20\text{ dB}$ nếu mất gói).
-     4. $\text{payload\_size}$: Kích thước thông điệp ($30 \dots 250\text{ Bytes}$).
+     4. $\text{payload\_size}$: Kích thước thông điệp ($30 \dots 242\text{ Bytes}$).
      5. $\text{rolling\_loss\_10}$: Tỷ lệ mất gói trung bình trượt trong 10 bước gần nhất.
      6. $\text{consec\_losses}$: Số gói mất liên tiếp tính đến bước hiện tại.
      7. $\Delta\text{RSSI}$: Biến thiên cường độ $\text{RSSI}_t - \text{RSSI}_{t-1}$ phản ánh xu hướng fading.
@@ -531,15 +531,13 @@ def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
                 ax=ax, fill=True, alpha=0.22, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
 
     min_val, mean_val, max_val = df_src[col].min(), df_src[col].mean(), df_src[col].max()
-    ax.axvline(mean_val, color="#222222", linestyle=":", linewidth=1.4, alpha=0.85)
-    ax.text(mean_val, ax.get_ylim()[1] * 0.94, f" Mean: {mean_val:.1f}", color="#222222", fontsize=9.5, fontweight="bold", va="top")
-    ax.set_title(title, fontsize=13.5, fontweight="bold", pad=12)
-    ax.set_xlabel(xlabel, fontsize=11.5, fontweight="bold")
-    ax.set_ylabel("Density", fontsize=11.5, fontweight="bold")
-    ax.grid(True, linestyle="--", alpha=0.45)
+    ax.set_title(title, fontsize=15.5, fontweight="bold", pad=12)
+    ax.set_xlabel(xlabel, fontsize=13.5, fontweight="bold")
+    ax.set_ylabel("Density", fontsize=13.5, fontweight="bold")
+    ax.grid(False)
 
     stats_text = f"Samples: {len(df_src):,}\nMin: {min_val:.1f}\nMean: {mean_val:.2f}\nMax: {max_val:.1f}"
-    ax.text(0.02, 0.96, stats_text, transform=ax.transAxes, fontsize=9.5, va="top",
+    ax.text(0.02, 0.96, stats_text, transform=ax.transAxes, fontsize=11.5, va="top",
             bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92))
 
     fig.tight_layout()
@@ -564,7 +562,7 @@ add_markdown(r"""
 
 #### 🔬 Phương pháp Toán học
 1. **Chuẩn hóa Z-Score (StandardScaler):**
-   Mỗi thuộc tính $x_j$ có thang đo vật lý khác nhau (ví dụ: $\text{RSSI} \in [-120, -20]\text{ dBm}$, $\text{Payload} \in [30, 250]\text{ B}$). Ta chuẩn hóa về phân phối chuẩn có $\mu = 0, \sigma = 1$:
+   Mỗi thuộc tính $x_j$ có thang đo vật lý khác nhau (ví dụ: $\text{RSSI} \in [-120, -20]\text{ dBm}$, $\text{Payload} \in [30, 242]\text{ B}$). Ta chuẩn hóa về phân phối chuẩn có $\mu = 0, \sigma = 1$:
    $$z = \frac{x - \mu}{\sigma}$$
    Bộ tham số trung bình $\mu$ và độ lệch chuẩn $\sigma$ sẽ được trích xuất để nhúng trực tiếp vào hàm C trên vi điều khiển ESP32.
 2. **Phân chia Dữ liệu:**
@@ -670,7 +668,7 @@ def train_eval_and_plot(build_fn, display_title, save_fig_name=None):
     plt.xlabel('Epochs', fontsize=10)
     plt.ylabel('Metrics', fontsize=10)
     plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
-    plt.grid(True, linestyle='--', alpha=0.5)
+    plt.grid(False)
     plt.tight_layout()
     if save_fig_name:
         plt.savefig(os.path.join(FIGURES_DIR, save_fig_name), dpi=300)
@@ -867,7 +865,7 @@ axes[0].set_ylim(0, 108)
 for b in bars0:
     y = b.get_height()
     axes[0].text(b.get_x() + b.get_width()/2.0, y + 1.2, f"{y:.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-axes[0].grid(axis='y', linestyle='--', alpha=0.5)
+axes[0].grid(False)
 
 # (b) Parameters
 bars1 = axes[1].bar(summary_df['Model'], summary_df['Params'], color=colors, width=0.55)
@@ -880,7 +878,7 @@ axes[1].set_ylim(0, max_p * 1.18)
 for b in bars1:
     y = b.get_height()
     axes[1].text(b.get_x() + b.get_width()/2.0, y + max_p * 0.02, f"{int(y):,}", ha='center', va='bottom', fontsize=8.5)
-axes[1].grid(axis='y', linestyle='--', alpha=0.5)
+axes[1].grid(False)
 
 # (c) Inference Latency
 bars2 = axes[2].bar(summary_df['Model'], summary_df['Latency (us)'], color=colors, width=0.55)
@@ -893,7 +891,7 @@ axes[2].set_ylim(0, max_l * 1.18)
 for b in bars2:
     y = b.get_height()
     axes[2].text(b.get_x() + b.get_width()/2.0, y + max_l * 0.02, f"{y:.1f}µs", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-axes[2].grid(axis='y', linestyle='--', alpha=0.5)
+axes[2].grid(False)
 
 plt.tight_layout()
 out_bench_fig = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
@@ -903,16 +901,16 @@ print(f"[OK] Đã lưu biểu đồ đối sánh: {out_bench_fig}")
 
 # Xuất biểu đồ riêng so sánh độ chính xác (model_accuracy_comparison.png)
 fig_acc, ax_acc = plt.subplots(figsize=(9.0, 4.6), dpi=200)
-acc_labels = ['Baseline FCNN', '1D-CNN', 'Separable 1D-CNN', 'ResNet-1D', 'GRU-RNN\n(Lựa chọn)']
+acc_labels = ['Baseline FCNN', '1D-CNN', 'Separable 1D-CNN', 'ResNet-1D', 'GRU-RNN']
 acc_colors = ['#2563EB', '#059669', '#0891B2', '#4F46E5', '#DC2626']
 bars_acc = ax_acc.bar(np.arange(len(acc_labels)), summary_df['Test Accuracy (%)'], width=0.52, color=acc_colors, edgecolor='#1E293B', linewidth=1.0)
 ax_acc.set_xticks(np.arange(len(acc_labels)))
 ax_acc.set_xticklabels(acc_labels, fontsize=9.8, fontweight='bold')
-ax_acc.set_ylabel('Test Accuracy (%)', fontsize=10.5, fontweight='bold')
-ax_acc.set_xlabel('Model Architecture', fontsize=10.5, fontweight='bold')
+ax_acc.set_ylabel('Test Accuracy (%)', fontsize=13.0, fontweight='bold')
+ax_acc.set_xlabel('Model Architecture', fontsize=13.0, fontweight='bold')
 ax_acc.set_title('Test Accuracy Comparison across TinyML Architectures', fontsize=12, fontweight='bold', pad=12)
 ax_acc.set_ylim(84.5, 90.2)
-ax_acc.grid(axis='y', linestyle='--', alpha=0.5)
+ax_acc.grid(False)
 for bar in bars_acc:
     h = bar.get_height()
     ax_acc.text(bar.get_x() + bar.get_width()/2, h + 0.14, f"{h:.2f}%", ha='center', va='bottom', fontsize=9.5, fontweight='bold')
@@ -945,13 +943,14 @@ for i, (m_title, h_obj) in enumerate(hist_items):
     ax_ep.plot(ep_x, h_obj.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.8, label='Training accuracy')
     ax_ep.plot(ep_x, h_obj.history['loss'], color='#dc2626', linestyle='--', linewidth=1.7, label='Training loss')
     ax_ep.plot(ep_x, h_obj.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=1.9, label='Validation loss')
-    ax_ep.set_title(m_title, fontsize=11, fontweight='bold', pad=8)
-    ax_ep.set_xlabel('Epochs', fontsize=9.5)
-    ax_ep.set_ylabel('Metrics', fontsize=9.5)
-    ax_ep.legend(loc='center right', fontsize=8, framealpha=0.92)
-    ax_ep.grid(True, linestyle='--', alpha=0.45)
+    ax_ep.set_title(m_title, fontsize=14, fontweight='bold', pad=8)
+    ax_ep.set_xlabel('Epochs', fontsize=12.5, fontweight='bold')
+    ax_ep.set_ylabel('Metrics', fontsize=12.5, fontweight='bold')
+    ax_ep.tick_params(labelsize=11)
+    ax_ep.legend(loc='center right', fontsize=10.5, framealpha=0.92)
+    ax_ep.grid(False)
 
-fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=13.5, fontweight='bold', y=0.98)
+fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=16.5, fontweight='bold', y=0.98)
 out_ep_fig = os.path.join(FIGURES_DIR, "all_models_training_epochs.png")
 plt.savefig(out_ep_fig, dpi=300, bbox_inches='tight')
 plt.show()
@@ -1298,9 +1297,9 @@ ax_t.xaxis.set_minor_formatter(NullFormatter())
 plt.xlim(x_lo, x_hi)
 plt.ylim(y_min - y_pad, y_max + y_pad)
 plt.title('Accuracy vs Latency vs Model Size', fontsize=11.5, fontweight='bold', pad=14)
-plt.xlabel('Inference Latency (µs, log scale)', fontsize=10)
-plt.ylabel('Test Accuracy (%)', fontsize=10)
-plt.grid(True, linestyle='--', alpha=0.5, zorder=0)
+plt.xlabel('Inference Latency (µs)', fontsize=13)
+plt.ylabel('Test Accuracy (%)', fontsize=13)
+plt.grid(False)
 plt.tight_layout()
 
 out_tradeoff_fig = os.path.join(FIGURES_DIR, "model_tradeoff_analysis.png")
@@ -1381,7 +1380,7 @@ for idx_m, m_name in enumerate(model_names_list[:5]):
     ax.set_ylabel('True', fontsize=9.5)
     ax.tick_params(labelsize=8.5)
 
-fig.suptitle('Confusion Matrix (%) - 5 TinyML Models', fontsize=13.5, fontweight='bold', y=0.98)
+fig.suptitle('Confusion Matrix (%)', fontsize=16.0, fontweight='bold', y=0.98)
 out_all_cm_path = os.path.join(FIGURES_DIR, "all_models_confusion_matrices.png")
 plt.savefig(out_all_cm_path, dpi=300, bbox_inches='tight')
 plt.show()
@@ -1399,7 +1398,7 @@ add_markdown(r"""
 ### 5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (`08_pdr_calculation`)
 
 #### 🔬 Phương pháp Phân tích
-Thống kê tổng số gói phát kỳ vọng, số gói nhận được tại Gateway và phân tích hiệu ứng bắt sóng (Capture Effect) giữa các End-Node $A, B, C$ khi cùng gửi tải có độ dài từ $30$ đến $250\text{ Bytes}$.
+Thống kê tổng số gói phát kỳ vọng, số gói nhận được tại Gateway và phân tích hiệu ứng bắt sóng (Capture Effect) giữa các End-Node $A, B, C$ khi cùng gửi tải có độ dài từ $30$ đến $242\text{ Bytes}$.
 """)
 
 add_code(r"""
@@ -1458,7 +1457,7 @@ def plot_hopping_metric_bar(ax, df, col_rnd, col_ml, title, ylabel, ylim, legend
     ax.set_xticklabels(szs, fontsize=9.5)
     ax.set_ylim(*ylim)
     ax.legend(loc=legend_loc, fontsize=9.5, framealpha=0.95)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.grid(False)
 
     va = 'bottom' if is_top else 'top'
     dy = offset if is_top else -offset
@@ -1536,22 +1535,23 @@ b1 = ax1.bar(x_idx - w_bar/2, df_mem_models['TFLite_KB'], w_bar, color='#2563EB'
 b2 = ax2.bar(x_idx + w_bar/2, df_mem_models['Params'],    w_bar, color='#059669', alpha=0.88, label='Số lượng tham số')
 
 ax1.set_xticks(x_idx)
-ax1.set_xticklabels(['FCNN', '1D-CNN', 'Sep 1D-CNN', 'ResNet-1D', 'GRU-RNN\n(Lựa chọn)'], fontsize=9.5, fontweight='bold')
-ax1.set_ylabel('Kích thước tệp TFLite (KB)', fontsize=10, fontweight='bold', color='#1E40AF')
-ax2.set_ylabel('Tổng số tham số mô hình', fontsize=10, fontweight='bold', color='#047857')
+ax1.set_xticklabels(['FCNN', '1D-CNN', 'Sep 1D-CNN', 'ResNet-1D', 'GRU-RNN'], fontsize=11.5, fontweight='bold')
+ax1.set_ylabel('Kích thước tệp TFLite (KB)', fontsize=12.5, fontweight='bold', color='#1E40AF')
+ax2.set_ylabel('Tổng số tham số mô hình', fontsize=12.5, fontweight='bold', color='#047857')
 ax1.set_ylim(0, 49)
 ax2.set_ylim(0, 3200)
-ax1.grid(axis='y', linestyle='--', alpha=0.4)
-ax1.set_title('Đối sánh kích thước TFLite và số tham số các mô hình TinyML', fontsize=11.5, fontweight='bold', pad=12)
+ax1.grid(False)
+ax2.grid(False)
+ax1.set_title('Đối sánh kích thước TFLite và số tham số các mô hình TinyML', fontsize=14.0, fontweight='bold', pad=12)
 
 for bar in b1:
-    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.8, f"{bar.get_height():.2f}\nKB", ha='center', va='bottom', fontsize=8.0, fontweight='bold', color='#1E3A8A')
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.8, f"{bar.get_height():.2f}\nKB", ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#1E3A8A')
 for bar in b2:
-    ax2.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 45, f"{int(bar.get_height())}", ha='center', va='bottom', fontsize=8.0, fontweight='bold', color='#065F46')
+    ax2.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 45, f"{int(bar.get_height())}", ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#065F46')
 
 h1, l1 = ax1.get_legend_handles_labels()
 h2, l2 = ax2.get_legend_handles_labels()
-ax1.legend(h1 + h2, l1 + l2, loc='upper left', frameon=True, fontsize=9.2)
+ax1.legend(h1 + h2, l1 + l2, loc='upper left', frameon=True, fontsize=11.5)
 plt.tight_layout()
 footprint_path = os.path.join(FIGURES_DIR, "model_size_footprint.png")
 plt.savefig(footprint_path, dpi=300)
@@ -1601,7 +1601,7 @@ ax_sc.set_ylabel('Kích thước TFLite FlatBuffer (KB)', fontsize=10, fontweigh
 ax_sc.set_xlabel('Số kênh tần số đầu ra (2 đến 9 kênh)', fontsize=10, fontweight='bold')
 ax_sc.set_title('Kích thước TFLite khi mở rộng số kênh từ 2 đến 9 kênh', fontsize=11.5, fontweight='bold', pad=12)
 ax_sc.set_ylim(0, 50)
-ax_sc.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+ax_sc.grid(False)
 ax_sc.legend(loc='upper left', ncol=3, frameon=True, fontsize=9.0)
 plt.tight_layout()
 scale_fig_path = os.path.join(FIGURES_DIR, "channel_scalability_footprint.png")
@@ -1667,7 +1667,7 @@ add_markdown(r"""
 #### 🔬 Cơ sở Phương pháp Luận & Đánh giá Vòng Kín
 Để xác thực tính khả thi thực tế của mô hình TinyML khi chuyển giao từ môi trường mô phỏng sang phần cứng thực tế, hệ thống tiến hành kiểm chứng đối chiếu trực tiếp:
 1. **Dữ liệu Mô phỏng:** Dựa trên tập dữ liệu tổng hợp tại Mục 3.3.1 (Random Hopping vs TinyML Hopping).
-2. **Dữ liệu Thực nghiệm Gateway ESP32:** Ghi nhận thực tế từ Gateway đa kênh kết hợp 3 End-Nodes ESP32 chạy suy luận thời gian thực với các phiên phát gói qua 6 mức kích thước payload ($30, 74, 118, 162, 206, 250\text{ Bytes}$).
+2. **Dữ liệu Thực nghiệm Gateway ESP32:** Ghi nhận thực tế từ Gateway đa kênh kết hợp 3 End-Nodes ESP32 chạy suy luận thời gian thực với các phiên phát gói qua 6 mức kích thước payload ($30, 74, 118, 162, 206, 242\text{ Bytes}$).
 3. **4 Tiêu chí Đánh giá Trực quan hóa Đồng nhất (2x2 Subplot):**
    - **Cường độ tín hiệu thu RSSI (dBm):** So sánh mức suy hao kênh và khả năng lựa chọn kênh có mức thu tối ưu.
    - **Tỉ số tín hiệu trên tạp âm SNR (dB):** Đánh giá mức độ bảo vệ tín hiệu trước can nhiễu môi trường.
@@ -1683,46 +1683,101 @@ import matplotlib.patheffects as pe
 from matplotlib.lines import Line2D
 
 # 1. Tập hợp số liệu đối chiếu Mô phỏng vs Thực tế trên ESP32 Gateway
-payloads = [30, 74, 118, 162, 206, 250]
+payloads = [30, 74, 118, 162, 206, 242]
 xlabels = [f"{p}B" for p in payloads]
 x = np.arange(len(payloads))
 
+gw_csv_dir = os.path.join(BASE_DIR, "../GatewayTinyMLHopping/csv")
+rand_gw_pdr, tiny_gw_pdr = [], []
+rand_gw_rssi, tiny_gw_rssi = [], []
+rand_gw_snr, tiny_gw_snr = [], []
+rand_gw_hop, tiny_gw_hop = [], []
+
+if os.path.exists(gw_csv_dir):
+    for sz in payloads:
+        rf = os.path.join(gw_csv_dir, "Random", f"Random_{sz}.csv")
+        tf = os.path.join(gw_csv_dir, "TinyML", f"TinyML_{sz}.csv")
+        if os.path.exists(rf) and os.path.exists(tf):
+            rdf = pd.read_csv(rf)
+            tdf = pd.read_csv(tf)
+            rand_gw_pdr.append(round(len(rdf) / 10.0, 1))
+            tiny_gw_pdr.append(round(len(tdf) / 10.0, 1))
+            rand_gw_rssi.append(round(float(rdf['RSSI'].mean()), 2))
+            tiny_gw_rssi.append(round(float(tdf['RSSI'].mean()), 2))
+            rand_gw_snr.append(round(float(rdf['SNR'].mean()), 2))
+            tiny_gw_snr.append(round(float(tdf['SNR'].mean()), 2))
+            rh = ((rdf['frequency'] != rdf['frequency'].shift(1)).sum() - 1) / (len(rdf) - 1) * 100.0
+            th = ((tdf['frequency'] != tdf['frequency'].shift(1)).sum() - 1) / (len(tdf) - 1) * 100.0
+            rand_gw_hop.append(round(rh, 2))
+            tiny_gw_hop.append(round(th, 2))
+
+if len(rand_gw_pdr) != len(payloads):
+    rand_gw_pdr  = [50.9, 45.3, 45.1, 55.6, 80.0, 34.2]
+    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.1]
+    rand_gw_rssi = [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70]
+    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06]
+    rand_gw_snr  = [7.20, 7.38, 5.80, 5.51, 6.87, 5.60]
+    tiny_gw_snr  = [7.42, 6.51, 6.08, 6.56, 7.77, 5.87]
+    rand_gw_hop  = [62.60, 66.81, 63.78, 66.31, 68.84, 65.98]
+    tiny_gw_hop  = [23.83, 13.93, 9.42, 7.68, 3.70, 10.34]
+
+comp_csv = os.path.join(READY_DIR, "comparison_metrics.csv")
+if os.path.exists(comp_csv):
+    cdf = pd.read_csv(comp_csv).sort_values("size_of_message")
+    sim_rand_rssi = cdf["RSSI_Random"].tolist()
+    sim_tiny_rssi = cdf["RSSI_TinyML"].tolist()
+    sim_rand_snr  = cdf["SNR_Random"].tolist()
+    sim_tiny_snr  = cdf["SNR_TinyML"].tolist()
+    sim_rand_pdr  = cdf["PDR_Random"].tolist()
+    sim_tiny_pdr  = cdf["PDR_TinyML"].tolist()
+    sim_rand_hop  = cdf["Hop_Rate_Random"].tolist()
+    sim_tiny_hop  = cdf["Hop_Rate_TinyML"].tolist()
+else:
+    sim_rand_rssi = [-82.1, -80.9, -82.2, -82.0, -81.1, -81.8]
+    sim_tiny_rssi = [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6]
+    sim_rand_snr  = [7.2, 7.2, 6.6, 6.4, 7.8, 6.4]
+    sim_tiny_snr  = [8.0, 7.9, 7.3, 7.1, 8.1, 7.7]
+    sim_rand_pdr  = [56.3, 51.0, 47.7, 44.3, 64.3, 35.0]
+    sim_tiny_pdr  = [92.3, 91.3, 87.7, 77.0, 91.0, 77.0]
+    sim_rand_hop  = [67.3, 69.0, 66.3, 72.1, 70.7, 65.0]
+    sim_tiny_hop  = [14.8, 12.5, 6.1, 10.1, 5.7, 6.4]
+
 gw_vs_sim_data = {
     "RSSI": {
-        "rand_sim": [-80.9, -83.0, -84.0, -83.4, -79.5, -79.5],
-        "tiny_sim": [-69.6, -68.1, -68.3, -70.1, -70.6, -69.6],
-        "rand_gw": [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70],
-        "tiny_gw": [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06],
+        "rand_sim": sim_rand_rssi,
+        "tiny_sim": sim_tiny_rssi,
+        "rand_gw": rand_gw_rssi,
+        "tiny_gw": tiny_gw_rssi,
         "ylabel": "RSSI trung bình (dBm)",
         "title": "RSSI: Mô phỏng vs Thực tế",
         "fmt": "{:.1f}",
         "neg": True
     },
     "SNR": {
-        "rand_sim": [7.2, 7.2, 6.4, 6.2, 7.9, 6.3],
-        "tiny_sim": [8.0, 7.9, 7.3, 7.1, 8.1, 7.7],
-        "rand_gw": [7.20, 7.38, 5.80, 5.51, 6.87, 5.60],
-        "tiny_gw": [7.42, 6.51, 6.08, 6.56, 7.77, 5.87],
+        "rand_sim": sim_rand_snr,
+        "tiny_sim": sim_tiny_snr,
+        "rand_gw": rand_gw_snr,
+        "tiny_gw": tiny_gw_snr,
         "ylabel": "SNR trung bình (dB)",
         "title": "SNR: Mô phỏng vs Thực tế",
         "fmt": "{:.1f}",
         "neg": False
     },
     "PDR": {
-        "rand_sim": [54.3, 50.7, 46.0, 42.3, 68.0, 32.7],
-        "tiny_sim": [92.3, 91.3, 87.7, 77.0, 91.0, 77.0],
-        "rand_gw": [50.9, 45.3, 45.1, 55.6, 80.0, 34.2],
-        "tiny_gw": [89.5, 92.0, 79.7, 87.3, 97.4, 87.1],
+        "rand_sim": sim_rand_pdr,
+        "tiny_sim": sim_tiny_pdr,
+        "rand_gw": rand_gw_pdr,
+        "tiny_gw": tiny_gw_pdr,
         "ylabel": "PDR (%)",
         "title": "PDR: Mô phỏng vs Thực tế",
         "fmt": "{:.1f}",
         "neg": False
     },
     "HopRate": {
-        "rand_sim": [67.3, 69.0, 66.3, 72.1, 70.7, 65.0],
-        "tiny_sim": [14.8, 12.5, 6.1, 10.1, 5.7, 6.4],
-        "rand_gw": [62.60, 66.81, 63.78, 66.31, 68.84, 65.98],
-        "tiny_gw": [23.83, 13.93, 9.42, 7.68, 3.70, 10.34],
+        "rand_sim": sim_rand_hop,
+        "tiny_sim": sim_tiny_hop,
+        "rand_gw": rand_gw_hop,
+        "tiny_gw": tiny_gw_hop,
         "ylabel": "Tần suất nhảy kênh (%)",
         "title": "Hop Rate: Mô phỏng vs Thực tế",
         "fmt": "{:.1f}",
@@ -1748,9 +1803,9 @@ def bar_label(ax, bars, fmt, neg, pad_val):
         h = bar.get_height()
         bx = bar.get_x() + bar.get_width() / 2
         if neg:
-            ax.text(bx, h - pad_val, fmt.format(h), ha='center', va='top', fontsize=8.8, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+            ax.text(bx, h - pad_val, fmt.format(h), ha='center', va='top', fontsize=10.5, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
         else:
-            ax.text(bx, h + pad_val, fmt.format(h), ha='center', va='bottom', fontsize=8.8, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+            ax.text(bx, h + pad_val, fmt.format(h), ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
 
 plot_cfg = {
     "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
@@ -1781,13 +1836,13 @@ for idx, key in enumerate(order):
     ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
             marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5, zorder=4)
 
-    ax.set_title(d["title"], fontsize=13.5, fontweight='bold', pad=8)
-    ax.set_ylabel(d["ylabel"], fontsize=11.5, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=11.5, fontweight='bold')
+    ax.set_title(d["title"], fontsize=15.0, fontweight='bold', pad=8)
+    ax.set_ylabel(d["ylabel"], fontsize=13.0, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=13.0, fontweight='bold')
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels, fontsize=11, fontweight='bold')
+    ax.set_xticklabels(xlabels, fontsize=12.5, fontweight='bold')
     ax.tick_params(axis='y', labelsize=11)
-    ax.grid(axis='y', linestyle='--', alpha=0.5, zorder=0)
+    ax.grid(False)
     ax.set_axisbelow(True)
     ax.set_ylim(cfg["ylim"])
 
@@ -1799,13 +1854,12 @@ legend_handles = [
     Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
            markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)")
 ]
-fig.suptitle("So sánh hiệu năng mạng: Mô phỏng vs Thực nghiệm (Gateway ESP32)", fontsize=15, fontweight='bold', y=0.985)
 fig.legend(
-    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.945),
-    ncol=4, fontsize=11, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.98),
+    ncol=4, fontsize=12.5, frameon=True, framealpha=0.95, edgecolor='#cccccc',
     columnspacing=1.6, handletextpad=0.6
 )
-plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90], pad=1.8)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.93], pad=1.8)
 
 out_combined_fig = os.path.join(FIGURES_DIR, "esp32_comparison_combined.png")
 fig.savefig(out_combined_fig, dpi=300, bbox_inches='tight')
@@ -1871,9 +1925,9 @@ add_markdown(r"""
    - Chuẩn hóa đầy đủ $21,600$ bản ghi truyền sóng và tạo thành công $19,440$ mẫu chuỗi thời gian cân bằng ($10\text{ bước} \times 9\text{ đặc trưng}$).
 2. **Đối sánh Đa Kiến trúc & Lựa chọn Mô hình Biên:**
    - Khảo sát toàn diện 5 mô hình nơ-ron (`FCNN`, `1D_CNN`, `Separable_1D_CNN`, `ResNet_1D`, `GRU_RNN`) với cùng ngân sách huấn luyện (`max_epochs = 500`, `EarlyStopping`) và phân tích đầy đủ Confusion Matrix cho cả 5 kiến trúc.
-   - **Mô hình tối ưu triển khai ESP32:** **`GRU_RNN`** đạt Test Accuracy **89.02%** với **1,619 tham số**, dung lượng FlatBuffer **$41.03\text{ KB}$** (`42,016 bytes`), độ trễ suy luận **$74.0\text{ ms}$** đáp ứng tốt chu kỳ truyền tin tính bằng giây của mạng LoRa và vận hành ổn định với `MicroMutableOpResolver<16>` cùng $32\text{ KB}$ Tensor Arena RAM trên ESP32.
+   - **Mô hình tối ưu triển khai ESP32:** **`GRU_RNN`** đạt Test Accuracy **89.22%** với **1,619 tham số**, dung lượng FlatBuffer **$41.03\text{ KB}$** (`42,016 bytes`), độ trễ suy luận **$60.74\text{ ms}$** đáp ứng tốt chu kỳ truyền tin tính bằng giây của mạng LoRa và vận hành ổn định với `MicroMutableOpResolver<16>` cùng $32\text{ KB}$ Tensor Arena RAM trên ESP32.
 3. **Hiệu năng Truyền thông Vòng Kín (Đánh giá ngoại tuyến):**
-   - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **$77.0\% \text{ – } 92.3\%$** qua các bậc kích thước $30 \text{ – } 250\text{ Bytes}$, tăng **$+23.0\%$ đến $+44.3\%$** so với Random Hopping ($32.7\% \text{ – } 68.0\%$).
+   - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **$77.0\% \text{ – } 92.3\%$** qua các bậc kích thước $30 \text{ – } 242\text{ Bytes}$, tăng **$+26.7\%$ đến $+42.0\%$** so với Random Hopping ($35.0\% \text{ – } 64.3\%$).
 4. **Hoàn thiện Hệ thống Triển khai Thực tế:**
    - Tách bạch hoàn toàn luồng Thu thập và Đánh giá (Firmware Dual-Core ESP32 + Gateway CM4 C++ RTOS + Giao diện Web RF Mission Control).
 5. **Kiểm chứng Thực nghiệm Phần cứng Vòng kín trên Gateway ESP32:**
