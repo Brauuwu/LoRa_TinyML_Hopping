@@ -556,36 +556,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   window.addEventListener("resize", drawScopeCanvas);
-  if (window.location.search.includes("preview=1")) {
-    const sampleEvents = [];
-    const baseSec = 10;
-    for (let k = 0; k < 24; k++) {
-      const mm = String(Math.floor((baseSec + k * 2) / 60)).padStart(2, "0");
-      const ss = String((baseSec + k * 2) % 60).padStart(2, "0");
-      sampleEvents.push(
-        { time: `14:${mm}:${ss}`, type: "DATA", node: "A", pkt_id: 20 + k, freq: k > 15 ? 433.375 : 433.175, size: 74, rssi: -75 + (k % 3), snr: 9.2, msg: "OK" },
-        { time: `14:${mm}:${ss}`, type: "DATA", node: "B", pkt_id: 20 + k, freq: k > 10 ? 433.375 : 433.175, size: 74, rssi: -47 + (k % 2), snr: 9.5, msg: "OK" },
-        { time: `14:${mm}:${ss}`, type: "DATA", node: "C", pkt_id: 20 + k, freq: 433.575, size: 74, rssi: -96 + (k % 4), snr: 5.4, msg: "OK" }
-      );
-    }
-    renderDashboard({
-      gateway: {
-        uptime_sec: 142,
-        session_name: "A_B_C_433375",
-        total_packets: 144,
-        control_packets: 6,
-        total_crc_errors: 1,
-        channels: [{ packets: 52 }, { packets: 68 }, { packets: 24 }]
-      },
-      nodes: [
-        { id: "A", online: true, state: "TX", frequency: 433.375, channel_id: 2, rssi: -74, snr: 9.2, packets: 48, cfg_confirmed: true },
-        { id: "B", online: true, state: "TX", frequency: 433.375, channel_id: 2, rssi: -46, snr: 9.5, packets: 51, cfg_confirmed: true },
-        { id: "C", online: true, state: "TX", frequency: 433.575, channel_id: 3, rssi: -95, snr: 5.4, packets: 45, cfg_confirmed: true }
-      ],
-      recent_events: sampleEvents.slice(-14)
-    });
-    return;
-  }
   drawScopeCanvas();
   fetchGatewayStatus();
   setInterval(fetchGatewayStatus, 1000);
