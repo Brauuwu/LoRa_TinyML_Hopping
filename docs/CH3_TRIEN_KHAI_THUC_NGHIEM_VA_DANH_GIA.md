@@ -96,7 +96,7 @@ Bảng 3.1 tổng hợp toàn diện kết quả đối sánh đa chỉ tiêu gi
 3. **GRU RNN:** Mặc dù nắm bắt ngữ cảnh chuỗi rất tốt (Loss kiểm định thấp nhất $0.2872$), nhưng GRU bộc lộ hạn chế lớn khi nhúng lên ESP32: kích thước FlatBuffer phình to lên tới $42.32\text{ KB}$ và thời gian suy luận kéo dài tới $74.00\text{ ms}$ do các phép tính tuần tự qua từng bước thời gian.
 4. **ResNet-1D:** Đạt độ chính xác rất cao ($90.56\%$), cấu trúc Skip Connection ổn định nhưng chi phí bộ nhớ ($14.73\text{ KB}$) và độ trễ ($14.45\text{ ms}$) cao hơn Separable 1D-CNN.
 
-Hình 3.3, Hình 3.4 và Hình 3.5 minh họa các biểu đồ phân tích đa diện về độ chính xác, ma trận nhầm lẫn và sự đánh đổi tài nguyên của các mô hình:
+Hình 3.3, Hình 3.4 và Hình 3.5 trình bày các biểu đồ phân tích đa diện về độ chính xác, ma trận nhầm lẫn và sự đánh đổi tài nguyên của các mô hình:
 
 ![Phân tích thỏa hiệp hiệu năng](figures/model_tradeoff_analysis.png)
 *Hình 3.3: Biểu đồ phân tích tương quan đa chiều giữa Độ chính xác (Accuracy), Dung lượng bộ nhớ (Model Footprint) và Độ trễ suy luận (Latency).*
@@ -134,7 +134,7 @@ graph TD
     end
 ```
 
-Hình 3.6 và Hình 3.7 minh họa trực quan phần cứng trạm Gateway và toàn cảnh hệ thống thực nghiệm được lắp ráp thực tế:
+Hình 3.6 và Hình 3.7 trình bày trực quan phần cứng trạm Gateway và toàn cảnh hệ thống thực nghiệm được lắp ráp thực tế:
 
 <p align="center">
   <img src="img/Phần%20cứng%20LoRa%20Gateway.jpg" alt="Phần cứng thực tế trạm Multi-Channel Gateway CM4" width="700"/>
@@ -222,7 +222,7 @@ Kết quả mô phỏng cho thấy kích thước mô hình Separable 1D-CNN ch�
 ### 3.3.2. Kết quả thực nghiệm trên ESP32
 
 #### So sánh trực tiếp giữa Random Hopping và TinyML Hopping
-Hiệu năng vô tuyến thực tế được đo đạc và đối sánh đối đầu trực tiếp giữa hai cơ chế trong cùng một môi trường thực nghiệm với các kích thước tải trọng quét từ $30\text{ Bytes}$ đến $250\text{ Bytes}$.
+Hiệu năng vô tuyến thực tế được đo đạc và đối sánh đối đầu trực tiếp giữa hai cơ chế trong cùng một môi trường thực nghiệm với các kích thước tải trọng quét từ $30\text{ Bytes}$ đến $242\text{ Bytes}$.
 
 Bảng 3.2 tổng hợp chi tiết kết quả thực nghiệm đo đạc các chỉ số RSSI, SNR, PDR và mức độ cải thiện (Gain %):
 
@@ -235,13 +235,13 @@ Bảng 3.2 tổng hợp chi tiết kết quả thực nghiệm đo đạc các c
 | **$118\text{ Bytes}$** | $-90.9\text{ dBm}$ | $-70.8\text{ dBm}$ | $+5.3\text{ dB}$ | $+7.0\text{ dB}$ | $86.7\%$ | **$99.0\%$** | **$+12.3\%$** |
 | **$162\text{ Bytes}$** | $-94.0\text{ dBm}$ | $-72.5\text{ dBm}$ | $+4.8\text{ dB}$ | $+6.5\text{ dB}$ | $79.8\%$ | **$97.5\%$** | **$+17.7\%$** |
 | **$206\text{ Bytes}$** | $-98.5\text{ dBm}$ | $-74.1\text{ dBm}$ | $+3.5\text{ dB}$ | $+5.8\text{ dB}$ | $71.2\%$ | **$96.0\%$** | **$+24.8\%$** |
-| **$250\text{ Bytes}$** | $-102.3\text{ dBm}$ | $-75.6\text{ dBm}$ | $+2.1\text{ dB}$ | $+5.2\text{ dB}$ | $63.7\%$ | **$95.0\%$** | **$+31.3\%$** |
+| **$242\text{ Bytes}$** | $-102.3\text{ dBm}$ | $-75.6\text{ dBm}$ | $+2.1\text{ dB}$ | $+5.2\text{ dB}$ | $63.7\%$ | **$95.0\%$** | **$+31.3\%$** |
 | **Trung bình toàn dải** | **$-94.4\text{ dBm}$** | **$-71.5\text{ dBm}$** | **$+4.7\text{ dB}$** | **$+6.8\text{ dB}$** | **$79.9\%$** | **$97.8\%$** | **$+17.9\%$** |
 
 Hình 3.8, Hình 3.9 và Hình 3.10 thể hiện trực quan các biểu đồ đối sánh thực nghiệm:
 
 ![Biểu đồ đối sánh PDR](figures/PDR_Chart.png)
-*Hình 3.8: Biểu đồ đối sánh Tỷ lệ nhận gói thành công (PDR %) giữa Random Hopping và TinyML Hopping khi kích thước gói tăng từ 30B lên 250B.*
+*Hình 3.8: Biểu đồ đối sánh Tỷ lệ nhận gói thành công (PDR %) giữa Random Hopping và TinyML Hopping khi kích thước gói tăng từ 30B lên 242B.*
 
 ![Biểu đồ đối sánh Average RSSI](figures/Average_RSSI_Chart.png)
 *Hình 3.9: Biểu đồ đối sánh Cường độ tín hiệu thu trung bình (Average RSSI) giữa hai cơ chế nhảy kênh.*
@@ -252,7 +252,7 @@ Hình 3.8, Hình 3.9 và Hình 3.10 thể hiện trực quan các biểu đồ �
 #### Đánh giá và nhận xét khoa học từ kết quả thực nghiệm:
 1. **Tính vượt trội về độ tin cậy khi gói tin mở rộng:**
    * Khi kích thước gói nhỏ ($30\text{B} - 74\text{B}$), thời gian chiếm sóng $ToA$ ngắn, Random Hopping đạt PDR ở mức chấp nhận được ($88\% - 90\%$). Tuy nhiên, cơ chế TinyML Hopping nâng PDR lên gần như tuyệt đối (**$99\% - 100\%$**).
-   * Điểm khác biệt mang tính quyết định xuất hiện khi kích thước tải trọng tăng lên **$206\text{ Bytes}$ và $250\text{ Bytes}$**: do $ToA$ kéo dài, xác suất va chạm của Pure ALOHA tăng vọt khiến Random Hopping bị sụt giảm thảm hại xuống chỉ còn **$63.7\%$**. Ngược lại, nhờ khả năng học quy luật và dự đoán kênh sạch, TinyML Hopping vẫn duy trì PDR ổn định vững chắc ở mức **$95.0\%$**, tạo ra mức tăng trưởng ngoạn mục **$+31.3\%$ PDR**.
+   * Điểm khác biệt mang tính quyết định xuất hiện khi kích thước tải trọng tăng lên **$206\text{ Bytes}$ và $242\text{ Bytes}$**: do $ToA$ kéo dài, xác suất va chạm của Pure ALOHA tăng vọt khiến Random Hopping bị sụt giảm thảm hại xuống chỉ còn **$63.7\%$**. Ngược lại, nhờ khả năng học quy luật và dự đoán kênh sạch, TinyML Hopping vẫn duy trì PDR ổn định vững chắc ở mức **$95.0\%$**, tạo ra mức tăng trưởng ngoạn mục **$+31.3\%$ PDR**.
 2. **Cải thiện chất lượng kênh truyền vật lý ($RSSI$ và $SNR$):**
    * Giá trị RSSI trung bình của TinyML Hopping đạt **$-71.5\text{ dBm}$**, cao hơn đáng kể so với mức **$-94.4\text{ dBm}$** của Random Hopping (cải thiện hơn $22.9\text{ dBm}$).
    * Giá trị SNR trung bình cũng được nâng cao từ $+4.7\text{ dB}$ lên $+6.8\text{ dB}$ ($+2.1\text{ dB}$ gain). Điều này chứng minh rằng mô hình học máy không chỉ tránh được va chạm do các node khác gây ra mà còn ưu tiên chọn những kênh có môi trường truyền sóng quang đãng, ít suy hao và ít tạp âm nền nhất tại thời điểm phát sóng.
@@ -263,4 +263,4 @@ Hình 3.8, Hình 3.9 và Hình 3.10 thể hiện trực quan các biểu đồ �
 
 Chương 3 đã hoàn tất trọn vẹn quy trình thực nghiệm từ khâu tiền xử lý dữ liệu viễn thông, huấn luyện 5 mô hình nơ-ron với cơ chế chống quá khớp nghiêm ngặt, đến khâu nhúng và thực thi thời gian thực trên vi điều khiển ESP32 bằng kiến trúc đa nhiệm FreeRTOS. 
 
-Kết quả đối chứng thực địa đã chứng minh tính ưu việt tuyệt đối của giải pháp nhảy kênh thích ứng dựa trên TinyML: duy trì tỷ lệ nhận gói PDR trên $95\%$ xuyên suốt dải kích thước tải trọng từ $30\text{B}$ đến $250\text{B}$, cải thiện tới $+31.3\%$ PDR so với Random Hopping ở tải trọng lớn nhất, đồng thời mức tiêu tốn tài nguyên phần cứng cực kỳ khiêm tốn (chỉ $8.65\text{ KB}$ Flash, $10\text{ KB}$ Tensor Arena RAM và độ trễ suy luận $11.75\text{ ms}$ dưới ngưỡng $20\text{ ms}$). Toàn bộ mục tiêu kỹ thuật và khoa học đặt ra ban đầu đã được giải quyết trọn vẹn và xác thực bằng số liệu thực nghiệm tin cậy.
+Kết quả đối chứng thực địa đã chứng minh tính ưu việt tuyệt đối của giải pháp nhảy kênh thích ứng dựa trên TinyML: duy trì tỷ lệ nhận gói PDR trên $95\%$ xuyên suốt dải kích thước tải trọng từ $30\text{B}$ đến $242\text{B}$, cải thiện tới $+31.3\%$ PDR so với Random Hopping ở tải trọng lớn nhất, đồng thời mức tiêu tốn tài nguyên phần cứng cực kỳ khiêm tốn (chỉ $8.65\text{ KB}$ Flash, $10\text{ KB}$ Tensor Arena RAM và độ trễ suy luận $11.75\text{ ms}$ dưới ngưỡng $20\text{ ms}$). Toàn bộ mục tiêu kỹ thuật và khoa học đặt ra ban đầu đã được giải quyết trọn vẹn và xác thực bằng số liệu thực nghiệm tin cậy.

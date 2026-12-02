@@ -75,7 +75,7 @@ def plot_charts(df):
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(0, 13.5)
     ax.legend(fontsize=9.5, loc='upper right', framealpha=0.95)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.grid(False)
 
     for bar in b_rnd:
         yval = bar.get_height()
@@ -104,7 +104,7 @@ def plot_charts(df):
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(-125, -10)
     ax.legend(fontsize=9.5, loc='lower left', framealpha=0.95)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.grid(False)
 
     for bar in b_rnd:
         yval = bar.get_height()
@@ -133,7 +133,7 @@ def plot_charts(df):
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(0, 130)
     ax.legend(fontsize=9.5, loc='upper left', framealpha=0.95)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
+    ax.grid(False)
 
     for bar in b_rnd:
         yval = bar.get_height()
@@ -163,7 +163,7 @@ def plot_charts(df):
     axes[0].set_xticklabels(sizes, fontsize=9.5)
     axes[0].set_ylim(-125, -10)
     axes[0].legend(loc='lower left', fontsize=9.5, framealpha=0.95)
-    axes[0].grid(axis='y', linestyle='--', alpha=0.5)
+    axes[0].grid(False)
     for bar in b_r0:
         yval = bar.get_height()
         axes[0].text(bar.get_x() + bar.get_width() / 2.0, yval - 2.2, f"{yval:.1f}", ha='center', va='top', fontsize=8)
@@ -181,7 +181,7 @@ def plot_charts(df):
     axes[1].set_xticklabels(sizes, fontsize=9.5)
     axes[1].set_ylim(0, 13.5)
     axes[1].legend(loc='upper right', fontsize=9.5, framealpha=0.95)
-    axes[1].grid(axis='y', linestyle='--', alpha=0.5)
+    axes[1].grid(False)
     for bar in b_m1:
         yval = bar.get_height()
         axes[1].text(bar.get_x() + bar.get_width() / 2.0, yval + 0.15, f"{yval:.1f}", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
@@ -196,7 +196,7 @@ def plot_charts(df):
     axes[2].set_xticklabels(sizes, fontsize=9.5)
     axes[2].set_ylim(0, 130)
     axes[2].legend(loc='upper left', fontsize=9.5, framealpha=0.95)
-    axes[2].grid(axis='y', linestyle='--', alpha=0.5)
+    axes[2].grid(False)
     for bar in b_m2:
         yval = bar.get_height()
         axes[2].text(bar.get_x() + bar.get_width() / 2.0, yval + 1.5, f"{yval:.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')

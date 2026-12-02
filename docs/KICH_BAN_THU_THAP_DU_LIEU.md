@@ -10,7 +10,7 @@ Trong hệ thống **LoRa TinyML Channel Hopping**, thiết bị đầu cuối (
 
 Để mô hình học được chính xác quy luật suy hao, tương quan thời gian và hiện tượng va chạm kênh truyền, bộ dữ liệu thực tế cần phản ánh đầy đủ:
 
-1. **Đặc tính truyền sóng đơn Node (Single-Node Transmission)**: Đo lường mức suy hao tự nhiên (Path Loss), biến thiên RSSI/SNR theo 6 mức kích thước gói tin (30B đến 250B) trên từng kênh tần số khi không có xung đột.
+1. **Đặc tính truyền sóng đơn Node (Single-Node Transmission)**: Đo lường mức suy hao tự nhiên (Path Loss), biến thiên RSSI/SNR theo 6 mức kích thước gói tin (30B đến 242B) trên từng kênh tần số khi không có xung đột.
 2. **Va chạm kênh mức độ trung bình (Two-Node Collision)**: Hai Node cùng phát đồng thời trên cùng một kênh tần số, gây hiện tượng va chạm sóng (Packet Collision), dẫn đến rớt gói hoặc suy giảm SNR nghiêm trọng.
 3. **Nghẽn kênh mức độ cao (Three-Node Congestion)**: Cả 3 Node cùng phát trên cùng một kênh tần số, mô phỏng môi trường mật độ cao khiến tỷ lệ nhận gói (PDR) giảm mạnh.
 
@@ -46,7 +46,7 @@ Hệ thống sử dụng 3 kênh tần số độc lập với khoảng cách b�
 
 Mỗi kịch bản thu thập được thực hiện theo chu trình chuẩn hóa:
 
-- **6 mức kích thước payload đại diện**: `30, 74, 118, 162, 206, 250 Bytes`.
+- **6 mức kích thước payload đại diện**: `30, 74, 118, 162, 206, 242 Bytes`.
 - **100 gói tin cho mỗi mức kích thước** (Packet ID đánh số tuần tự từ `0` đến `99`).
 - **Tổng số gói phát trong một kịch bản**: $6 \text{ mức} \times 100 \text{ gói} = \mathbf{600 \text{ gói tin/Node}}$.
 - **Khoảng thời gian nghỉ giữa 2 lần phát (Inter-Packet Interval)**:
@@ -151,7 +151,7 @@ sequenceDiagram
     Web->>GW: Gửi trigger START
     GW->>EN: Downlink RF: START:A_B (hoặc ALL)
     EN->>EN: Chuyển trạng thái: TRANSMITTING
-    loop Phát 600 gói tin (30B -> 250B)
+    loop Phát 600 gói tin (30B -> 242B)
         EN->>GW: Uplink gói tin [Node|ID|Size|Payload]
         GW->>GW: Ghi vào logs/<TÊN>.txt & csv/<TÊN>.csv
         GW-->>Web: Cập nhật Console & RSSI/SNR thời gian thực

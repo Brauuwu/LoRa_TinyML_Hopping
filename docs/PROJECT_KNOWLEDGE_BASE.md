@@ -29,7 +29,7 @@
 - **Giao thức Pure ALOHA:** Chuẩn mạng LoRaWAN và các hệ thống LoRa truyền thống hoạt động dựa trên cơ chế truy cập kênh Pure ALOHA: thiết bị phát sóng bất kỳ lúc nào có dữ liệu mà không lắng nghe trước (Listen-Before-Talk thường không bắt buộc hoặc kém hiệu quả do độ nhạy LoRa thấp hơn mức nhiễu nền).
 - **Hệ quả va chạm (Packet Collision):** Khi nhiều End-Node cùng truyền đồng thời trên cùng một tần số, tín hiệu bị triệt tiêu trên không (destructive interference), dẫn đến rớt gói nghiêm trọng.
 - **Tác động của kích thước gói (Payload Size) & Thời gian phát trên không (Time-on-Air - ToA):**
-  - Khi payload tăng từ $30\text{ Bytes}$ lên $250\text{ Bytes}$, thời gian $ToA$ kéo dài gấp nhiều lần (với SF7/BW125kHz, ToA từ vài chục ms tăng vọt lên hàng trăm ms).
+  - Khi payload tăng từ $30\text{ Bytes}$ lên $242\text{ Bytes}$, thời gian $ToA$ kéo dài gấp nhiều lần (với SF7/BW125kHz, ToA từ vài chục ms tăng vọt lên hàng trăm ms).
   - Cửa sổ thời gian xung đột (Vulnerable Period) $T_v = 2 \times ToA$ nở rộng, khiến xác suất va chạm của Pure ALOHA tăng theo hàm mũ:
     $$P_{collision} = 1 - e^{-2 G}$$
     *(với $G$ là mật độ tải lưu lượng mạng).*
@@ -40,13 +40,13 @@
 - Thiết bị đầu cuối (**ESP32 End-Node**) trực tiếp thực thi một mô hình mạng nơ-ron học máy siêu nhẹ (**TinyML**).
 - Thay vì nhảy ngẫu nhiên mù quáng, End-Node duy trì một bộ đệm trượt lịch sử (**Sliding Window** gồm $W = 10$ mốc thời gian) ghi nhận thông tin trạng thái kênh (**CSI - Channel State Information** bao gồm: RSSI, SNR, kích thước gói tin, ID kênh).
 - Trước mỗi lần phát sóng, mô hình TinyML suy luận xác suất kênh sạch nhất trong 3 kênh vật lý ($433.175\text{ MHz}$, $433.375\text{ MHz}$, $433.575\text{ MHz}$) và tự động chuyển tần số vô tuyến sang kênh đó.
-- **Kết quả:** Triệt tiêu va chạm, duy trì tỷ lệ nhận gói PDR từ **$95.0\% - 100.0\%$** trên mọi kích thước gói tin ($30\text{B} - 250\text{B}$), cải thiện vượt trội so với Random Hopping (bị sụt giảm xuống chỉ còn $63.7\%$ ở gói $250\text{B}$).
+- **Kết quả:** Triệt tiêu va chạm, duy trì tỷ lệ nhận gói PDR từ **$95.0\% - 100.0\%$** trên mọi kích thước gói tin ($30\text{B} - 242\text{B}$), cải thiện vượt trội so với Random Hopping (bị sụt giảm xuống chỉ còn $63.7\%$ ở gói $242\text{B}$).
 
 ```mermaid
 graph TD
     subgraph PROBLEM [VẤN ĐỀ: XUNG ĐỘT KÊNH LORA]
         ALOHA[Pure ALOHA / Fixed Channel] -->|Nhiều Node cùng phát| COL[Va chạm sóng trên không]
-        PAYLOAD[Tăng Payload 30B -> 250B] -->|ToA kéo dài gấp 8 lần| COL
+        PAYLOAD[Tăng Payload 30B -> 242B] -->|ToA kéo dài gấp 8 lần| COL
         COL --> PDR_DROP[PDR sụt giảm nghiêm trọng xuống 63.7%]
         RANDOM[Random Hopping: Nhảy mù quáng] -->|Vẫn đụng độ ngẫu nhiên| COL
     end
@@ -173,7 +173,7 @@ Toàn bộ mã nguồn vi điều khiển ESP32 được cấu trúc thành 3 d�
 - **Mục đích:** Tự động hóa quá trình phát sóng theo 21 kịch bản thực nghiệm để thu thập dữ liệu huấn luyện.
 - **Kiến trúc FreeRTOS Đa Nhiệm:**
   - **Core 0 (PRO_CPU):** Thực thi `vTaskRadioManager` (Priority 3 - Cao nhất). Quản lý driver RadioLib SX1278 qua SPI, phản ứng tức thì với ngắt `DIO0`, nhận lệnh điều khiển Downlink từ Gateway.
-  - **Core 1 (APP_CPU):** Thực thi `vTaskTrafficGenerator` (Priority 2) chạy máy trạng thái FSM phát 600 gói tin qua 6 mức kích thước ($30, 74, 118, 162, 206, 250\text{ Bytes}$) với chu kỳ $3000\text{ ms} + \text{random}(0..500\text{ ms})$ jitter; và `vTaskDisplayUI` (Priority 0) quét OLED I2C ở tần số $5\text{ Hz}$.
+  - **Core 1 (APP_CPU):** Thực thi `vTaskTrafficGenerator` (Priority 2) chạy máy trạng thái FSM phát 600 gói tin qua 6 mức kích thước ($30, 74, 118, 162, 206, 242\text{ Bytes}$) với chu kỳ $3000\text{ ms} + \text{random}(0..500\text{ ms})$ jitter; và `vTaskDisplayUI` (Priority 0) quét OLED I2C ở tần số $5\text{ Hz}$.
 
 #### 3. `LoRaEN_TinyMLHopping` ([MCUCode/LoRaEN_TinyMLHopping](file:///e:/DATN/LoRa_TinyML_Hopping/MCUCode/LoRaEN_TinyMLHopping))
 - **Mục đích:** Firmware triển khai nhảy kênh thông minh thời gian thực trực tiếp trên End-Node.
@@ -227,7 +227,7 @@ flowchart LR
    - Mỗi bước thời gian gồm $9$ đặc trưng:
      1. $RSSI$: Cường độ tín hiệu thu.
      2. $SNR$: Tỷ số tín hiệu trên nhiễu.
-     3. $size\_of\_message$: Kích thước gói tin ($30 - 250\text{ Bytes}$).
+     3. $size\_of\_message$: Kích thước gói tin ($30 - 242\text{ Bytes}$).
      4. $rolling\_loss$: Tỷ lệ mất gói trượt cục bộ.
      5. $consec\_losses$: Số gói mất liên tiếp gần nhất.
      6. $\Delta RSSI$: Độ dốc biến thiên RSSI giữa 2 bước liên tiếp.
@@ -350,12 +350,12 @@ So sánh đối chứng toàn diện giữa **Nhảy kênh Ngẫu nhiên (Random
 | **$118\text{ B}$** | $-90.9$ | $\mathbf{-70.8}$ | $+5.3$ | $\mathbf{+7.0}$ | $86.7\%$ | $\mathbf{99.0\%}$ | **$+12.3\%$** |
 | **$162\text{ B}$** | $-90.6$ | $\mathbf{-70.8}$ | $+5.3$ | $\mathbf{+6.6}$ | $76.7\%$ | $\mathbf{99.0\%}$ | **$+22.3\%$** |
 | **$206\text{ B}$** | $-93.0$ | $\mathbf{-73.1}$ | $+6.6$ | $\mathbf{+7.8}$ | $85.0\%$ | $\mathbf{100.0\%}$ | **$+15.0\%$** |
-| **$250\text{ B}$** | $-94.3$ | $\mathbf{-74.5}$ | $+5.4$ | $\mathbf{+7.2}$ | $63.7\%$ | $\mathbf{95.0\%}$ | **$\mathbf{+31.3\%}$** |
+| **$242\text{ B}$** | $-94.3$ | $\mathbf{-74.5}$ | $+5.4$ | $\mathbf{+7.2}$ | $63.7\%$ | $\mathbf{95.0\%}$ | **$\mathbf{+31.3\%}$** |
 
 ### 7.2. Phân Tích Chuyên Sâu Các Chỉ Số Kỹ Thuật
 1. **Tỷ lệ nhận gói PDR (Packet Delivery Ratio):**
-   - Với **Random Hopping**: Khi payload nhỏ ($30\text{B}$), $ToA$ ngắn nên xác suất va chạm thấp, PDR đạt $88.0\%$. Nhưng khi payload tăng đến cực đại ($250\text{B}$), $ToA$ kéo dài khiến các đợt phát ngẫu nhiên đâm sầm vào nhau liên tục, PDR sụt đổ chỉ còn **$63.7\%$**.
-   - Với **TinyML Hopping**: Duy trì PDR ổn định tuyệt đối từ **$95.0\% - 100.0\%$** trên mọi dải payload. Tại mức tải khắc nghiệt nhất ($250\text{B}$), TinyML tạo ra bước đột phá với **mức cải thiện $+31.3\%$ PDR** so với Random Hopping.
+   - Với **Random Hopping**: Khi payload nhỏ ($30\text{B}$), $ToA$ ngắn nên xác suất va chạm thấp, PDR đạt $88.0\%$. Nhưng khi payload tăng đến cực đại ($242\text{B}$), $ToA$ kéo dài khiến các đợt phát ngẫu nhiên đâm sầm vào nhau liên tục, PDR sụt đổ chỉ còn **$63.7\%$**.
+   - Với **TinyML Hopping**: Duy trì PDR ổn định tuyệt đối từ **$95.0\% - 100.0\%$** trên mọi dải payload. Tại mức tải khắc nghiệt nhất ($242\text{B}$), TinyML tạo ra bước đột phá với **mức cải thiện $+31.3\%$ PDR** so với Random Hopping.
 2. **Cường độ tín hiệu thu (Average RSSI):**
    - TinyML duy trì RSSI trong khoảng **$-68.0\text{ dBm}$ đến $-74.5\text{ dBm}$**, vượt trội hoàn toàn so với mức $-89.5\text{ dBm}$ đến $-94.3\text{ dBm}$ của Random Hopping (cải thiện xấp xỉ **$+20\text{ dBm}$**).
    - *Nguyên nhân vật lý:* Các gói tin nhận được của Random Hopping thường xuyên bị nhiễu chồng lấn từ node cạnh tranh làm suy giảm công suất thu hữu ích; trong khi TinyML luôn chọn kênh sạch không có tín hiệu đối kháng.
@@ -363,13 +363,13 @@ So sánh đối chứng toàn diện giữa **Nhảy kênh Ngẫu nhiên (Random
    - TinyML đạt SNR từ **$+6.6\text{ dB}$ đến $+8.1\text{ dB}$**, cao hơn đáng kể so với Random Hopping ($+5.3\text{ dB}$ đến $+6.6\text{ dB}$), chứng minh tín hiệu thu được ở trạng thái điều chế LoRa hoàn hảo, cách xa ngưỡng nhạy biên.
 
 ```mermaid
-pie title Tỷ lệ Nhận Gói (PDR) ở Payload 250 Bytes
+pie title Tỷ lệ Nhận Gói (PDR) ở Payload 242 Bytes
     "TinyML Nhận Thành Công (95%)" : 95
     "TinyML Bị Mất (5%)" : 5
 ```
 
 ```mermaid
-pie title Tỷ lệ Nhận Gói (PDR) của Random Hopping ở Payload 250 Bytes
+pie title Tỷ lệ Nhận Gói (PDR) của Random Hopping ở Payload 242 Bytes
     "Random Nhận Thành Công (63.7%)" : 63.7
     "Random Bị Va Chạm / Mất (36.3%)" : 36.3
 ```

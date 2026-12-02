@@ -281,7 +281,7 @@ def main():
         axes[0, 1].set_xticklabels(sizes, fontsize=9.5)
         axes[0, 1].set_ylim(0.0, 1.15)
         axes[0, 1].legend(loc='lower left', fontsize=9.5, framealpha=0.9)
-        axes[0, 1].grid(True, linestyle='--', alpha=0.5)
+        axes[0, 1].grid(False)
 
         # (c) RSSI
         w = 0.25
@@ -295,7 +295,7 @@ def main():
         axes[1, 0].set_xticklabels(sizes, fontsize=9.5)
         axes[1, 0].set_ylim(-110, -10)
         axes[1, 0].legend(loc='lower left', fontsize=9.5, framealpha=0.9)
-        axes[1, 0].grid(axis='y', linestyle='--', alpha=0.5)
+        axes[1, 0].grid(False)
 
         # (d) SNR
         axes[1, 1].bar(x - w, sim_df['SNR_Random'], w, label='Random', color='#d62728')
@@ -308,7 +308,7 @@ def main():
         axes[1, 1].set_xticklabels(sizes, fontsize=9.5)
         axes[1, 1].set_ylim(0, 13)
         axes[1, 1].legend(loc='upper right', fontsize=9.5, framealpha=0.9)
-        axes[1, 1].grid(axis='y', linestyle='--', alpha=0.5)
+        axes[1, 1].grid(False)
 
     plt.tight_layout()
     eval_fig = os.path.join(OUT_DIR, "best_model_evaluation.png")

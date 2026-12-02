@@ -69,21 +69,10 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
     mean_val = df[col].mean()
     max_val = df[col].max()
 
-    ax.axvline(mean_val, color="#222222", linestyle=":", linewidth=1.4, alpha=0.85)
-    ax.text(
-        mean_val,
-        ax.get_ylim()[1] * 0.94,
-        f" Mean: {mean_val:.1f}",
-        color="#222222",
-        fontsize=9.5,
-        fontweight="bold",
-        va="top",
-    )
-
-    ax.set_title(title, fontsize=13.5, fontweight="bold", pad=12)
-    ax.set_xlabel(xlabel, fontsize=11.5, fontweight="bold")
-    ax.set_ylabel("Density", fontsize=11.5, fontweight="bold")
-    ax.grid(True, linestyle="--", alpha=0.45)
+    ax.set_title(title, fontsize=15.5, fontweight="bold", pad=12)
+    ax.set_xlabel(xlabel, fontsize=13.5, fontweight="bold")
+    ax.set_ylabel("Density", fontsize=13.5, fontweight="bold")
+    ax.grid(False)
 
     # Stats box
     stats_text = (
@@ -97,7 +86,7 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
         0.96,
         stats_text,
         transform=ax.transAxes,
-        fontsize=9.5,
+        fontsize=11.5,
         va="top",
         bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92),
     )

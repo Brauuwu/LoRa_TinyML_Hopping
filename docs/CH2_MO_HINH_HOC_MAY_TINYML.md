@@ -65,7 +65,7 @@ graph LR
 3. **Ràng buộc về tính tự chủ và tiết kiệm năng lượng (Energy & Autonomy):**
    * Quá trình suy luận phải diễn ra hoàn toàn cục bộ trên End-Node mà không cần gửi bản tin yêu cầu hỗ trợ tính toán lên Gateway (Offloading), triệt tiêu hoàn toàn năng lượng vô tuyến dư thừa.
 4. **Ràng buộc về độ tin cậy và phân phối gói tin (Reliability & PDR):**
-   * Hệ thống phải duy trì tỷ lệ nhận gói thành công **$\text{PDR} \ge 95\%$** xuyên suốt mọi kích thước tải trọng từ $30\text{ Bytes}$ đến $250\text{ Bytes}$, vượt trội rõ rệt so với cơ chế nhảy kênh ngẫu nhiên (Random Hopping).
+   * Hệ thống phải duy trì tỷ lệ nhận gói thành công **$\text{PDR} \ge 95\%$** xuyên suốt mọi kích thước tải trọng từ $30\text{ Bytes}$ đến $242\text{ Bytes}$, vượt trội rõ rệt so với cơ chế nhảy kênh ngẫu nhiên (Random Hopping).
 
 ---
 
@@ -73,7 +73,7 @@ graph LR
 
 ### 2.2.1. Sơ đồ khối hệ thống
 
-Hệ thống thực nghiệm được thiết kế theo kiến trúc phân tán gồm 3 End-Nodes độc lập và 1 trạm Gateway tập trung đa kênh, được minh họa chi tiết trong sơ đồ khối Hình 2.1:
+Hệ thống thực nghiệm được thiết kế theo kiến trúc phân tán gồm 3 End-Nodes độc lập và 1 trạm Gateway tập trung đa kênh, được trình bày chi tiết trong sơ đồ khối Hình 2.1:
 
 ```mermaid
 graph TB
@@ -156,7 +156,7 @@ Mỗi thiết bị phát đầu cuối (End-Node) bao gồm:
 
 Kiến trúc này cho phép Gateway bắt trọn $100\%$ các gói tin phát ra từ cả 3 node bất kể chúng phát trên cùng một kênh hay phân tán trên 3 kênh khác nhau, tạo tiền đề để ghi nhận chính xác dữ liệu thực nghiệm.
 
-Hình 2.2 và Hình 2.3 minh họa phần cứng thực tế của trạm Gateway đa kênh và toàn bộ hệ thống thực nghiệm được chế tạo:
+Hình 2.2 và Hình 2.3 trình bày phần cứng thực tế của trạm Gateway đa kênh và toàn bộ hệ thống thực nghiệm được chế tạo:
 
 <p align="center">
   <img src="img/Phần%20cứng%20LoRa%20Gateway.jpg" alt="Phần cứng thực tế trạm Multi-Channel Gateway CM4" width="720"/>
@@ -181,9 +181,9 @@ Hình 2.2 và Hình 2.3 minh họa phần cứng thực tế của trạm Gatewa
 | `Node_ID`        | $1\text{ Byte}$ |   `uint8_t`   | Định danh trạm phát (`0x41`='A', `0x42`='B', `0x43`='C')                                       |
 | `Packet_ID`      | $2\text{ Bytes}$ |  `uint16_t`  | Số thứ tự gói tin tăng dần tuần tự ($0 - 65,535$)                                              |
 | `Current_CH`     | $1\text{ Byte}$ |   `uint8_t`   | Kênh tần số mà node đang sử dụng để phát ($0, 1, 2$)                                         |
-| `Payload_Size`   | $1\text{ Byte}$ |   `uint8_t`   | Kích thước tải trọng gói tin đang phát ($30 - 250\text{ Bytes}$)                               |
+| `Payload_Size`   | $1\text{ Byte}$ |   `uint8_t`   | Kích thước tải trọng gói tin đang phát ($30 - 242\text{ Bytes}$)                               |
 | `Timestamp`      | $4\text{ Bytes}$ |  `uint32_t`  | Mốc thời gian hệ thống tính bằng mili-giây từ khi khởi động                                   |
-| `Dummy_Data`     |    Biến thiên    |  `uint8_t[]`  | Mảng dữ liệu đệm mở rộng gói tin đạt kích thước thử nghiệm ($30\text{B} - 250\text{B}$) |
+| `Dummy_Data`     |    Biến thiên    |  `uint8_t[]`  | Mảng dữ liệu đệm mở rộng gói tin đạt kích thước thử nghiệm ($30\text{B} - 242\text{B}$) |
 | `CRC`            | $2\text{ Bytes}$ |    Hardware    | Mã kiểm tra độ dư thừa tuần hoàn tầng vật lý của SX1278                                      |
 
 Khi một gói tin đến, Gateway giải mã các trường trong payload, đồng thời đọc thanh ghi phần cứng của SX1278 để lấy giá trị `RSSI_pkt` và `SNR_pkt`. Gateway ghi lại vào tệp log với 9 trường thông tin tiêu chuẩn:
@@ -201,7 +201,7 @@ Nhằm tạo ra tập dữ liệu phản ánh toàn diện các trạng thái v�
 * **Phân bổ không gian thực nghiệm:** 03 End-Nodes A, B, C được đặt tại 3 vị trí phân tán xung quanh Gateway ở các cự ly lần lượt $10\text{ m}$, $40\text{ m}$ và $60\text{ m}$ để khảo sát cả điều kiện truyền thẳng lẫn suy hao qua nhiều lớp vật cản NLOS.
 * **Kịch bản bước nhảy kích thước gói tin:** Kích thước gói tin được tăng dần tuần tự qua 6 nấc:
   $$
-  \text{Payload Steps} \in \{ 30\text{ Bytes}, 74\text{ Bytes}, 118\text{ Bytes}, 162\text{ Bytes}, 206\text{ Bytes}, 250\text{ Bytes} \}
+  \text{Payload Steps} \in \{ 30\text{ Bytes}, 74\text{ Bytes}, 118\text{ Bytes}, 162\text{ Bytes}, 206\text{ Bytes}, 242\text{ Bytes} \}
   $$
 * **Số lượng mẫu đo đạc:** Tại mỗi nấc kích thước tải trọng, mỗi node phát chính xác $1,200\text{ gói tin}$ với khoảng thời gian nghỉ giữa 2 lần phát (Inter-Packet Interval) là $1.5\text{ giây}$.
   * Tổng số gói tin mỗi node phát: $1,200 \times 6 = 7,200\text{ gói}$.
@@ -355,4 +355,4 @@ graph TD
 
 Chương 2 đã hoàn thành việc mô hình hóa toán học bài toán lựa chọn kênh truyền tối ưu dưới dạng bài toán phân loại chuỗi thời gian dựa trên thông tin trạng thái kênh (CSI). Đề tài đã thiết kế và hiện thực hóa thành công hệ thống phần cứng thực nghiệm gồm 03 End-Nodes ESP32 kết hợp màn hình OLED SSD1306 và trạm Gateway đa thu Zero-Blindness trên nền tảng Raspberry Pi CM4 tích hợp 3 module SX1278 độc lập.
 
-Đồng thời, chương 2 đã phân tích sâu sắc cấu trúc gói tin, quy trình thu thập $21,600\text{ mẫu dữ liệu}$ qua các nấc kích thước gói từ $30\text{B}$ đến $250\text{B}$, và đặt nền móng lý thuyết cho 5 kiến trúc mạng nơ-ron TinyML. Đây là cơ sở cốt lõi để tiến hành huấn luyện, tối ưu hóa và đánh giá thực nghiệm toàn diện trong Chương 3.
+Đồng thời, chương 2 đã phân tích sâu sắc cấu trúc gói tin, quy trình thu thập $21,600\text{ mẫu dữ liệu}$ qua các nấc kích thước gói từ $30\text{B}$ đến $242\text{B}$, và đặt nền móng lý thuyết cho 5 kiến trúc mạng nơ-ron TinyML. Đây là cơ sở cốt lõi để tiến hành huấn luyện, tối ưu hóa và đánh giá thực nghiệm toàn diện trong Chương 3.

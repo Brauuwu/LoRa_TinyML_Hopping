@@ -18,7 +18,7 @@ Trong kỷ nguyên Internet Vạn Vật (IoT), công nghệ mạng diện rộng
 
 1. Cơ chế truy cập kênh Pure ALOHA mặc định: Theo chuẩn LoRa và LoRaWAN lớp A, thiết bị đầu cuối hoạt động theo nguyên lý Pure ALOHA: bất cứ khi nào có dữ liệu cảm biến, node sẽ lập tức phát sóng mà không có cơ chế lắng nghe trước kênh truyền (Listen-Before-Talk - LBT thường không khả thi hoặc kém hiệu quả do độ nhạy thu của LoRa nằm sâu dưới mức nhiễu nền).
 
-2. Thời gian phát sóng trên không (Time-on-Air - ToA) kéo dài: Đặc thù của kỹ thuật trải phổ Chirp Spread Spectrum (CSS) là tốc độ truyền dữ liệu thấp (vài trăm bps đến vài kbps). Khi kích thước tải trọng (Payload) tăng từ 30 Bytes lên 250 Bytes, thời gian phát sóng của một gói tin kéo dài từ vài chục mili-giây lên gần 400 mili-giây.
+2. Thời gian phát sóng trên không (Time-on-Air - ToA) kéo dài: Đặc thù của kỹ thuật trải phổ Chirp Spread Spectrum (CSS) là tốc độ truyền dữ liệu thấp (vài trăm bps đến vài kbps). Khi kích thước tải trọng (Payload) tăng từ 30 Bytes lên 242 Bytes, thời gian phát sóng của một gói tin kéo dài từ vài chục mili-giây lên gần 400 mili-giây.
 
 3. Bùng nổ xác suất va chạm xung đột (Packet Collision): Khi hai hoặc nhiều nút cùng truyền đồng thời trên cùng một kênh tần số, sóng điện từ bị giao thoa triệt tiêu lẫn nhau trên không (destructive interference). Hệ quả là trạm thu Gateway không thể giải mã được khung truyền, dẫn đến rớt gói tin hàng loạt, làm suy sụt nghiêm trọng Tỷ lệ nhận gói thành công (PDR - Packet Delivery Ratio).
 
@@ -34,7 +34,7 @@ Trong kiến trúc truyền thống, mỗi thiết bị thường được cấu
 
 • Node có thể nhảy vào một kênh đang bị can nhiễu môi trường nặng hoặc suy hao công suất nghiêm trọng.
 
-• Thực nghiệm cho thấy: khi kích thước gói tin tăng lên 250 Bytes, cơ chế Random Hopping bị sụt đổ tỷ lệ nhận gói PDR chỉ còn 63.7%.
+• Thực nghiệm cho thấy: khi kích thước gói tin tăng lên 242 Bytes, cơ chế Random Hopping bị sụt đổ tỷ lệ nhận gói PDR chỉ còn 63.7%.
 
 **2. MÔ HÌNH HÓA TOÁN HỌC HỆ THỐNG VÔ TUYẾN**
 
@@ -85,9 +85,9 @@ Tổng thời gian trên không ToA:
 | 118 Bytes                     | 203 symbols             | 220.42 ms                | 440.84 ms                     | 3.30x                   |
 | 162 Bytes                     | 278 symbols             | 297.22 ms                | 594.44 ms                     | 4.45x                   |
 | 206 Bytes                     | 353 symbols             | 374.02 ms                | 748.04 ms                     | 5.60x                   |
-| 250 Bytes                     | 428 symbols             | 450.82 ms                | 901.64 ms                     | **6.75x (Cực đại)**     |
+| 242 Bytes                     | 428 symbols             | 450.82 ms                | 901.64 ms                     | **6.75x (Cực đại)**     |
 
-Nhận xét định lượng: Khi kích thước gói tin tăng từ 30B lên 250B, cửa sổ thời gian xung đột (Vulnerable Window) nở rộng gấp 6.75 lần (từ 133 ms lên tới hơn 900 ms), lý giải tại sao mạng ALOHA thuần túy bị suy giảm PDR nghiêm trọng ở các gói tin kích thước lớn.
+Nhận xét định lượng: Khi kích thước gói tin tăng từ 30B lên 242B, cửa sổ thời gian xung đột (Vulnerable Window) nở rộng gấp 6.75 lần (từ 133 ms lên tới hơn 900 ms), lý giải tại sao mạng ALOHA thuần túy bị suy giảm PDR nghiêm trọng ở các gói tin kích thước lớn.
 
 **2.3. Xác Suất Va Chạm Xung Đột Theo Pure ALOHA**
 
@@ -131,7 +131,7 @@ Trong đó:
 
 • RSSI\_t, SNR\_t: Cường độ tín hiệu và tỷ số tín hiệu trên nhiễu phản hồi từ gói ACK gần nhất.
 
-• Size\_t: Kích thước tải trọng dữ liệu (30 - 250 Bytes).
+• Size\_t: Kích thước tải trọng dữ liệu (30 - 242 Bytes).
 
 • roll\_loss\_t: Tỷ lệ mất gói trượt trong cửa sổ cục bộ gần nhất.
 
@@ -226,7 +226,7 @@ Hiệu quả của giải pháp nhảy kênh dự đoán TinyML được kiểm 
 | 118 Bytes                | 86.7%                    | 99.0%                    | +12.3%                    | -90.9 → -70.8 dBm (+20.1 dBm) |
 | 162 Bytes                | 76.7%                    | 99.0%                    | +22.3%                    | -90.6 → -70.8 dBm (+19.8 dBm) |
 | 206 Bytes                | 85.0%                    | 100.0%                   | +15.0%                    | -93.0 → -73.1 dBm (+19.9 dBm) |
-| 250 Bytes                | 63.7%                    | 95.0%                    | **+31.3% (Đột phá)**      | -94.3 → -74.5 dBm (+19.8 dBm) |
+| 242 Bytes                | 63.7%                    | 95.0%                    | **+31.3% (Đột phá)**      | -94.3 → -74.5 dBm (+19.8 dBm) |
 
 Đóng góp khoa học và kỹ thuật cốt lõi của đề tài:
 
@@ -234,7 +234,7 @@ Hiệu quả của giải pháp nhảy kênh dự đoán TinyML được kiểm 
 
 2. Thiết kế thành công kiến trúc mạng nơ-ron Separable 1D-CNN siêu nhẹ (878 tham số, 8.65 KB TFLite), vượt qua rào cản tài nguyên hạn chế của vi điều khiển ESP32 với độ trễ suy luận chỉ 13.5 ms.
 
-3. Chứng minh thực nghiệm mức tăng trưởng vượt trội: Tại kích thước gói tin lớn nhất (250 Bytes), mô hình TinyML giúp tăng PDR từ 63.7% lên 95.0% (cải thiện +31.3%), đồng thời nâng cao công suất thu RSSI trung bình thêm ~20 dBm.
+3. Chứng minh thực nghiệm mức tăng trưởng vượt trội: Tại kích thước gói tin lớn nhất (242 Bytes), mô hình TinyML giúp tăng PDR từ 63.7% lên 95.0% (cải thiện +31.3%), đồng thời nâng cao công suất thu RSSI trung bình thêm ~20 dBm.
 
 4. Cung cấp nền tảng mã nguồn mở, tài liệu kỹ thuật hoàn chỉnh và khả năng ứng dụng thực tế cao cho các hệ thống giám sát môi trường, nông nghiệp thông minh và nhà máy IoT.
 

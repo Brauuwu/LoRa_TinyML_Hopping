@@ -49,7 +49,7 @@ Toàn bộ các tham số dưới đây được cấu hình chính thức trong
 - Dữ liệu thu thập có sự chênh lệch đơn vị rất lớn:
   - `RSSI`: dải giá trị từ $-130\text{ dBm}$ đến $-30\text{ dBm}$ (số âm lớn).
   - `SNR`: dải giá trị từ $-15\text{ dB}$ đến $+12\text{ dB}$.
-  - `size_of_message`: $30, 74, 118, 162, 206, 250\text{ bytes}$.
+  - `size_of_message`: $30, 74, 118, 162, 206, 242\text{ bytes}$.
 - Nếu không chuẩn hóa, Gradient Descent sẽ bị chi phối bởi các giá trị có biên độ lớn (như RSSI hoặc kích thước byte), khiến trọng số cập nhật méo mó và khó hội tụ.
 - **Triển khai nhúng:** Bộ tham số trung bình (`SCALER_MEAN`) và phương sai (`SCALER_SCALE`) được trích xuất tự động và nhúng cứng thành mảng hằng số `const float` trong file header [[TinyML/models/model_separable_1d_cnn.h](file:///e:/DATN/LoRa_TinyML_Hopping/TinyML/models/model_separable_1d_cnn.h)], cho phép ESP32 chuẩn hóa dữ liệu thời gian thực chỉ với 1 phép trừ và 1 phép chia với độ phức tạp $O(1)$.
 
