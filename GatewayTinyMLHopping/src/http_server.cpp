@@ -245,7 +245,28 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 7. POST /api/node/ping - Kiểm tra trạng thái Online / Offline
+    // 7. POST /api/node/mode - Chuyển đổi chế độ Hopping (TINYML / RANDOM)
+    if (req.method == "POST" && (req.path == "/api/node/mode" || req.path == "/api/node/mode/")) {
+        std::string target = extractJsonField(req.body, "target");
+        if (target.empty()) target = extractJsonField(req.body, "node");
+        if (target.empty()) target = "ALL";
+        std::string mode = extractJsonField(req.body, "mode");
+        if (mode.empty()) mode = "TINYML";
+
+        std::string msg;
+        bool ok = false;
+        if (m_modeHandler) {
+            ok = m_modeHandler(target, mode, msg);
+        }
+        res.statusCode = ok ? 200 : 500;
+        res.contentType = "application/json; charset=utf-8";
+        res.body = "{\"success\": " + std::string(ok ? "true" : "false") +
+                   ", \"target\": \"" + target + "\", \"mode\": \"" + mode +
+                   "\", \"message\": \"" + msg + "\"}";
+        return res;
+    }
+
+    // 8. POST /api/node/ping - Kiểm tra trạng thái Online / Offline
     if (req.method == "POST" && (req.path == "/api/node/ping" || req.path == "/api/node/ping/")) {
         std::string target = extractJsonField(req.body, "target");
         if (target.empty()) target = "ALL";

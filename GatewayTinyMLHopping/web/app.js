@@ -233,6 +233,17 @@ function renderDashboard(data) {
       if (selectPayload && document.activeElement !== selectPayload && node.payload_size !== undefined) {
         selectPayload.value = String(node.payload_size || 0);
       }
+
+      const modeBadge = document.getElementById(`mode-badge-${id}`);
+      if (modeBadge && node.hopping_mode) {
+        const m = String(node.hopping_mode).toUpperCase();
+        modeBadge.className = (m === "TINYML") ? "payload-badge stable" : "payload-badge pending";
+        modeBadge.textContent = (m === "TINYML") ? "TinyML" : "Random";
+      }
+      const selectMode = document.getElementById(`select-mode-${id}`);
+      if (selectMode && document.activeElement !== selectMode && node.hopping_mode) {
+        selectMode.value = String(node.hopping_mode).toUpperCase();
+      }
     });
   }
 
@@ -595,6 +606,39 @@ async function applyPayloadConfig(node) {
       badge.className = "payload-badge";
       badge.textContent = "LỖI";
     }
+  }
+}
+
+async function applyModeConfig(node) {
+  const sel = document.getElementById(`select-mode-${node}`);
+  if (!sel) return;
+  await setHoppingMode(node, sel.value);
+}
+
+async function setHoppingMode(target, mode) {
+  const targets = (target === "ALL") ? ["A", "B", "C"] : [target];
+  targets.forEach((n) => {
+    const badge = document.getElementById(`mode-badge-${n}`);
+    if (badge) {
+      badge.className = "payload-badge pending";
+      badge.textContent = "ĐANG GỬI ⏳";
+    }
+  });
+
+  try {
+    const res = await fetch("/api/node/mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: target, mode: mode })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Đã gửi lệnh chuyển ${target} sang ${mode}...`, "info");
+    } else {
+      showToast(`Lỗi chuyển chế độ: ${data.message}`, "error");
+    }
+  } catch (err) {
+    showToast("Không thể gửi yêu cầu chuyển chế độ Hopping!", "error");
   }
 }
 

@@ -76,6 +76,12 @@
             <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
             Ping
           </button>
+          <button id="btn-mode-tinyml-all" class="btn btn-outline-cyan" onclick="setHoppingMode('ALL', 'TINYML')">
+            TinyML (ALL)
+          </button>
+          <button id="btn-mode-random-all" class="btn btn-ghost" onclick="setHoppingMode('ALL', 'RANDOM')">
+            Random (ALL)
+          </button>
         </div>
 
         <div class="session-box">
@@ -231,6 +237,20 @@
             </div>
           </div>
 
+          <div class="node-payload-box">
+            <div class="payload-header">
+              <span>Chế độ Hopping:</span>
+              <span class="payload-badge stable" id="mode-badge-A">TinyML</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-mode-A" class="form-select">
+                <option value="TINYML" selected>TinyML Hopping</option>
+                <option value="RANDOM">Random Hopping</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('A')">Đổi Mode</button>
+            </div>
+          </div>
+
           <div class="node-actions">
             <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('A', 'START')">▶ Phát A</button>
             <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('A', 'STOP')">⏹ Dừng A</button>
@@ -311,6 +331,20 @@
             </div>
           </div>
 
+          <div class="node-payload-box">
+            <div class="payload-header">
+              <span>Chế độ Hopping:</span>
+              <span class="payload-badge stable" id="mode-badge-B">TinyML</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-mode-B" class="form-select">
+                <option value="TINYML" selected>TinyML Hopping</option>
+                <option value="RANDOM">Random Hopping</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('B')">Đổi Mode</button>
+            </div>
+          </div>
+
           <div class="node-actions">
             <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('B', 'START')">▶ Phát B</button>
             <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('B', 'STOP')">⏹ Dừng B</button>
@@ -388,6 +422,20 @@
                 <option value="242">242 Bytes (Tier 6)</option>
               </select>
               <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('C')">Áp Dụng</button>
+            </div>
+          </div>
+
+          <div class="node-payload-box">
+            <div class="payload-header">
+              <span>Chế độ Hopping:</span>
+              <span class="payload-badge stable" id="mode-badge-C">TinyML</span>
+            </div>
+            <div class="payload-controls">
+              <select id="select-mode-C" class="form-select">
+                <option value="TINYML" selected>TinyML Hopping</option>
+                <option value="RANDOM">Random Hopping</option>
+              </select>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('C')">Đổi Mode</button>
             </div>
           </div>
 

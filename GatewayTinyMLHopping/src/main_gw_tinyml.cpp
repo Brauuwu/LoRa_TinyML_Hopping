@@ -24,7 +24,6 @@
 #include <sys/time.h>
 #include <sys/stat.h>
 #include <pthread.h>
-#include <cmath>
 
 #include <iostream>
 #include <thread>
@@ -82,6 +81,7 @@ struct NodeStateInfo {
     double pendingFreq;       // Tần số đang chờ xác nhận cấu hình OTA
     uint8_t payloadSize;      // Kích thước payload hiện tại (0 = Auto 30-242B)
     uint32_t lastFcnt;        // Frame Counter (FCnt) LoRaWAN gần nhất
+    std::string hoppingMode = "TINYML"; // "TINYML" hoặc "RANDOM"
 };
 
 // ── Cấu trúc sự kiện hiển thị trên Web Console ──────────────────────────────
@@ -432,6 +432,22 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
         return;
     }
 
+    // 7. Bản tin xác nhận chuyển đổi chế độ Hopping (CTRL:ACK:MODE:<node>:<TINYML|RANDOM>)
+    if (text.find("CTRL:ACK:MODE:") == 0 && text.length() >= 17) {
+        char nodeId = text[14];
+        std::string modeVal = text.substr(16);
+        int idx = nodeId - 'A';
+        if (idx >= 0 && idx < 3) {
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            g_nodes[idx].online = true;
+            g_nodes[idx].lastSeen = time(NULL);
+            g_nodes[idx].hoppingMode = modeVal;
+        }
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " xác nhận chuyển chế độ -> " + modeVal, nodeId, freq, rssi, snr);
+        printf("\n[MODE ACK] >>> Node [%c] đã chuyển sang chế độ: %s <<<\n\n", nodeId, modeVal.c_str());
+        return;
+    }
+
     // Các bản tin điều khiển khác
     addEventLog(timeStr, "CTRL", text, '?', freq, rssi, snr);
 }
@@ -730,7 +746,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
 
             // 2. Ghi trực tiếp vào file CSV
             if (csvFile) {
-                fprintf(csvFile, "%s,%c,%u,%u,%d,%.1f,%.3f\n",
+                fprintf(csvFile, "%s,%c,%u,%u,%d,%.2f,%.3f\n",
                         pkt.timestamp, pkt.sourceNode, pkt.packetId,
                         pkt.payloadSize, pkt.rssi, pkt.snr, pkt.frequency);
                 fflush(csvFile);
@@ -739,9 +755,8 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
             // 3. Ghi vào file TXT log chuẩn hệ thống:
             // "HH:MM:SS.mmm -> <Payload> size_of_message <Size> RSSI <RSSI> SNR <SNR> Frequency <Freq>"
             if (txtFile) {
-                int snrInt = (int)std::round(pkt.snr);
-                fprintf(txtFile, "%s -> %s size_of_message %u RSSI %d SNR %d Frequency %.3f\n",
-                        pkt.timestamp, safePayloadStr.c_str(), pkt.payloadSize, pkt.rssi, snrInt, pkt.frequency);
+                fprintf(txtFile, "%s -> %s size_of_message %u RSSI %d SNR %.2f Frequency %.3f\n",
+                        pkt.timestamp, safePayloadStr.c_str(), pkt.payloadSize, pkt.rssi, pkt.snr, pkt.frequency);
                 fflush(txtFile);
             }
 
@@ -888,7 +903,8 @@ std::string buildStatusJson() {
             ss << "      \"expected\": " << g_nodes[i].maxPacketId << ",\n";
             ss << "      \"pdr\": " << nodePdr << ",\n";
             ss << "      \"cfg_confirmed\": " << (g_nodes[i].cfgConfirmed ? "true" : "false") << ",\n";
-            ss << "      \"payload_size\": " << (int)g_nodes[i].payloadSize << "\n";
+            ss << "      \"payload_size\": " << (int)g_nodes[i].payloadSize << ",\n";
+            ss << "      \"hopping_mode\": \"" << g_nodes[i].hoppingMode << "\"\n";
             ss << "    }" << (i < 2 ? "," : "") << "\n";
         }
     }
@@ -1142,6 +1158,28 @@ int main(int argc, char* argv[]) {
 
         std::string szDesc = (size == 0) ? "Tự động (30-242B)" : (std::to_string(size) + " Bytes");
         msg = "Đang gửi lệnh cấu hình Payload " + szDesc + " tới Node " + std::string(1, node) + ". Chờ xác nhận...";
+        return true;
+    });
+
+    webServer.setModeHandler([](const std::string& target, const std::string& mode, std::string& msg) {
+        std::string upperMode = mode;
+        for (auto& c : upperMode) c = toupper(c);
+        if (upperMode != "TINYML" && upperMode != "RANDOM" && upperMode != "FIXED") {
+            msg = "Chế độ không hợp lệ (chỉ hỗ trợ TINYML hoặc RANDOM)";
+            return false;
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_nodesMutex);
+            if (target == "ALL") {
+                for (int i = 0; i < 3; i++) g_nodes[i].hoppingMode = upperMode;
+            } else if (!target.empty()) {
+                int idx = target[0] - 'A';
+                if (idx >= 0 && idx < 3) g_nodes[idx].hoppingMode = upperMode;
+            }
+        }
+        std::string cmd = "CMD:MODE:" + target + ":" + upperMode;
+        broadcastCommand(cmd);
+        msg = "Đang gửi lệnh chuyển chế độ " + upperMode + " tới Node: " + target;
         return true;
     });
 

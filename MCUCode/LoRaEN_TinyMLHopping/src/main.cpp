@@ -13,6 +13,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
+#include <Preferences.h>
 #include <RadioLib.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
@@ -395,6 +396,38 @@ void handleDownlinkCommand(const String& rxData) {
           snprintf(ackSize, sizeof(ackSize), "CTRL:ACK:SIZE:%c:%d", NODE_ID, g_configuredPayloadSize);
           vTaskDelay(pdMS_TO_TICKS(random(30, 80)));
           sendControlResponse(ackSize);
+        }
+      }
+    }
+    return;
+  }
+
+  if (payload.startsWith("MODE:")) {
+    int firstColon = payload.indexOf(':');
+    int secondColon = payload.indexOf(':', firstColon + 1);
+    if (firstColon >= 0 && secondColon > firstColon) {
+      String targetNode = payload.substring(firstColon + 1, secondColon);
+      String modeArg = payload.substring(secondColon + 1);
+      modeArg.trim();
+      if (isTargetMatched(targetNode, NODE_ID)) {
+        int newMode = -1;
+        if (modeArg == "TINYML" || modeArg == "2") newMode = 2;
+        else if (modeArg == "RANDOM" || modeArg == "1") newMode = 1;
+        else if (modeArg == "FIXED" || modeArg == "0") newMode = 0;
+
+        if (newMode >= 0) {
+          g_hoppingMode = newMode;
+          Preferences prefs;
+          if (prefs.begin("lora_cfg", false)) {
+            prefs.putInt("hopping_mode", newMode);
+            prefs.end();
+          }
+          const char* mLabel = (newMode == 2) ? "TINYML" : (newMode == 1 ? "RANDOM" : "FIXED");
+          Serial.printf("[DOWNLINK] >>> CMD:MODE -> %s (%d) (saved to NVS) <<<\n", mLabel, newMode);
+          char ackMode[64];
+          snprintf(ackMode, sizeof(ackMode), "CTRL:ACK:MODE:%c:%s", NODE_ID, mLabel);
+          vTaskDelay(pdMS_TO_TICKS(random(30, 80)));
+          sendControlResponse(ackMode);
         }
       }
     }
@@ -880,10 +913,22 @@ void setup() {
 
   Serial.begin(115200);
   delay(500);
+
+  {
+    Preferences prefs;
+    if (prefs.begin("lora_cfg", true)) {
+      int savedMode = prefs.getInt("hopping_mode", DEFAULT_HOPPING_MODE);
+      if (savedMode >= 0 && savedMode <= 2) {
+        g_hoppingMode = savedMode;
+      }
+      prefs.end();
+    }
+  }
+
   Serial.println("\n==================================================");
   Serial.printf("  LoRa TinyML Hopping Node [%c] (Dual-Core + ACK)\n", NODE_ID);
   Serial.printf("  Model: %s | Size: %u B | Mode: %d\n",
-                TINYML_MODEL_NAME, model_len, DEFAULT_HOPPING_MODE);
+                TINYML_MODEL_NAME, model_len, g_hoppingMode);
   Serial.println("  State: WAIT (Gateway CMD:START, BOOT btn, or Serial START)");
   Serial.println("  Serial cmds: START | STOP | MODE=0/1/2 | SIZE=<bytes> | STAT | RESET");
   Serial.println("==================================================");

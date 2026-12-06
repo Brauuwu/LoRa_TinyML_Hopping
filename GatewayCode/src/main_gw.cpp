@@ -523,6 +523,9 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     continue;
                 }
 
+                // Queue before the synchronous ACK so its latency cannot delay this packet's log entry.
+                queue->push(pkt);
+
                 // Thống kê kênh
                 if (channelId >= 1 && channelId <= 3) {
                     g_channelPackets[channelId - 1].fetch_add(1);
@@ -554,8 +557,6 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
                     }
                 }
 
-                // Đẩy vào hàng đợi để Task_Logger ghi CSV/TXT (Non-blocking)
-                queue->push(pkt);
             } else if (len == -1) {
                 // Lỗi CRC
                 g_totalCrcErrors.fetch_add(1);
