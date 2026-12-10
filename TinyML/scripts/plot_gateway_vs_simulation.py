@@ -20,8 +20,17 @@ os.makedirs(OUT_DIR, exist_ok=True)
 
 # ── Data ──────────────────────────────────────────────────────────────────────
 payloads = [30, 74, 118, 162, 206, 242]
-xlabels  = [f"{p}B" for p in payloads]
+xlabels  = [f"{p} B" for p in payloads]
 x = np.arange(len(payloads))
+
+def _calc_per_node_hop(df):
+    tot_h, tot_t = 0, 0
+    for _, g in df.groupby('source'):
+        freqs = g['frequency'].values
+        if len(freqs) > 1:
+            tot_h += int((freqs[1:] != freqs[:-1]).sum())
+            tot_t += (len(freqs) - 1)
+    return round(tot_h / max(1, tot_t) * 100.0, 2)
 
 # Load dynamically from Gateway CSVs if available
 rand_gw_pdr, tiny_gw_pdr = [], []
@@ -43,20 +52,18 @@ if has_csvs:
             tiny_gw_rssi.append(round(float(tdf['RSSI'].mean()), 2))
             rand_gw_snr.append(round(float(rdf['SNR'].mean()), 2))
             tiny_gw_snr.append(round(float(tdf['SNR'].mean()), 2))
-            rh = ((rdf['frequency'] != rdf['frequency'].shift(1)).sum() - 1) / (len(rdf) - 1) * 100.0
-            th = ((tdf['frequency'] != tdf['frequency'].shift(1)).sum() - 1) / (len(tdf) - 1) * 100.0
-            rand_gw_hop.append(round(rh, 2))
-            tiny_gw_hop.append(round(th, 2))
+            rand_gw_hop.append(_calc_per_node_hop(rdf))
+            tiny_gw_hop.append(_calc_per_node_hop(tdf))
 
 if len(rand_gw_pdr) != len(payloads):
     rand_gw_pdr  = [50.9, 45.3, 45.1, 55.6, 80.0, 34.2]
-    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.1]
+    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.0]
     rand_gw_rssi = [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70]
-    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06]
+    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.07]
     rand_gw_snr  = [7.20, 7.38, 5.80, 5.51, 6.87, 5.60]
     tiny_gw_snr  = [7.42, 6.51, 6.08, 6.56, 7.77, 5.87]
-    rand_gw_hop  = [62.60, 66.81, 63.78, 66.31, 68.84, 65.98]
-    tiny_gw_hop  = [23.83, 13.93, 9.42, 7.68, 3.70, 10.34]
+    rand_gw_hop  = [67.00, 67.11, 65.85, 70.71, 66.88, 65.19]
+    tiny_gw_hop  = [41.93, 29.55, 22.54, 18.74, 9.58, 22.72]
 
 comp_csv = os.path.join(r"e:\DATN\LoRa_TinyML_Hopping\TinyML\data\ready", "comparison_metrics.csv")
 if os.path.exists(comp_csv):
@@ -86,7 +93,7 @@ data = {
         "rand_gw":    rand_gw_rssi,
         "tiny_gw":    tiny_gw_rssi,
         "ylabel":     "RSSI trung bình (dBm)",
-        "title":      "RSSI: Mô phỏng vs Thực tế",
+        "title":      "RSSI: Mô phỏng dữ liệu vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        True,
     },
@@ -96,7 +103,7 @@ data = {
         "rand_gw":    rand_gw_snr,
         "tiny_gw":    tiny_gw_snr,
         "ylabel":     "SNR trung bình (dB)",
-        "title":      "SNR: Mô phỏng vs Thực tế",
+        "title":      "SNR: Mô phỏng dữ liệu vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -106,7 +113,7 @@ data = {
         "rand_gw":    rand_gw_pdr,
         "tiny_gw":    tiny_gw_pdr,
         "ylabel":     "PDR (%)",
-        "title":      "PDR: Mô phỏng vs Thực tế",
+        "title":      "PDR: Mô phỏng dữ liệu vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -115,8 +122,8 @@ data = {
         "tiny_sim":   sim_tiny_hop,
         "rand_gw":    rand_gw_hop,
         "tiny_gw":    tiny_gw_hop,
-        "ylabel":     "Tần suất nhảy kênh (%)",
-        "title":      "Hop Rate: Mô phỏng vs Thực tế",
+        "ylabel":     "Tần suất chuyển kênh (%)",
+        "title":      "Hop Rate: Mô phỏng dữ liệu vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -155,7 +162,7 @@ plot_cfg = {
     "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
     "SNR":     {"ylim": (0, 9.4),    "pad": 0.16},
     "PDR":     {"ylim": (0, 108),    "pad": 1.6},
-    "HopRate": {"ylim": (0, 82),     "pad": 1.3},
+    "HopRate": {"ylim": (0, 86),     "pad": 1.3},
 }
 
 for idx, key in enumerate(order):
@@ -175,7 +182,19 @@ for idx, key in enumerate(order):
 
     # Bar value labels
     bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"])
-    bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
+    if key == "HopRate":
+        for bar, val, yi_gw in zip(b_tiny, ts, tg):
+            bx = bar.get_x() + bar.get_width() / 2
+            if abs(yi_gw - val) < 6.0:
+                ax.text(bx, val * 0.45, d["fmt"].format(val),
+                        ha='center', va='center', fontsize=9.8, fontweight='bold',
+                        color='#111111', path_effects=TEXT_HALO, zorder=5)
+            else:
+                ax.text(bx, val + cfg["pad"], d["fmt"].format(val),
+                        ha='center', va='bottom', fontsize=10.5, fontweight='bold',
+                        color='#111111', path_effects=TEXT_HALO, zorder=5)
+    else:
+        bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
 
     # Lines – real GW data (distinct warm colors, white-edged markers)
     ax.plot(x - BW/2, rg, color=C_RAND_LINE, lw=2.4, ls='-',
@@ -184,13 +203,19 @@ for idx, key in enumerate(order):
     ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
             marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5,
             zorder=4)
+    if key == "HopRate":
+        for xi, yi in zip(x + BW/2, tg):
+            y_off = 3.0 if yi < 12.0 else 2.6
+            ax.text(xi + 0.04, yi + y_off, f"{yi:.1f}",
+                    ha='center', va='bottom', fontsize=10.2, fontweight='bold',
+                    color='#9A3412', path_effects=TEXT_HALO, zorder=6)
 
     # Styling
-    ax.set_title(d["title"], fontsize=15.0, fontweight='bold', pad=8)
-    ax.set_ylabel(d["ylabel"], fontsize=13.0, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=13.0, fontweight='bold')
+    ax.set_title(d["title"], fontsize=14.5, fontweight='bold', pad=8)
+    ax.set_ylabel(d["ylabel"], fontsize=12.5, fontweight='bold')
+    ax.set_xlabel("Kích thước tải trọng (Byte)", fontsize=12.5, fontweight='bold')
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels, fontsize=12.5, fontweight='bold')
+    ax.set_xticklabels(xlabels, fontsize=11.5, fontweight='bold')
     ax.tick_params(axis='y', labelsize=11)
     ax.grid(False)
     ax.set_axisbelow(True)
@@ -199,7 +224,7 @@ for idx, key in enumerate(order):
 # Shared 4-column horizontal legend at top of figure (no overlap on bars!)
 legend_handles = [
     mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
-    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML (Mô phỏng)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Mô phỏng)"),
     Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
            markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
     Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,

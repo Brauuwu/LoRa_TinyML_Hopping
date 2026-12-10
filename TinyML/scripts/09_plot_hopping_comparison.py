@@ -66,11 +66,11 @@ def plot_charts(df):
     # ──────────────────────────────────────────────────────────────────────────
     fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
     b_rnd = ax.bar(x - width / 2, df['SNR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['SNR_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_ml  = ax.bar(x + width / 2, df['SNR_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
 
-    ax.set_xlabel('Payload Size (Bytes)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('Average SNR (dB)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Average SNR vs Payload Size', fontsize=12, fontweight='bold')
+    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
+    ax.set_ylabel('Tỷ số SNR trung bình (dB)', fontsize=10.5, fontweight='bold')
+    ax.set_title('Đối sánh tỷ số SNR trung bình theo kích thước gói tin', fontsize=11.5, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(0, 13.5)
@@ -95,11 +95,11 @@ def plot_charts(df):
     # ──────────────────────────────────────────────────────────────────────────
     fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
     b_rnd = ax.bar(x - width / 2, df['RSSI_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['RSSI_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_ml  = ax.bar(x + width / 2, df['RSSI_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
 
-    ax.set_xlabel('Payload Size (Bytes)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('Average RSSI (dBm)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Average RSSI vs Payload Size', fontsize=12, fontweight='bold')
+    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
+    ax.set_ylabel('Chỉ số RSSI trung bình (dBm)', fontsize=10.5, fontweight='bold')
+    ax.set_title('Đối sánh chỉ số RSSI trung bình theo kích thước gói tin', fontsize=11.5, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(-125, -10)
@@ -124,11 +124,11 @@ def plot_charts(df):
     # ──────────────────────────────────────────────────────────────────────────
     fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
     b_rnd = ax.bar(x - width / 2, df['PDR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['PDR_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_ml  = ax.bar(x + width / 2, df['PDR_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
 
-    ax.set_xlabel('Payload Size (Bytes)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('PDR (%)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Packet Delivery Ratio (PDR) vs Payload Size', fontsize=12, fontweight='bold')
+    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
+    ax.set_ylabel('Tỷ lệ giao gói PDR (%)', fontsize=10.5, fontweight='bold')
+    ax.set_title('Đối sánh tỷ lệ nhận gói PDR theo kích thước gói tin', fontsize=11.5, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels(sizes, fontsize=10)
     ax.set_ylim(0, 130)
@@ -155,7 +155,7 @@ def plot_charts(df):
 
     # Panel 1: RSSI
     b_r0 = axes[0].bar(x - width / 2, df['RSSI_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_m0 = axes[0].bar(x + width / 2, df['RSSI_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_m0 = axes[0].bar(x + width / 2, df['RSSI_TinyML'], width, label='Post-hoc Selection (RSSI Max)', color=color_tinyml, alpha=0.9)
     axes[0].set_title('(a) Average RSSI (dBm)', fontsize=11, fontweight='bold')
     axes[0].set_xlabel('Payload Size (Bytes)', fontsize=10)
     axes[0].set_ylabel('RSSI (dBm)', fontsize=10)
@@ -173,7 +173,7 @@ def plot_charts(df):
 
     # Panel 2: SNR
     b_r1 = axes[1].bar(x - width / 2, df['SNR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_m1 = axes[1].bar(x + width / 2, df['SNR_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_m1 = axes[1].bar(x + width / 2, df['SNR_TinyML'], width, label='Post-hoc Selection (RSSI Max)', color=color_tinyml, alpha=0.9)
     axes[1].set_title('(b) Average SNR (dB)', fontsize=11, fontweight='bold')
     axes[1].set_xlabel('Payload Size (Bytes)', fontsize=10)
     axes[1].set_ylabel('SNR (dB)', fontsize=10)
@@ -188,7 +188,7 @@ def plot_charts(df):
 
     # Panel 3: PDR
     b_r2 = axes[2].bar(x - width / 2, df['PDR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_m2 = axes[2].bar(x + width / 2, df['PDR_TinyML'], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
+    b_m2 = axes[2].bar(x + width / 2, df['PDR_TinyML'], width, label='Post-hoc Selection (RSSI Max)', color=color_tinyml, alpha=0.9)
     axes[2].set_title('(c) Packet Delivery Ratio (PDR %)', fontsize=11, fontweight='bold')
     axes[2].set_xlabel('Payload Size (Bytes)', fontsize=10)
     axes[2].set_ylabel('PDR (%)', fontsize=10)

@@ -45,12 +45,10 @@ np.random.seed(SEED)
 
 def load_transmission_slots():
     """
-    Nạp dữ liệu thực nghiệm theo từng phiên truyền (Transmission Slot).
-    Ưu tiên kịch bản đa Node đồng thời (A_B_C_*.csv) tương tự kịch bản kiểm thử chuẩn,
-    hoặc nạp toàn bộ file trong data/imputed/.
+    Nạp toàn bộ 21 tệp dữ liệu thực nghiệm trong data/imputed/ (gồm đơn nút và đa nút),
+    nhóm theo (scenario, source, packet_ID, size_of_message) trên cả 3 kênh tần số.
     """
-    abc_files = sorted(glob.glob(os.path.join(IMPUTED_DIR, "A_B_C_*.csv")))
-    files = abc_files if len(abc_files) >= 3 else sorted(glob.glob(os.path.join(IMPUTED_DIR, "*.csv")))
+    files = sorted(glob.glob(os.path.join(IMPUTED_DIR, "*.csv")))
 
     if not files:
         print(f"[ERROR] Không tìm thấy dữ liệu trong: {IMPUTED_DIR}")
@@ -60,10 +58,12 @@ def load_transmission_slots():
     for f in files:
         print(f"  + Nạp: {os.path.basename(f)}")
 
-    # Nhóm theo (source, packet_ID, size_of_message)
-    # Tại mỗi thời điểm phát, gateway đo đạc đồng thời trên các kênh tần số
+    # Nhóm theo (scenario, source, packet_ID, size_of_message)
+    # Bảo toàn ranh giới từng kịch bản (đơn nút, 2 nút, 3 nút) và ghép đủ 3 tần số
     data_dict = {}
     for f in files:
+        fname = os.path.basename(f)
+        scenario = "_".join(os.path.splitext(fname)[0].split("_")[:-1])
         df = pd.read_csv(f)
         for _, row in df.iterrows():
             source = row.get('source', 'A')
@@ -73,7 +73,7 @@ def load_transmission_slots():
             snr = float(row['SNR'])
             freq = float(row['frequency'])
 
-            key = (source, pkt_id, size)
+            key = (scenario, source, pkt_id, size)
             if key not in data_dict:
                 data_dict[key] = []
             data_dict[key].append({
@@ -88,14 +88,14 @@ def load_transmission_slots():
 
 def compute_hopping_metrics(data_dict):
     """
-    Tính toán hiệu năng thực nghiệm cho Random Hopping vs TinyML Predictive Hopping:
+    Tính toán hiệu năng đối sánh giữa Random Hopping và TinyML Predictive Hopping
+    trên toàn bộ các kịch bản đơn nút và đa nút:
     - Random Hopping: Mỗi slot phát chọn ngẫu nhiên 1 kênh.
     - TinyML Hopping: Chọn kênh tối ưu (không va chạm hoặc có RSSI cao nhất).
     - Thống kê chi tiết số lần nhảy kênh (Hops) và tần suất nhảy kênh (Hop Rate %).
-    Hoàn toàn dựa trên 100% dữ liệu đo thực tế.
     """
-    unique_sizes = sorted(list(set([k[2] for k in data_dict.keys()])))
-    unique_sources = sorted(list(set([k[0] for k in data_dict.keys()])))
+    unique_sizes = sorted(list(set([k[3] for k in data_dict.keys()])))
+    unique_pairs = sorted(list(set([(k[0], k[1]) for k in data_dict.keys()])))
     results = []
 
     print("\n" + "=" * 88)
@@ -111,9 +111,12 @@ def compute_hopping_metrics(data_dict):
         ml_hops = 0
         total_transitions = 0
 
-        # Phân tích theo từng Node phát tuần tự để theo dõi chuỗi chuyển mạch kênh chính xác
-        for src in unique_sources:
-            pkt_keys = sorted([k for k in data_dict.keys() if k[0] == src and k[2] == size], key=lambda x: x[1])
+        # Phân tích tuần tự theo từng (kịch bản, nút phát) để theo dõi chuỗi chuyển mạch chính xác
+        for sc, src in unique_pairs:
+            pkt_keys = sorted(
+                [k for k in data_dict.keys() if k[0] == sc and k[1] == src and k[3] == size],
+                key=lambda x: x[2]
+            )
             if not pkt_keys:
                 continue
 

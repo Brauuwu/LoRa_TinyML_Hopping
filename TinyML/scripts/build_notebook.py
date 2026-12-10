@@ -525,10 +525,8 @@ hue_order = ["Node A (10m)", "Node B (40m)", "Node C (60m)"]
 
 def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=200)
-    sns.kdeplot(data=df_src, x=col, ax=ax, color="#333333", fill=True, alpha=0.10,
-                linewidth=1.8, linestyle="--", bw_adjust=bw_adjust, label="Overall Dataset", common_norm=False)
     sns.kdeplot(data=df_src, x=col, hue="Node", hue_order=hue_order, palette=node_palette,
-                ax=ax, fill=True, alpha=0.22, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
+                ax=ax, fill=True, alpha=0.24, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
 
     min_val, mean_val, max_val = df_src[col].min(), df_src[col].mean(), df_src[col].max()
     ax.set_title(title, fontsize=15.5, fontweight="bold", pad=12)
@@ -1235,47 +1233,35 @@ scatter = plt.scatter(
     alpha=0.88, edgecolors='black', linewidth=1.2, zorder=3
 )
 
-# Phân bổ nhãn tự động theo 4 góc phần tư cho cụm mô hình nhanh + 1 mô hình chậm nhất (không bao giờ chồng lấn)
-fast_rows = summary_df.sort_values('Latency (us)').iloc[:-1].sort_values('Test Accuracy (%)', ascending=False)
-slow_row = summary_df.sort_values('Latency (us)').iloc[-1:]
-
-quadrant_offsets = [
-    {'xytext': (28, 34),   'ha': 'left',   'va': 'bottom'},  # Top-Right (cao nhất)
-    {'xytext': (-28, 34),  'ha': 'right',  'va': 'bottom'},  # Top-Left (cao nhì)
-    {'xytext': (-28, -36), 'ha': 'right',  'va': 'top'},     # Bottom-Left (thứ 3)
-    {'xytext': (28, -36),  'ha': 'left',   'va': 'top'},     # Bottom-Right (thấp nhất)
+# Bố trí tọa độ nhãn cố định, tách biệt hoàn toàn không đè lên marker hay tràn khung
+label_layouts = {
+    'FCNN':             {'xytext': (24, -26),  'ha': 'left',   'va': 'top'},
+    '1D_CNN':           {'xytext': (28, -32),  'ha': 'left',   'va': 'top'},
+    'Separable_1D_CNN': {'xytext': (-22, 34),  'ha': 'right',  'va': 'bottom'},
+    'GRU_RNN':          {'xytext': (-24, 34),  'ha': 'right',  'va': 'bottom'},
+    'ResNet_1D':        {'xytext': (-12, -38), 'ha': 'center', 'va': 'top'},
+}
+fallback_offsets = [
+    {'xytext': (-22, 34), 'ha': 'right', 'va': 'bottom'},
+    {'xytext': (24, 32),  'ha': 'left',  'va': 'bottom'},
+    {'xytext': (-22, -34),'ha': 'right', 'va': 'top'},
+    {'xytext': (24, -32), 'ha': 'left',  'va': 'top'},
 ]
 
-for q_idx, (_, r) in enumerate(fast_rows.iterrows()):
+for q_idx, (_, r) in enumerate(summary_df.iterrows()):
     m = r['Model']
-    cfg = quadrant_offsets[q_idx % len(quadrant_offsets)]
+    cfg = label_layouts.get(m, fallback_offsets[q_idx % len(fallback_offsets)])
     plt.annotate(
-        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,}µs, {r['Test Accuracy (%)']:.2f}%)",
+        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,} µs, {r['Test Accuracy (%)']:.2f}%)",
         (r['Latency (us)'], r['Test Accuracy (%)']),
         textcoords="offset points",
         xytext=cfg['xytext'],
         ha=cfg['ha'],
         va=cfg['va'],
-        fontsize=8.5,
+        fontsize=9.0,
         fontweight='bold',
-        bbox=dict(boxstyle='round,pad=0.32', facecolor='white', edgecolor='#bbbbbb', alpha=0.95),
-        arrowprops=dict(arrowstyle='->', color='#444444', lw=0.9),
-        zorder=4
-    )
-
-for _, r in slow_row.iterrows():
-    m = r['Model']
-    plt.annotate(
-        f"{m}\n({int(r['Params']):,} params, {int(r['Latency (us)']):,}µs, {r['Test Accuracy (%)']:.2f}%)",
-        (r['Latency (us)'], r['Test Accuracy (%)']),
-        textcoords="offset points",
-        xytext=(0, 26),
-        ha='center',
-        va='bottom',
-        fontsize=8.5,
-        fontweight='bold',
-        bbox=dict(boxstyle='round,pad=0.32', facecolor='white', edgecolor='#bbbbbb', alpha=0.95),
-        arrowprops=dict(arrowstyle='->', color='#444444', lw=0.9),
+        bbox=dict(boxstyle='round,pad=0.38', facecolor='white', edgecolor='#94A3B8', alpha=0.96),
+        arrowprops=dict(arrowstyle='->', color='#334155', lw=1.1, shrinkA=2, shrinkB=8),
         zorder=4
     )
 
@@ -1283,22 +1269,21 @@ latencies = summary_df['Latency (us)'].to_numpy(dtype=float)
 accs = summary_df['Test Accuracy (%)'].to_numpy(dtype=float)
 x_min, x_max = np.min(latencies), np.max(latencies)
 y_min, y_max = np.min(accs), np.max(accs)
-y_pad = max((y_max - y_min) * 0.65, 0.25)
 
 plt.xscale('log')
 from matplotlib.ticker import FuncFormatter, NullFormatter
 ax_t = plt.gca()
-x_lo, x_hi = x_min * 0.38, x_max * 1.55
+x_lo, x_hi = x_min * 0.42, x_max * 1.95
 candidate_ticks = [5000, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000]
 visible_ticks = [t for t in candidate_ticks if x_lo <= t <= x_hi]
 ax_t.set_xticks(visible_ticks)
 ax_t.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{int(x):,}"))
 ax_t.xaxis.set_minor_formatter(NullFormatter())
 plt.xlim(x_lo, x_hi)
-plt.ylim(y_min - y_pad, y_max + y_pad)
-plt.title('Accuracy vs Latency vs Model Size', fontsize=11.5, fontweight='bold', pad=14)
-plt.xlabel('Inference Latency (µs)', fontsize=13)
-plt.ylabel('Test Accuracy (%)', fontsize=13)
+plt.ylim(y_min - 1.35, y_max + 1.15)
+plt.title('Accuracy vs Latency vs Model Size', fontsize=12.5, fontweight='bold', pad=14)
+plt.xlabel('Inference Latency (µs)', fontsize=12.5, fontweight='bold')
+plt.ylabel('Test Accuracy (%)', fontsize=12.5, fontweight='bold')
 plt.grid(False)
 plt.tight_layout()
 
