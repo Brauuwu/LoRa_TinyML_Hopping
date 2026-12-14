@@ -57,21 +57,31 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
     ax.set_title(title, fontsize=15.0, fontweight="bold", pad=12)
     ax.set_xlabel(xlabel, fontsize=13.0, fontweight="bold")
     ax.set_ylabel("Mật độ xác suất", fontsize=13.0, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=11.5)
+    leg = ax.get_legend()
+    if leg is not None:
+        leg.set_title("Nút", prop={"size": 11.5, "weight": "bold"})
+        for txt in leg.get_texts():
+            txt.set_fontsize(11.5)
     ax.grid(False)
 
-    # Stats box
+    def _vn(v, dec):
+        s = f"{v:.{dec}f}".replace("-", "−").replace(".", ",")
+        return s
+
+    n_samples = f"{len(df):,}".replace(",", ".")
     stats_text = (
-        f"Số mẫu: {len(df):,}\n"
-        f"Cực tiểu: {min_val:.1f}\n"
-        f"Trung bình: {mean_val:.2f}\n"
-        f"Cực đại: {max_val:.1f}"
+        f"Số mẫu: {n_samples}\n"
+        f"Cực tiểu: {_vn(min_val, 1)}\n"
+        f"Trung bình: {_vn(mean_val, 2)}\n"
+        f"Cực đại: {_vn(max_val, 1)}"
     )
     ax.text(
         0.02,
         0.96,
         stats_text,
         transform=ax.transAxes,
-        fontsize=11.0,
+        fontsize=11.5,
         va="top",
         bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92),
     )

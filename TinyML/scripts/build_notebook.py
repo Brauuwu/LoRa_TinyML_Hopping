@@ -107,7 +107,7 @@ add_markdown(r"""
 5. [Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–12)](#sec-5)
    - [5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (08_pdr_calculation)](#sec-5-1)
    - [5.2. Bước 9: Trực quan hóa Đa Biểu đồ Hiệu năng Vô tuyến Đa Mức Tải (09_plot_hopping_comparison)](#sec-5-2)
-   - [5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM & Khả năng Mở rộng Kênh (10_plot_model_sizes)](#sec-5-3)
+   - [5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM (10_plot_model_sizes)](#sec-5-3)
    - [5.4. Bước 11: Tự động Xuất Toàn bộ Bảng Số liệu sang Mã LaTeX Table (11_export_latex_tables)](#sec-5-4)
    - [5.5. Bước 12: Đánh giá Mô phỏng vs Thực tế trên Gateway ESP32 (plot_gateway_vs_simulation)](#sec-5-5)
 6. [Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 Dual-Core + CM4 Gateway + RF Mission Control)](#sec-6)
@@ -518,23 +518,38 @@ parsed_files = sorted(glob.glob(os.path.join(PARSED_DIR, "*.csv")))
 df_parsed_all = pd.concat([pd.read_csv(f) for f in parsed_files], ignore_index=True)
 df_parsed_all = df_parsed_all[df_parsed_all["source"].isin(["A", "B", "C"])].copy()
 
-node_labels = {"A": "Node A (10m)", "B": "Node B (40m)", "C": "Node C (60m)"}
-node_palette = {"Node A (10m)": "#0072B2", "Node B (40m)": "#009E73", "Node C (60m)": "#D55E00"}
-df_parsed_all["Node"] = df_parsed_all["source"].map(node_labels)
-hue_order = ["Node A (10m)", "Node B (40m)", "Node C (60m)"]
+node_labels = {"A": "Nút A (10 m)", "B": "Nút B (40 m)", "C": "Nút C (60 m)"}
+node_palette = {"Nút A (10 m)": "#0072B2", "Nút B (40 m)": "#009E73", "Nút C (60 m)": "#D55E00"}
+df_parsed_all["Nút"] = df_parsed_all["source"].map(node_labels)
+hue_order = ["Nút A (10 m)", "Nút B (40 m)", "Nút C (60 m)"]
 
 def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=200)
-    sns.kdeplot(data=df_src, x=col, hue="Node", hue_order=hue_order, palette=node_palette,
+    sns.kdeplot(data=df_src, x=col, hue="Nút", hue_order=hue_order, palette=node_palette,
                 ax=ax, fill=True, alpha=0.24, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
 
     min_val, mean_val, max_val = df_src[col].min(), df_src[col].mean(), df_src[col].max()
-    ax.set_title(title, fontsize=15.5, fontweight="bold", pad=12)
-    ax.set_xlabel(xlabel, fontsize=13.5, fontweight="bold")
-    ax.set_ylabel("Density", fontsize=13.5, fontweight="bold")
+    ax.set_title(title, fontsize=15.0, fontweight="bold", pad=12)
+    ax.set_xlabel(xlabel, fontsize=13.0, fontweight="bold")
+    ax.set_ylabel("Mật độ xác suất", fontsize=13.0, fontweight="bold")
+    ax.tick_params(axis="both", labelsize=11.5)
+    leg = ax.get_legend()
+    if leg is not None:
+        leg.set_title("Nút", prop={"size": 11.5, "weight": "bold"})
+        for txt in leg.get_texts():
+            txt.set_fontsize(11.5)
     ax.grid(False)
 
-    stats_text = f"Samples: {len(df_src):,}\nMin: {min_val:.1f}\nMean: {mean_val:.2f}\nMax: {max_val:.1f}"
+    def _vn_fmt(v, dec):
+        return f"{v:.{dec}f}".replace("-", "−").replace(".", ",")
+
+    n_samples = f"{len(df_src):,}".replace(",", ".")
+    stats_text = (
+        f"Số mẫu: {n_samples}\n"
+        f"Cực tiểu: {_vn_fmt(min_val, 1)}\n"
+        f"Trung bình: {_vn_fmt(mean_val, 2)}\n"
+        f"Cực đại: {_vn_fmt(max_val, 1)}"
+    )
     ax.text(0.02, 0.96, stats_text, transform=ax.transAxes, fontsize=11.5, va="top",
             bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92))
 
@@ -544,8 +559,8 @@ def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     plt.show()
     print(f"[OK] Đã lưu biểu đồ mật độ: {out_path}")
 
-plot_rf_density(df_parsed_all, "RSSI", "RSSI (dBm)", "RSSI Probability Density Distribution Across Nodes", "rssi_density_chart.png")
-plot_rf_density(df_parsed_all, "SNR", "SNR (dB)", "SNR Probability Density Distribution Across Nodes", "snr_density_chart.png")
+plot_rf_density(df_parsed_all, "RSSI", "Chỉ số RSSI (dBm)", "Phân bố mật độ xác suất RSSI theo các nút", "rssi_density_chart.png")
+plot_rf_density(df_parsed_all, "SNR", "Tỷ số SNR (dB)", "Phân bố mật độ xác suất SNR theo các nút", "snr_density_chart.png")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
@@ -1498,12 +1513,12 @@ print(f"[OK] Đã lưu biểu đồ đối sánh: {sum_chart_path}")
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5-3"></a>
-### 5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM & Khả năng Mở rộng Kênh (`10_plot_model_sizes`)
+### 5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM (`10_plot_model_sizes`)
 
 #### 🔬 Đánh giá Kích thước Bộ nhớ Thực tế
 Phân tích trực tiếp các file mô hình đã biên dịch trên đĩa:
 1. **Dung lượng 5 Kiến trúc Mô hình:** Đo trực tiếp kích thước mảng FlatBuffer (`.tflite`) và mã nguồn C Header (`.h`) sinh ra cho ESP32.
-2. **Khả năng Mở rộng (Channel Scalability):** Khảo sát dung lượng khi mở rộng số kênh LoRa từ 2 đến 9 kênh, đo lường trực tiếp qua bộ biên dịch TensorFlow Lite thực tế.
+2. **So sánh kích thước giữa các định dạng:** Đối chiếu dung lượng `.keras` vs `.tflite` của 5 mô hình và các định dạng xuất (`.h5`, `.keras`, `.weights.h5`, `.tflite`) của `GRU-RNN`.
 """)
 
 add_code(r"""
@@ -1558,55 +1573,79 @@ plt.show()
 print(f"[OK] Đã lưu biểu đồ Footprint: {footprint_path}")
 """)
 
-add_markdown("#### 📈 Khảo sát Độ co giãn Kích thước TFLite khi mở rộng từ 2 đến 9 Kênh (`channel_scalability_footprint.png`)")
+add_markdown("#### 📦 So sánh Kích thước Định dạng Keras/HDF5 và TFLite FlatBuffer (`model_format_size_comparison.png`)")
 
 add_code(r"""
-scale_file = os.path.join(MODELS_DIR, "model_sizes_scalability.csv")
-if os.path.exists(scale_file) and 'GRU_TFLite_KB' in pd.read_csv(scale_file).columns:
-    df_scalability = pd.read_csv(scale_file)
-else:
-    scale_rows = []
-    for c in range(2, 10):
-        tf.keras.backend.clear_session()
-        m_f = build_fcnn(T, F, c)[0]
-        m_s = build_separable_cnn(T, F, c)[0]
-        m_g = build_gru(T, F, c)[0]
-        b_f = tf.lite.TFLiteConverter.from_keras_model(m_f).convert()
-        b_s = tf.lite.TFLiteConverter.from_keras_model(m_s).convert()
-        b_g = tf.lite.TFLiteConverter.from_keras_model(m_g).convert()
-        scale_rows.append({
-            'Channels': f"{c} Ch",
-            'FCNN_TFLite_KB': round(len(b_f) / 1024.0, 2), 'FCNN_Params': m_f.count_params(),
-            'SepCNN_TFLite_KB': round(len(b_s) / 1024.0, 2), 'SepCNN_Params': m_s.count_params(),
-            'GRU_TFLite_KB': round(len(b_g) / 1024.0, 2), 'GRU_Params': m_g.count_params(),
-        })
-    df_scalability = pd.DataFrame(scale_rows)
-    df_scalability.to_csv(scale_file, index=False)
+def _fmt_vn_sz(val):
+    return f"{val:.2f}".replace(".", ",")
 
-x_sc = np.arange(len(df_scalability))
-w_sc = 0.25
-fig_sc, ax_sc = plt.subplots(figsize=(10.2, 4.6), dpi=200)
-ax_sc.bar(x_sc - w_sc, df_scalability['FCNN_TFLite_KB'],   w_sc, color='#748294', label='FCNN (.tflite)', zorder=3)
-ax_sc.bar(x_sc,        df_scalability['SepCNN_TFLite_KB'], w_sc, color='#169B74', label='Separable 1D-CNN (.tflite)', zorder=3)
-b_gru_sc = ax_sc.bar(x_sc + w_sc, df_scalability['GRU_TFLite_KB'], w_sc, color='#2563EB', label='GRU-RNN (.tflite, Mô hình chốt)', zorder=3)
+arch_fmt_specs = [
+    ("FCNN", "FCNN"),
+    ("1D-CNN", "1D_CNN"),
+    ("Sep 1D-CNN", "Separable_1D_CNN"),
+    ("ResNet-1D", "ResNet_1D"),
+    ("GRU-RNN", "GRU_RNN"),
+]
+keras_kb_list = [os.path.getsize(os.path.join(MODELS_DIR, f"{k}.keras")) / 1024.0 for _, k in arch_fmt_specs]
+tflite_kb_list = [os.path.getsize(os.path.join(MODELS_DIR, f"{k}.tflite")) / 1024.0 for _, k in arch_fmt_specs]
+arch_labels = [d for d, _ in arch_fmt_specs]
 
-for bar in b_gru_sc:
-    ax_sc.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.65, f"{bar.get_height():.2f}",
-               ha='center', va='bottom', fontsize=8.4, fontweight='bold', color='#1E3A8A')
+gru_fmt_specs = [
+    (".h5", "channel_model.h5", "#4F46E5"),
+    (".keras", "channel_model.keras", "#2563EB"),
+    (".weights.h5", "channel_model.weights.h5", "#0D9488"),
+    (".tflite", "channel_model.tflite", "#DC2626"),
+]
+gru_fmt_labels = [lbl for lbl, _, _ in gru_fmt_specs]
+gru_fmt_kb = [os.path.getsize(os.path.join(MODELS_DIR, fn)) / 1024.0 for _, fn, _ in gru_fmt_specs]
+gru_fmt_colors = [clr for _, _, clr in gru_fmt_specs]
 
-ax_sc.set_xticks(x_sc)
-ax_sc.set_xticklabels(df_scalability['Channels'], fontsize=9.8, fontweight='bold')
-ax_sc.set_ylabel('Kích thước TFLite FlatBuffer (KB)', fontsize=10, fontweight='bold')
-ax_sc.set_xlabel('Số kênh tần số đầu ra (2 đến 9 kênh)', fontsize=10, fontweight='bold')
-ax_sc.set_title('Kích thước TFLite khi mở rộng số kênh từ 2 đến 9 kênh', fontsize=11.5, fontweight='bold', pad=12)
-ax_sc.set_ylim(0, 50)
-ax_sc.grid(False)
-ax_sc.legend(loc='upper left', ncol=3, frameon=True, fontsize=9.0)
+fig_fmt, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(11.8, 4.8), dpi=220, gridspec_kw={"width_ratios": [1.35, 1.0]})
+fig_fmt.patch.set_facecolor("#FFFFFF")
+for ax in (ax_a, ax_b):
+    ax.set_facecolor("#FFFFFF")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color("#CBD5E1")
+    ax.spines["bottom"].set_color("#CBD5E1")
+    ax.yaxis.grid(True, linestyle="--", alpha=0.45, color="#CBD5E1", zorder=0)
+    ax.set_axisbelow(True)
+    ax.tick_params(axis="y", labelsize=12.0)
+
+xa = np.arange(len(arch_labels))
+wa = 0.35
+ba1 = ax_a.bar(xa - 0.19, keras_kb_list, wa, label=".keras", color="#4F6D9A", zorder=3)
+ba2 = ax_a.bar(xa + 0.19, tflite_kb_list, wa, label=".tflite", color="#0F766E", zorder=3)
+ymax_a = max(keras_kb_list + tflite_kb_list) * 1.25
+ax_a.set_ylim(0, ymax_a)
+ax_a.set_xticks(xa)
+ax_a.set_xticklabels(arch_labels, fontsize=12.0, fontweight="bold")
+ax_a.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold")
+ax_a.set_title("(a) Dung lượng .keras và .tflite của 5 mô hình", fontsize=14.0, fontweight="bold", pad=12)
+ax_a.legend(loc="upper center", bbox_to_anchor=(0.5, 0.99), ncol=2, frameon=True, fontsize=12.5, facecolor="#F8FAFC", edgecolor="#CBD5E1")
+for bar in ba1:
+    v = bar.get_height()
+    ax_a.text(bar.get_x() + bar.get_width() / 2, v + ymax_a * 0.014, _fmt_vn_sz(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#334155")
+for bar in ba2:
+    v = bar.get_height()
+    ax_a.text(bar.get_x() + bar.get_width() / 2, v + ymax_a * 0.014, _fmt_vn_sz(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#0F766E")
+
+xb = np.arange(len(gru_fmt_labels))
+bb = ax_b.bar(xb, gru_fmt_kb, width=0.52, color=gru_fmt_colors, zorder=3)
+ymax_b = max(gru_fmt_kb) * 1.20
+ax_b.set_ylim(0, ymax_b)
+ax_b.set_xticks(xb)
+ax_b.set_xticklabels(gru_fmt_labels, fontsize=12.5, fontweight="bold")
+ax_b.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold")
+ax_b.set_title("(b) Các định dạng xuất của GRU-RNN", fontsize=14.0, fontweight="bold", pad=12)
+for bar, clr in zip(bb, gru_fmt_colors):
+    v = bar.get_height()
+    ax_b.text(bar.get_x() + bar.get_width() / 2, v + ymax_b * 0.015, f"{_fmt_vn_sz(v)} KB", ha="center", va="bottom", fontsize=12.2, fontweight="bold", color=clr)
 plt.tight_layout()
-scale_fig_path = os.path.join(FIGURES_DIR, "channel_scalability_footprint.png")
-plt.savefig(scale_fig_path, dpi=300)
+fmt_fig_path = os.path.join(FIGURES_DIR, "model_format_size_comparison.png")
+plt.savefig(fmt_fig_path, dpi=300, facecolor="#FFFFFF")
 plt.show()
-print(f"[OK] Đã lưu biểu đồ Độ co giãn kênh: {scale_fig_path}")
+print(f"[OK] Đã lưu biểu đồ So sánh định dạng: {fmt_fig_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════

@@ -7,14 +7,10 @@ Phân tích và trực quan hóa kích thước bộ nhớ (Memory Footprint) c�
      - Dung lượng FlatBuffer TensorFlow Lite (.tflite) lưu trên Flash
      - Dung lượng mã nguồn mảng C Header (.h) nhúng vào firmware ESP32
      - Số lượng tham số mạng (Parameters)
-  2. Phân tích khả năng mở rộng bộ nhớ (Scalability) khi tăng số lượng kênh truyền từ 2 đến 9 kênh:
-     - Đo đạc trực tiếp qua TensorFlow Lite Converter thực tế
-     - Không dùng số liệu hardcode
 
 Đầu ra:
-  - TinyML/models/model_sizes_scalability.csv
   - TinyML/figures/model_size_footprint.png
-  - TinyML/figures/channel_scalability_footprint.png
+  - TinyML/figures/model_format_size_comparison.png
 """
 
 import os
@@ -81,87 +77,7 @@ def get_actual_model_files_data():
     return df_models
 
 
-def measure_channel_scalability():
-    """
-    Đo đạc thực tế sự tăng trưởng kích thước mô hình khi mở rộng số kênh từ 2 đến 9:
-    Sử dụng TensorFlow Lite Converter chuyển đổi trực tiếp sang FlatBuffer.
-    """
-    scale_csv = os.path.join(MODELS_DIR, "model_sizes_scalability.csv")
-    if os.path.exists(scale_csv):
-        cached = pd.read_csv(scale_csv)
-        if 'GRU_TFLite_KB' in cached.columns:
-            print(f"\n[DATA] Đã có file đo đạc sẵn: {scale_csv}")
-            return cached
-
-    print("\n[TFLITE] Đang biên dịch thực tế các mô hình từ 2 đến 9 kênh để đo bộ nhớ...")
-    import tensorflow as tf
-    from tensorflow.keras import layers, regularizers
-
-    rows = []
-    channels = list(range(2, 10))
-
-    for c in channels:
-        # 1. FCNN (90 features -> 16 -> 12 -> C)
-        m_fcnn = tf.keras.Sequential([
-            layers.Input(shape=(90,)),
-            layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4)),
-            layers.Dropout(0.15),
-            layers.Dense(12, activation='relu', kernel_regularizer=regularizers.l2(2e-4)),
-            layers.Dense(c, activation='softmax')
-        ])
-        conv_fcnn = tf.lite.TFLiteConverter.from_keras_model(m_fcnn)
-        tflite_fcnn_bytes = conv_fcnn.convert()
-        tflite_fcnn_kb = round(len(tflite_fcnn_bytes) / 1024.0, 2)
-        h_fcnn_kb = round((len(tflite_fcnn_bytes) * 6 + 1200) / 1024.0, 2)
-
-        # 2. Depthwise Separable 1D-CNN ((10, 9) -> Sep16 -> Sep32 -> GAP -> C)
-        m_sep = tf.keras.Sequential([
-            layers.Input(shape=(10, 9)),
-            layers.SeparableConv1D(16, 3, padding='same', activation='relu', pointwise_regularizer=regularizers.l2(2e-4)),
-            layers.SeparableConv1D(32, 3, padding='same', activation='relu', pointwise_regularizer=regularizers.l2(2e-4)),
-            layers.GlobalAveragePooling1D(),
-            layers.Dropout(0.15),
-            layers.Dense(c, activation='softmax')
-        ])
-        conv_sep = tf.lite.TFLiteConverter.from_keras_model(m_sep)
-        tflite_sep_bytes = conv_sep.convert()
-        tflite_sep_kb = round(len(tflite_sep_bytes) / 1024.0, 2)
-        h_sep_kb = round((len(tflite_sep_bytes) * 6 + 1200) / 1024.0, 2)
-
-        # 3. GRU-RNN ((10, 9) -> GRU16(unroll) -> Drop -> Dense16 -> C)
-        m_gru = tf.keras.Sequential([
-            layers.Input(shape=(10, 9), name="input_seq"),
-            layers.GRU(16, return_sequences=False, unroll=True, kernel_regularizer=regularizers.l2(2e-4), name="gru_layer"),
-            layers.Dropout(0.15, name="drop_1"),
-            layers.Dense(16, activation='relu', kernel_regularizer=regularizers.l2(2e-4), name="dense_gru"),
-            layers.Dense(c, activation='softmax', name="output")
-        ])
-        conv_gru = tf.lite.TFLiteConverter.from_keras_model(m_gru)
-        tflite_gru_bytes = conv_gru.convert()
-        tflite_gru_kb = round(len(tflite_gru_bytes) / 1024.0, 2)
-        h_gru_kb = round((len(tflite_gru_bytes) * 6 + 1200) / 1024.0, 2)
-
-        rows.append({
-            'Channels': f"{c} Ch",
-            'FCNN_TFLite_KB': tflite_fcnn_kb,
-            'FCNN_C_Header_KB': h_fcnn_kb,
-            'FCNN_Params': m_fcnn.count_params(),
-            'SepCNN_TFLite_KB': tflite_sep_kb,
-            'SepCNN_C_Header_KB': h_sep_kb,
-            'SepCNN_Params': m_sep.count_params(),
-            'GRU_TFLite_KB': tflite_gru_kb,
-            'GRU_C_Header_KB': h_gru_kb,
-            'GRU_Params': m_gru.count_params()
-        })
-
-    df_scale = pd.DataFrame(rows)
-    df_scale.to_csv(scale_csv, index=False)
-    print(f"[OK] Đã lưu bảng phân tích độ co giãn: {scale_csv}")
-    print(df_scale.to_string(index=False))
-    return df_scale
-
-
-def plot_charts(df_models, df_scale):
+def plot_charts(df_models):
     plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
 
     # ──────────────────────────────────────────────────────────────────────────
@@ -212,46 +128,98 @@ def plot_charts(df_models, df_scale):
     plt.close()
     print(f"  [OK] Đã lưu biểu đồ dung lượng 5 mô hình: {out_footprint}")
 
-    # ──────────────────────────────────────────────────────────────────────────
-    # 2. BIỂU ĐỒ KHẢ NĂNG MỞ RỘNG KÊNH (2 ĐẾN 9 KÊNH)
-    # ──────────────────────────────────────────────────────────────────────────
-    fig, ax = plt.subplots(figsize=(9, 4.8), dpi=300)
-    x_ch = np.arange(len(df_scale))
-    w_ch = 0.22
 
-    b_fcnn_tfl = ax.bar(x_ch - 1.0 * w_ch, df_scale['FCNN_TFLite_KB'], w_ch, label='FCNN (.tflite)', color='#2563EB', alpha=0.9)
-    b_sep_tfl  = ax.bar(x_ch,              df_scale['SepCNN_TFLite_KB'], w_ch, label='Separable 1D-CNN (.tflite)', color='#059669', alpha=0.9)
-    b_gru_tfl  = ax.bar(x_ch + 1.0 * w_ch, df_scale['GRU_TFLite_KB'], w_ch, label='GRU-RNN (.tflite)', color='#DC2626', alpha=0.9)
+def plot_format_comparison():
+    """Vẽ biểu đồ 2 panel so sánh kích thước Keras/HDF5 và TFLite FlatBuffer."""
+    def _fmt_vn(val):
+        return f"{val:.2f}".replace(".", ",")
 
-    ax.set_title('TinyML FlatBuffer Footprint vs Number of LoRa Channels', fontsize=11, fontweight='bold')
-    ax.set_xlabel('Number of Channels (Classes)', fontsize=10, fontweight='bold')
-    ax.set_ylabel('TFLite FlatBuffer Size (KB)', fontsize=10, fontweight='bold')
-    ax.set_xticks(x_ch)
-    ax.set_xticklabels(df_scale['Channels'], fontsize=9.5)
-    ax.set_ylim(0, 52)
-    ax.legend(fontsize=8.8, loc='upper left', ncol=3, framealpha=0.95)
-    ax.grid(False)
+    arch_specs = [
+        ("FCNN", "FCNN"),
+        ("1D-CNN", "1D_CNN"),
+        ("Sep 1D-CNN", "Separable_1D_CNN"),
+        ("ResNet-1D", "ResNet_1D"),
+        ("GRU-RNN", "GRU_RNN"),
+    ]
+    keras_kb, tflite_kb, labels = [], [], []
+    for disp, key in arch_specs:
+        pk = os.path.join(MODELS_DIR, f"{key}.keras")
+        pt = os.path.join(MODELS_DIR, f"{key}.tflite")
+        labels.append(disp)
+        keras_kb.append(os.path.getsize(pk) / 1024.0 if os.path.exists(pk) else 0.0)
+        tflite_kb.append(os.path.getsize(pt) / 1024.0 if os.path.exists(pt) else 0.0)
 
-    for bar in b_gru_tfl:
-        y = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, y + 0.8, f"{y:.2f}", ha='center', va='bottom', fontsize=7.5, fontweight='bold', color='#991B1B')
+    gru_specs = [
+        (".h5", "channel_model.h5", "#4F46E5"),
+        (".keras", "channel_model.keras", "#2563EB"),
+        (".weights.h5", "channel_model.weights.h5", "#0D9488"),
+        (".tflite", "channel_model.tflite", "#DC2626"),
+    ]
+    gru_labels, gru_kb, gru_colors = [], [], []
+    for lbl, fname, clr in gru_specs:
+        fp = os.path.join(MODELS_DIR, fname)
+        gru_labels.append(lbl)
+        gru_kb.append(os.path.getsize(fp) / 1024.0 if os.path.exists(fp) else 0.0)
+        gru_colors.append(clr)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.8), dpi=300, gridspec_kw={"width_ratios": [1.35, 1.0]})
+    fig.patch.set_facecolor("#FFFFFF")
+    for ax in (ax1, ax2):
+        ax.set_facecolor("#FFFFFF")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_color("#CBD5E1")
+        ax.spines["bottom"].set_color("#CBD5E1")
+        ax.yaxis.grid(True, linestyle="--", alpha=0.45, color="#CBD5E1", zorder=0)
+        ax.set_axisbelow(True)
+        ax.tick_params(axis="y", labelsize=12.0)
+
+    x1 = np.arange(len(labels))
+    w1 = 0.35
+    b1 = ax1.bar(x1 - 0.19, keras_kb, w1, label=".keras", color="#4F6D9A", zorder=3)
+    b2 = ax1.bar(x1 + 0.19, tflite_kb, w1, label=".tflite", color="#0F766E", zorder=3)
+    ymax1 = max(keras_kb + tflite_kb + [60.0]) * 1.25
+    ax1.set_ylim(0, ymax1)
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels(labels, fontsize=12.0, fontweight="bold")
+    ax1.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
+    ax1.set_title("(a) Dung lượng .keras và .tflite của 5 mô hình", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, 0.99), ncol=2, frameon=True, fontsize=12.5, facecolor="#F8FAFC", edgecolor="#CBD5E1")
+    for bar in b1:
+        v = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_vn(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#334155")
+    for bar in b2:
+        v = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_vn(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#0F766E")
+
+    x2 = np.arange(len(gru_labels))
+    b3 = ax2.bar(x2, gru_kb, width=0.52, color=gru_colors, zorder=3)
+    ymax2 = max(gru_kb + [45.0]) * 1.20
+    ax2.set_ylim(0, ymax2)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(gru_labels, fontsize=12.5, fontweight="bold")
+    ax2.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
+    ax2.set_title("(b) Các định dạng xuất của GRU-RNN", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
+    for bar, clr in zip(b3, gru_colors):
+        v = bar.get_height()
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + ymax2 * 0.015, f"{_fmt_vn(v)} KB", ha="center", va="bottom", fontsize=12.2, fontweight="bold", color=clr)
 
     plt.tight_layout()
-    out_scale = os.path.join(FIGURES_DIR, "channel_scalability_footprint.png")
-    plt.savefig(out_scale)
+    out_fmt = os.path.join(FIGURES_DIR, "model_format_size_comparison.png")
+    plt.savefig(out_fmt, dpi=300, facecolor="#FFFFFF")
     plt.close()
-    print(f"  [OK] Đã lưu biểu đồ độ co giãn kênh: {out_scale}")
+    print(f"  [OK] Đã lưu biểu đồ so sánh định dạng: {out_fmt}")
 
 
 def main():
     print("=" * 76)
-    print(" BƯỚC 10: PHÂN TÍCH KÍCH THƯỚC BỘ NHỚ TINYML & ĐỘ CO GIÃN THEO KÊNH")
+    print(" BƯỚC 10: PHÂN TÍCH KÍCH THƯỚC BỘ NHỚ TINYML")
     print("=" * 76)
 
     df_models = get_actual_model_files_data()
-    df_scale = measure_channel_scalability()
-    plot_charts(df_models, df_scale)
-    print("\n[HOÀN TẤT] Bước 10 đã phân tích và lưu các biểu đồ dung lượng thành công!")
+    plot_charts(df_models)
+    plot_format_comparison()
+    print("\n[HOÀN TẤT] Bước 10 đã phân tích và lưu biểu đồ dung lượng thành công!")
 
 
 if __name__ == "__main__":
