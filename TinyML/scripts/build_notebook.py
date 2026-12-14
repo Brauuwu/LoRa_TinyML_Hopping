@@ -610,8 +610,8 @@ trained_models = {}
 
 add_markdown(r"""
 #### ⚙️ Cơ sở Lựa chọn Siêu tham số & Khung Huấn luyện Dùng chung
-1. **Cửa sổ thời gian $T = 10$ bước $\times 9$ đặc trưng ($90$ giá trị):** Với chu kỳ phát $3\text{ s/gói}$, cửa sổ 10 bước đại diện cho $\approx 30\text{ s}$ lịch sử liên kết gần nhất, đủ dài để bắt xu hướng suy giảm (`rolling_loss_10`, `consec_losses`, `delta_rssi`, `delta_snr`) nhưng chỉ chiếm $360\text{ bytes}$ bộ đệm trên ESP32.
-2. **Kích thước mạng nhỏ gọn ($878 \text{ – } 2,659$ tham số):** Giới hạn số tham số để tránh *overfitting* trên $19,440$ mẫu và tương thích hoàn toàn với $32\text{ KB}$ `TensorArena` trên ESP32 (`GRU(16, unroll=True)`).
+1. **Cửa sổ thời gian $T = 10$ bước $\times 9$ đặc trưng ($90$ giá trị):** Với chu kỳ phát danh định $3000\text{ ms}$ kèm trễ ngẫu nhiên $0\text{--}500\text{ ms}$ ($\approx 3.25\text{ s/gói}$), cửa sổ $T = 10$ đại diện cho $\approx 30\text{--}35\text{ s}$ lịch sử liên kết gần nhất — đủ dài để các đặc trưng trượt (`rolling_loss_10`, `consec_losses`, `delta_rssi`, `delta_snr`) bắt xu hướng suy giảm nhưng đủ ngắn để thích nghi kịp biến động kênh. Đồng thời $T = 10$ tách mỗi chuỗi $100$ gói thành $90$ mẫu, đáp ứng chiều sâu cho hai tầng tích chập `Conv1D(k=3) + MaxPool1D(2)` và giải cuộn tĩnh `GRU(16, unroll=True)` mà chỉ chiếm $360\text{ bytes}$ bộ đệm vòng `float32` trên SRAM ESP32.
+2. **Kích thước mạng nhỏ gọn ($878 \text{ – } 2,659$ tham số):** Giới hạn số tham số để tránh *overfitting* trên $19,440$ mẫu và tương thích hoàn toàn với `TensorArena` cố định trên ESP32 (`GRU(16, unroll=True)`).
 3. **Khung huấn luyện dùng chung (`train_eval_and_plot`):** Gộp toàn bộ phần biên dịch (`Adam(lr=0.002)`), `EarlyStopping(patience=30)`, đánh giá tập Test, đo độ trễ suy luận 200 lượt và vẽ đường cong học tập vào một hàm dùng chung, giúp các cell thuật toán bên dưới chỉ tập trung vào định nghĩa kiến trúc riêng.
 """)
 
@@ -657,19 +657,21 @@ def train_eval_and_plot(build_fn, display_title, save_fig_name=None):
     })
     print(f"[{model.name}] Accuracy: {acc_val*100:.2f}% | Loss: {loss_val:.4f} | MAE: {mae_val:.4f} | Params: {model.count_params():,} | Latency: {lat_us:.1f} µs")
 
-    plt.figure(figsize=(7.5, 4.0), dpi=180)
+    plt.figure(figsize=(7.6, 4.3), dpi=200)
     ep_range = range(1, len(hist.history['loss']) + 1)
-    plt.plot(ep_range, hist.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.9, label='Training accuracy')
-    plt.plot(ep_range, hist.history['loss'], color='#dc2626', linestyle='--', linewidth=1.8, label='Training loss')
-    plt.plot(ep_range, hist.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=2.0, label='Validation loss')
-    plt.title(f'{display_title} - Metrics vs Epochs', fontweight='bold', fontsize=11)
-    plt.xlabel('Epochs', fontsize=10)
-    plt.ylabel('Metrics', fontsize=10)
-    plt.legend(loc='center right', fontsize=9.5, framealpha=0.95)
+    plt.plot(ep_range, hist.history['accuracy'], color='#16a34a', linestyle='-', linewidth=2.2, label='Training accuracy')
+    plt.plot(ep_range, hist.history['loss'], color='#dc2626', linestyle='--', linewidth=2.1, label='Training loss')
+    plt.plot(ep_range, hist.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=2.3, label='Validation loss')
+    plt.title(f'{display_title} - Metrics vs Epochs', fontweight='bold', fontsize=15.5, pad=10)
+    plt.xlabel('Epochs', fontsize=14.0, fontweight='bold')
+    plt.ylabel('Metrics', fontsize=14.0, fontweight='bold')
+    plt.xticks(fontsize=13.0)
+    plt.yticks(fontsize=13.0)
+    plt.legend(loc='center right', fontsize=13.0, framealpha=0.95)
     plt.grid(False)
     plt.tight_layout()
     if save_fig_name:
-        plt.savefig(os.path.join(FIGURES_DIR, save_fig_name), dpi=300)
+        plt.savefig(os.path.join(FIGURES_DIR, save_fig_name), dpi=300, bbox_inches='tight')
     plt.show()
     return model, hist
 """)
@@ -931,24 +933,24 @@ hist_items = [
     ("ResNet-1D", hist_res),
     ("GRU-RNN", hist_gru),
 ]
-fig_ep = plt.figure(figsize=(15.5, 8.8), dpi=250)
-gs_ep = GridSpec(2, 6, figure=fig_ep, hspace=0.38, wspace=0.50)
+fig_ep = plt.figure(figsize=(12.6, 7.6), dpi=250)
+gs_ep = GridSpec(2, 6, figure=fig_ep, hspace=0.45, wspace=0.58)
 ep_slots = [(0, slice(0, 2)), (0, slice(2, 4)), (0, slice(4, 6)), (1, slice(1, 3)), (1, slice(3, 5))]
 for i, (m_title, h_obj) in enumerate(hist_items):
     r_i, c_s = ep_slots[i]
     ax_ep = fig_ep.add_subplot(gs_ep[r_i, c_s])
     ep_x = range(1, len(h_obj.history['loss']) + 1)
-    ax_ep.plot(ep_x, h_obj.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.8, label='Training accuracy')
-    ax_ep.plot(ep_x, h_obj.history['loss'], color='#dc2626', linestyle='--', linewidth=1.7, label='Training loss')
-    ax_ep.plot(ep_x, h_obj.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=1.9, label='Validation loss')
-    ax_ep.set_title(m_title, fontsize=14, fontweight='bold', pad=8)
-    ax_ep.set_xlabel('Epochs', fontsize=12.5, fontweight='bold')
-    ax_ep.set_ylabel('Metrics', fontsize=12.5, fontweight='bold')
-    ax_ep.tick_params(labelsize=11)
-    ax_ep.legend(loc='center right', fontsize=10.5, framealpha=0.92)
+    ax_ep.plot(ep_x, h_obj.history['accuracy'], color='#16a34a', linestyle='-', linewidth=2.0, label='Training accuracy')
+    ax_ep.plot(ep_x, h_obj.history['loss'], color='#dc2626', linestyle='--', linewidth=1.9, label='Training loss')
+    ax_ep.plot(ep_x, h_obj.history['val_loss'], color='#1d4ed8', linestyle='-', linewidth=2.1, label='Validation loss')
+    ax_ep.set_title(m_title, fontsize=17.5, fontweight='bold', pad=8)
+    ax_ep.set_xlabel('Epochs', fontsize=15.0, fontweight='bold')
+    ax_ep.set_ylabel('Metrics', fontsize=15.0, fontweight='bold')
+    ax_ep.tick_params(labelsize=13.5)
+    ax_ep.legend(loc='center right', fontsize=12.5, framealpha=0.92)
     ax_ep.grid(False)
 
-fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=16.5, fontweight='bold', y=0.98)
+fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=20.5, fontweight='bold', y=0.985)
 out_ep_fig = os.path.join(FIGURES_DIR, "all_models_training_epochs.png")
 plt.savefig(out_ep_fig, dpi=300, bbox_inches='tight')
 plt.show()
@@ -1218,34 +1220,34 @@ add_markdown(r"""
 #### 🔬 Phân tích Không gian Pareto (Pareto-Optimality Analysis)
 Trên thiết bị IoT biên như ESP32 với tài nguyên năng lượng và RAM giới hạn, việc chọn mô hình đòi hỏi phân tích tương quan đa chiều:
 - **Trục tung:** Độ chính xác phân loại ($\text{Accuracy \%}$).
-- **Trục hoành:** Thời gian suy luận ($\text{Latency }\mu\text{s}$).
-- **Đường kính điểm:** Kích thước tham số / dung lượng bộ nhớ.
+- **Trục hoành:** Thời gian suy luận trung bình qua 200 lượt đơn mẫu trên bộ thông dịch Python máy chủ ($\text{Latency }\mu\text{s}$), dùng làm mốc so sánh chi phí điều phối runtime tương đối.
+- **Đường kính điểm:** Số lượng tham số (`Params`, gồm toàn bộ `weights + biases` đếm từ đồ thị Keras); trong khi **Kích thước FlatBuffer (KB)** phản ánh tệp nhị phân TFLite thực tế (gồm trọng số `float32` cộng siêu dữ liệu đồ thị và các toán tử giải cuộn tĩnh như trên `GRU-RNN`).
 Mô hình lý tưởng nằm ở góc trên bên trái (Độ chính xác cao nhất, độ trễ thấp nhất).
 """)
 
 add_code(r"""
-plt.figure(figsize=(10.5, 6.0), dpi=200)
+plt.figure(figsize=(10.2, 6.0), dpi=200)
 palette = ['#0072B2', '#009E73', '#D55E00', '#CC79A7', '#E69F00']
 scatter = plt.scatter(
     summary_df['Latency (us)'], summary_df['Test Accuracy (%)'],
-    s=summary_df['Params'] * 0.25 + 90,
+    s=summary_df['Params'] * 0.28 + 110,
     c=[palette[i % len(palette)] for i in range(len(summary_df))],
-    alpha=0.88, edgecolors='black', linewidth=1.2, zorder=3
+    alpha=0.88, edgecolors='black', linewidth=1.3, zorder=3
 )
 
 # Bố trí tọa độ nhãn cố định, tách biệt hoàn toàn không đè lên marker hay tràn khung
 label_layouts = {
-    'FCNN':             {'xytext': (24, -26),  'ha': 'left',   'va': 'top'},
-    '1D_CNN':           {'xytext': (28, -32),  'ha': 'left',   'va': 'top'},
-    'Separable_1D_CNN': {'xytext': (-22, 34),  'ha': 'right',  'va': 'bottom'},
-    'GRU_RNN':          {'xytext': (-24, 34),  'ha': 'right',  'va': 'bottom'},
-    'ResNet_1D':        {'xytext': (-12, -38), 'ha': 'center', 'va': 'top'},
+    'FCNN':             {'xytext': (20, -24),  'ha': 'left',   'va': 'top'},
+    '1D_CNN':           {'xytext': (24, 0),    'ha': 'left',   'va': 'center'},
+    'Separable_1D_CNN': {'xytext': (-10, 32),  'ha': 'center', 'va': 'bottom'},
+    'GRU_RNN':          {'xytext': (-5, 30),   'ha': 'center', 'va': 'bottom'},
+    'ResNet_1D':        {'xytext': (-15, -36), 'ha': 'center', 'va': 'top'},
 }
 fallback_offsets = [
-    {'xytext': (-22, 34), 'ha': 'right', 'va': 'bottom'},
-    {'xytext': (24, 32),  'ha': 'left',  'va': 'bottom'},
-    {'xytext': (-22, -34),'ha': 'right', 'va': 'top'},
-    {'xytext': (24, -32), 'ha': 'left',  'va': 'top'},
+    {'xytext': (-10, 32), 'ha': 'center', 'va': 'bottom'},
+    {'xytext': (22, 28),  'ha': 'left',   'va': 'bottom'},
+    {'xytext': (-20, -28),'ha': 'right',  'va': 'top'},
+    {'xytext': (20, -24), 'ha': 'left',   'va': 'top'},
 ]
 
 for q_idx, (_, r) in enumerate(summary_df.iterrows()):
@@ -1258,10 +1260,10 @@ for q_idx, (_, r) in enumerate(summary_df.iterrows()):
         xytext=cfg['xytext'],
         ha=cfg['ha'],
         va=cfg['va'],
-        fontsize=9.0,
+        fontsize=11.5,
         fontweight='bold',
-        bbox=dict(boxstyle='round,pad=0.38', facecolor='white', edgecolor='#94A3B8', alpha=0.96),
-        arrowprops=dict(arrowstyle='->', color='#334155', lw=1.1, shrinkA=2, shrinkB=8),
+        bbox=dict(boxstyle='round,pad=0.35', facecolor='white', edgecolor='#94A3B8', alpha=0.96),
+        arrowprops=dict(arrowstyle='->', color='#334155', lw=1.3, shrinkA=2, shrinkB=9),
         zorder=4
     )
 
@@ -1273,17 +1275,18 @@ y_min, y_max = np.min(accs), np.max(accs)
 plt.xscale('log')
 from matplotlib.ticker import FuncFormatter, NullFormatter
 ax_t = plt.gca()
-x_lo, x_hi = x_min * 0.42, x_max * 1.95
-candidate_ticks = [5000, 10000, 15000, 20000, 30000, 50000, 75000, 100000, 150000]
+x_lo, x_hi = min(3600, x_min * 0.40), max(155000, x_max * 2.15)
+candidate_ticks = [5000, 10000, 20000, 30000, 50000, 100000]
 visible_ticks = [t for t in candidate_ticks if x_lo <= t <= x_hi]
 ax_t.set_xticks(visible_ticks)
 ax_t.xaxis.set_major_formatter(FuncFormatter(lambda x, pos: f"{int(x):,}"))
 ax_t.xaxis.set_minor_formatter(NullFormatter())
+ax_t.tick_params(axis='both', labelsize=13.5)
 plt.xlim(x_lo, x_hi)
-plt.ylim(y_min - 1.35, y_max + 1.15)
-plt.title('Accuracy vs Latency vs Model Size', fontsize=12.5, fontweight='bold', pad=14)
-plt.xlabel('Inference Latency (µs)', fontsize=12.5, fontweight='bold')
-plt.ylabel('Test Accuracy (%)', fontsize=12.5, fontweight='bold')
+plt.ylim(min(85.75, y_min - 1.3), max(90.30, y_max + 1.3))
+plt.title('Accuracy vs Latency vs Model Size', fontsize=17.5, fontweight='bold', pad=14)
+plt.xlabel('Inference Latency (µs)', fontsize=15.5, fontweight='bold', labelpad=8)
+plt.ylabel('Test Accuracy (%)', fontsize=15.5, fontweight='bold', labelpad=8)
 plt.grid(False)
 plt.tight_layout()
 
@@ -1338,8 +1341,8 @@ print(f"[OK] Đã lưu ma trận nhầm lẫn mô hình tối ưu: {out_cm_path}
 # 2. Ma trận nhầm lẫn so sánh TẤT CẢ 5 mô hình mạng nơ-ron (thứ tự FCNN -> 1D-CNN -> Sep -> ResNet -> GRU)
 from matplotlib.gridspec import GridSpec
 model_names_list = ['FCNN', '1D_CNN', 'Separable_1D_CNN', 'ResNet_1D', 'GRU_RNN']
-fig = plt.figure(figsize=(15.0, 9.2), dpi=250)
-gs = GridSpec(2, 6, figure=fig, hspace=0.38, wspace=0.55)
+fig = plt.figure(figsize=(13.8, 9.6), dpi=250)
+gs = GridSpec(2, 6, figure=fig, hspace=0.44, wspace=0.46)
 slot_slices = [
     (0, slice(0, 2)),
     (0, slice(2, 4)),
@@ -1359,13 +1362,16 @@ for idx_m, m_name in enumerate(model_names_list[:5]):
 
     sns.heatmap(cm_m_pct, annot=True, fmt='.1f', cmap='Blues', cbar=False,
                 xticklabels=channel_labels, yticklabels=channel_labels, ax=ax,
-                annot_kws={'size': 10, 'weight': 'bold'})
-    ax.set_title(m_name.replace('_', ' '), fontsize=11, fontweight='bold', pad=8)
-    ax.set_xlabel('Predicted', fontsize=9.5)
-    ax.set_ylabel('True', fontsize=9.5)
-    ax.tick_params(labelsize=8.5)
+                annot_kws={'size': 14.5, 'weight': 'bold'})
+    ax.set_title(m_name.replace('_', ' '), fontsize=15.5, fontweight='bold', pad=8)
+    ax.set_xlabel('Predicted', fontsize=13.0, fontweight='bold', labelpad=5)
+    ax.set_ylabel('True', fontsize=13.0, fontweight='bold', labelpad=5)
+    ax.tick_params(axis='x', labelsize=10.2, rotation=0)
+    ax.tick_params(axis='y', labelsize=9.6, rotation=90)
+    for lbl in ax.get_yticklabels():
+        lbl.set_verticalalignment('center')
 
-fig.suptitle('Confusion Matrix (%)', fontsize=16.0, fontweight='bold', y=0.98)
+fig.suptitle('Confusion Matrix (%)', fontsize=19.5, fontweight='bold', y=0.985)
 out_all_cm_path = os.path.join(FIGURES_DIR, "all_models_confusion_matrices.png")
 plt.savefig(out_all_cm_path, dpi=300, bbox_inches='tight')
 plt.show()
@@ -1429,48 +1435,56 @@ Xuất các biểu đồ phân giải cao (300 DPI) đối sánh trực diện g
 add_code(r"""
 szs = comp_df['size_of_message'].values
 x_pos = np.arange(len(szs))
-bw = 0.35
+bw = 0.34
+gap = 0.02
 
 def plot_hopping_metric_bar(ax, df, col_rnd, col_ml, title, ylabel, ylim, legend_loc,
-                            val_fmt="{:.1f}", offset=0.15, is_top=True, label_rnd=False):
-    b_r = ax.bar(x_pos - bw/2, df[col_rnd], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
-    b_m = ax.bar(x_pos + bw/2, df[col_ml],  bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
-    ax.set_title(title, fontsize=11.5, fontweight='bold')
-    ax.set_xlabel('Payload Size (Bytes)', fontsize=10)
-    ax.set_ylabel(ylabel, fontsize=10)
+                            val_fmt="{:.1f}", offset=0.15, is_top=True, label_rnd=False, compact=False):
+    b_r = ax.bar(x_pos - (bw/2 + gap), df[col_rnd], bw, label='Random Hopping', color='#1f77b4', alpha=0.9)
+    b_m = ax.bar(x_pos + (bw/2 + gap), df[col_ml],  bw, label='TinyML Hopping', color='#2ca02c', alpha=0.9)
+    ax.set_title(title, fontsize=12.5 if compact else 16.0, fontweight='bold', pad=8 if compact else 10)
+    ax.set_xlabel('Payload Size (Bytes)', fontsize=11.0 if compact else 14.5, fontweight='bold')
+    ax.set_ylabel(ylabel, fontsize=11.0 if compact else 14.5, fontweight='bold')
     ax.set_xticks(x_pos)
-    ax.set_xticklabels(szs, fontsize=9.5)
+    ax.set_xticklabels(szs, fontsize=10.5 if compact else 13.5, fontweight='bold')
+    ax.tick_params(axis='y', labelsize=10.5 if compact else 13.0)
     ax.set_ylim(*ylim)
-    ax.legend(loc=legend_loc, fontsize=9.5, framealpha=0.95)
+    ax.legend(loc=legend_loc, fontsize=10.0 if compact else 13.0, framealpha=0.95)
     ax.grid(False)
 
     va = 'bottom' if is_top else 'top'
     dy = offset if is_top else -offset
+    f_r = 9.0 if compact else 10.6
+    f_m = 9.5 if compact else 11.0
+    dx = 0.0 if compact else 0.015
     if label_rnd:
         for b in b_r:
-            ax.text(b.get_x() + b.get_width()/2.0, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=8)
+            ax.text(b.get_x() + b.get_width()/2.0 - dx, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=f_r)
     for b in b_m:
-        ax.text(b.get_x() + b.get_width()/2.0, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=8.5, fontweight='bold')
+        ax.text(b.get_x() + b.get_width()/2.0 + dx, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=f_m, fontweight='bold')
 
-# 1–3. Xuất từng biểu đồ đơn (Average SNR, Average RSSI, PDR)
+# 1–4. Xuất từng biểu đồ đơn (Average SNR, Average RSSI, PDR, Hop Rate) với cỡ chữ lớn chuẩn DOCX
 single_specs = [
-    ('SNR_Random',  'SNR_TinyML',  'Average SNR vs Payload Size',                  'Average SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  True,  "Average_SNR_Chart.png"),
-    ('RSSI_Random', 'RSSI_TinyML', 'Average RSSI vs Payload Size',                 'Average RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True,  "Average_RSSI_Chart.png"),
-    ('PDR_Random',  'PDR_TinyML',  'Packet Delivery Ratio (PDR) vs Payload Size',  'PDR (%)',           (0, 130),    'upper left',  "{:.1f}%", 1.5,  True,  True,  "PDR_Chart.png"),
+    ('SNR_Random',      'SNR_TinyML',      'Average SNR vs Payload Size',                 'Average SNR (dB)',   (0, 12.2),  'upper right', "{:.1f}",  0.18, True, True, "Average_SNR_Chart.png"),
+    ('RSSI_Random',     'RSSI_TinyML',     'Average RSSI vs Payload Size',                'Average RSSI (dBm)', (-125, -5), 'lower left',  "{:.1f}",  2.2,  False,True, "Average_RSSI_Chart.png"),
+    ('PDR_Random',      'PDR_TinyML',      'Packet Delivery Ratio (PDR) vs Payload Size', 'PDR (%)',            (0, 134),   'upper left',  "{:.1f}%", 1.8,  True, True, "PDR_Chart.png"),
+    ('Hop_Rate_Random', 'Hop_Rate_TinyML', 'Channel Hop Rate vs Payload Size',            'Hop Rate (%)',       (0, 96),    'upper right', "{:.1f}%", 1.5,  True, True, "Hop_Rate_Chart.png"),
 ]
 for cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr, fname in single_specs:
-    fig_s, ax_s = plt.subplots(figsize=(7.5, 4.5), dpi=200)
-    plot_hopping_metric_bar(ax_s, comp_df, cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr)
+    if cr not in comp_df.columns or cm not in comp_df.columns:
+        continue
+    fig_s, ax_s = plt.subplots(figsize=(7.8, 4.7), dpi=200)
+    plot_hopping_metric_bar(ax_s, comp_df, cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr, compact=False)
     plt.tight_layout()
-    plt.savefig(os.path.join(FIGURES_DIR, fname), dpi=300)
+    plt.savefig(os.path.join(FIGURES_DIR, fname), dpi=300, bbox_inches='tight')
     plt.close(fig_s)
     print(f"[OK] Đã lưu biểu đồ đơn: {fname}")
 
-# 4. Biểu đồ tổng hợp 3 panel (performance_comparison.png)
+# 5. Biểu đồ tổng hợp 3 panel (performance_comparison.png)
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), dpi=200)
-plot_hopping_metric_bar(axes[0], comp_df, 'SNR_Random',  'SNR_TinyML',  '(a) Average SNR (dB)',              'SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  False)
-plot_hopping_metric_bar(axes[1], comp_df, 'RSSI_Random', 'RSSI_TinyML', '(b) Average RSSI (dBm)',             'RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True)
-plot_hopping_metric_bar(axes[2], comp_df, 'PDR_Random',  'PDR_TinyML',  '(c) Packet Delivery Ratio (PDR %)', 'PDR (%)',   (0, 130),    'upper left',  "{:.1f}%", 1.5,  True,  False)
+plot_hopping_metric_bar(axes[0], comp_df, 'SNR_Random',  'SNR_TinyML',  '(a) Average SNR (dB)',              'SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  False, compact=True)
+plot_hopping_metric_bar(axes[1], comp_df, 'RSSI_Random', 'RSSI_TinyML', '(b) Average RSSI (dBm)',             'RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True,  compact=True)
+plot_hopping_metric_bar(axes[2], comp_df, 'PDR_Random',  'PDR_TinyML',  '(c) Packet Delivery Ratio (PDR %)', 'PDR (%)',   (0, 130),    'upper left',  "{:.1f}%", 1.5,  True,  False, compact=True)
 
 plt.tight_layout()
 sum_chart_path = os.path.join(FIGURES_DIR, "performance_comparison.png")
@@ -1678,6 +1692,15 @@ rand_gw_rssi, tiny_gw_rssi = [], []
 rand_gw_snr, tiny_gw_snr = [], []
 rand_gw_hop, tiny_gw_hop = [], []
 
+def _calc_per_node_hop(df):
+    tot_h, tot_t = 0, 0
+    for _, g in df.groupby('source'):
+        freqs = g['frequency'].values
+        if len(freqs) > 1:
+            tot_h += int((freqs[1:] != freqs[:-1]).sum())
+            tot_t += (len(freqs) - 1)
+    return round(tot_h / max(1, tot_t) * 100.0, 2)
+
 if os.path.exists(gw_csv_dir):
     for sz in payloads:
         rf = os.path.join(gw_csv_dir, "Random", f"Random_{sz}.csv")
@@ -1685,26 +1708,28 @@ if os.path.exists(gw_csv_dir):
         if os.path.exists(rf) and os.path.exists(tf):
             rdf = pd.read_csv(rf)
             tdf = pd.read_csv(tf)
+            if 'source' in rdf.columns and 'packet_ID' in rdf.columns:
+                rdf = rdf.drop_duplicates(subset=['source', 'packet_ID'])
+            if 'source' in tdf.columns and 'packet_ID' in tdf.columns:
+                tdf = tdf.drop_duplicates(subset=['source', 'packet_ID'])
             rand_gw_pdr.append(round(len(rdf) / 10.0, 1))
             tiny_gw_pdr.append(round(len(tdf) / 10.0, 1))
             rand_gw_rssi.append(round(float(rdf['RSSI'].mean()), 2))
             tiny_gw_rssi.append(round(float(tdf['RSSI'].mean()), 2))
             rand_gw_snr.append(round(float(rdf['SNR'].mean()), 2))
             tiny_gw_snr.append(round(float(tdf['SNR'].mean()), 2))
-            rh = ((rdf['frequency'] != rdf['frequency'].shift(1)).sum() - 1) / (len(rdf) - 1) * 100.0
-            th = ((tdf['frequency'] != tdf['frequency'].shift(1)).sum() - 1) / (len(tdf) - 1) * 100.0
-            rand_gw_hop.append(round(rh, 2))
-            tiny_gw_hop.append(round(th, 2))
+            rand_gw_hop.append(_calc_per_node_hop(rdf))
+            tiny_gw_hop.append(_calc_per_node_hop(tdf))
 
 if len(rand_gw_pdr) != len(payloads):
     rand_gw_pdr  = [50.9, 45.3, 45.1, 55.6, 80.0, 34.2]
-    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.1]
+    tiny_gw_pdr  = [89.5, 92.0, 79.7, 87.3, 97.4, 87.0]
     rand_gw_rssi = [-77.31, -87.76, -74.12, -88.41, -74.55, -77.70]
-    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.06]
+    tiny_gw_rssi = [-66.43, -57.82, -77.37, -73.50, -66.37, -67.07]
     rand_gw_snr  = [7.20, 7.38, 5.80, 5.51, 6.87, 5.60]
     tiny_gw_snr  = [7.42, 6.51, 6.08, 6.56, 7.77, 5.87]
-    rand_gw_hop  = [62.60, 66.81, 63.78, 66.31, 68.84, 65.98]
-    tiny_gw_hop  = [23.83, 13.93, 9.42, 7.68, 3.70, 10.34]
+    rand_gw_hop  = [67.00, 67.11, 65.85, 70.71, 66.88, 65.19]
+    tiny_gw_hop  = [41.93, 29.55, 22.54, 18.74, 9.58, 22.72]
 
 comp_csv = os.path.join(READY_DIR, "comparison_metrics.csv")
 if os.path.exists(comp_csv):
@@ -1734,7 +1759,7 @@ gw_vs_sim_data = {
         "rand_gw": rand_gw_rssi,
         "tiny_gw": tiny_gw_rssi,
         "ylabel": "RSSI trung bình (dBm)",
-        "title": "RSSI: Mô phỏng vs Thực tế",
+        "title": "RSSI: Mô phỏng vs Thực nghiệm",
         "fmt": "{:.1f}",
         "neg": True
     },
@@ -1744,7 +1769,7 @@ gw_vs_sim_data = {
         "rand_gw": rand_gw_snr,
         "tiny_gw": tiny_gw_snr,
         "ylabel": "SNR trung bình (dB)",
-        "title": "SNR: Mô phỏng vs Thực tế",
+        "title": "SNR: Mô phỏng vs Thực nghiệm",
         "fmt": "{:.1f}",
         "neg": False
     },
@@ -1754,7 +1779,7 @@ gw_vs_sim_data = {
         "rand_gw": rand_gw_pdr,
         "tiny_gw": tiny_gw_pdr,
         "ylabel": "PDR (%)",
-        "title": "PDR: Mô phỏng vs Thực tế",
+        "title": "PDR: Mô phỏng vs Thực nghiệm",
         "fmt": "{:.1f}",
         "neg": False
     },
@@ -1764,7 +1789,7 @@ gw_vs_sim_data = {
         "rand_gw": rand_gw_hop,
         "tiny_gw": tiny_gw_hop,
         "ylabel": "Tần suất nhảy kênh (%)",
-        "title": "Hop Rate: Mô phỏng vs Thực tế",
+        "title": "Hop Rate: Mô phỏng vs Thực nghiệm",
         "fmt": "{:.1f}",
         "neg": False
     }
@@ -1776,27 +1801,28 @@ C_TINY      = "#2E7D32"  # Xanh lá - TinyML (Mô phỏng)
 C_RAND_LINE = "#DC2626"  # Đỏ tươi - Random (Thực tế GW)
 C_TINY_LINE = "#EA580C"  # Cam đậm - TinyML (Thực tế GW)
 BAR_A = 0.78
-BW = 0.36
-TEXT_HALO = [pe.withStroke(linewidth=2.8, foreground='white')]
+BW = 0.34
+BAR_GAP = 0.02
+TEXT_HALO = [pe.withStroke(linewidth=3.0, foreground='white')]
 
-fig, axes = plt.subplots(2, 2, figsize=(13.0, 9.2))
+fig, axes = plt.subplots(2, 2, figsize=(12.2, 9.0))
 axes_flat = axes.flatten()
 order = ["RSSI", "SNR", "PDR", "HopRate"]
 
-def bar_label(ax, bars, fmt, neg, pad_val):
+def bar_label(ax, bars, fmt, neg, pad_val, x_nudge=0.0):
     for bar in bars:
         h = bar.get_height()
-        bx = bar.get_x() + bar.get_width() / 2
+        bx = bar.get_x() + bar.get_width() / 2 + x_nudge
         if neg:
-            ax.text(bx, h - pad_val, fmt.format(h), ha='center', va='top', fontsize=10.5, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+            ax.text(bx, h - pad_val, fmt.format(h), ha='center', va='top', fontsize=10.6, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
         else:
-            ax.text(bx, h + pad_val, fmt.format(h), ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
+            ax.text(bx, h + pad_val, fmt.format(h), ha='center', va='bottom', fontsize=10.6, fontweight='bold', color='#111111', path_effects=TEXT_HALO, zorder=5)
 
 plot_cfg = {
-    "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
-    "SNR":     {"ylim": (0, 9.4),    "pad": 0.16},
-    "PDR":     {"ylim": (0, 108),    "pad": 1.6},
-    "HopRate": {"ylim": (0, 82),     "pad": 1.3},
+    "RSSI":    {"ylim": (-106, 0),   "pad": 1.8},
+    "SNR":     {"ylim": (0, 9.6),    "pad": 0.18},
+    "PDR":     {"ylim": (0, 110),    "pad": 1.8},
+    "HopRate": {"ylim": (0, 88),     "pad": 1.5},
 }
 
 for idx, key in enumerate(order):
@@ -1810,41 +1836,61 @@ for idx, key in enumerate(order):
     rg = np.array(d["rand_gw"])
     tg = np.array(d["tiny_gw"])
 
-    b_rand = ax.bar(x - BW/2, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
-    b_tiny = ax.bar(x + BW/2, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
+    x_r = x - (BW / 2 + BAR_GAP)
+    x_t = x + (BW / 2 + BAR_GAP)
+    b_rand = ax.bar(x_r, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
+    b_tiny = ax.bar(x_t, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
 
-    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"])
-    bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
+    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"], x_nudge=-0.025)
+    if key == "HopRate":
+        for bar, val, yi_gw in zip(b_tiny, ts, tg):
+            bx = bar.get_x() + bar.get_width() / 2 + 0.02
+            if abs(yi_gw - val) < 10.0:
+                ax.text(bx, max(val * 0.42, 1.5), d["fmt"].format(val),
+                        ha='center', va='center', fontsize=10.2, fontweight='bold',
+                        color='#111111', path_effects=TEXT_HALO, zorder=5)
+            else:
+                ax.text(bx, val + cfg["pad"], d["fmt"].format(val),
+                        ha='center', va='bottom', fontsize=10.6, fontweight='bold',
+                        color='#111111', path_effects=TEXT_HALO, zorder=5)
+    else:
+        bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"], x_nudge=0.025)
 
-    ax.plot(x - BW/2, rg, color=C_RAND_LINE, lw=2.4, ls='-',
+    ax.plot(x_r, rg, color=C_RAND_LINE, lw=2.4, ls='-',
             marker='o', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5, zorder=4)
-    ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
+    ax.plot(x_t, tg, color=C_TINY_LINE, lw=2.4, ls='-',
             marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5, zorder=4)
+    if key == "HopRate":
+        for xi, yi, ts_v in zip(x_t, tg, ts):
+            y_off = 3.2 if yi >= ts_v else 2.8
+            ax.text(xi + 0.04, yi + y_off, f"{yi:.1f}",
+                    ha='center', va='bottom', fontsize=11.0, fontweight='bold',
+                    color='#9A3412', path_effects=TEXT_HALO, zorder=6)
 
-    ax.set_title(d["title"], fontsize=15.0, fontweight='bold', pad=8)
-    ax.set_ylabel(d["ylabel"], fontsize=13.0, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=13.0, fontweight='bold')
+    ax.set_title(d["title"], fontsize=16.5, fontweight='bold', pad=9)
+    ax.set_ylabel(d["ylabel"], fontsize=14.5, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=14.5, fontweight='bold')
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels, fontsize=12.5, fontweight='bold')
-    ax.tick_params(axis='y', labelsize=11)
+    ax.set_xticklabels(xlabels, fontsize=13.5, fontweight='bold')
+    ax.tick_params(axis='y', labelsize=13.0)
     ax.grid(False)
     ax.set_axisbelow(True)
     ax.set_ylim(cfg["ylim"])
 
 legend_handles = [
     mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
-    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML (Mô phỏng)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Mô phỏng)"),
     Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
            markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
     Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
            markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)")
 ]
 fig.legend(
-    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.98),
-    ncol=4, fontsize=12.5, frameon=True, framealpha=0.95, edgecolor='#cccccc',
-    columnspacing=1.6, handletextpad=0.6
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.985),
+    ncol=4, fontsize=13.2, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    columnspacing=1.2, handletextpad=0.5
 )
-plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.93], pad=1.8)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.925], pad=1.6)
 
 out_combined_fig = os.path.join(FIGURES_DIR, "esp32_comparison_combined.png")
 fig.savefig(out_combined_fig, dpi=300, bbox_inches='tight')

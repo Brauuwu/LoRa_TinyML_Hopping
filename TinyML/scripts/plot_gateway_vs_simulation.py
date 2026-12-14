@@ -20,7 +20,7 @@ os.makedirs(OUT_DIR, exist_ok=True)
 
 # ── Data ──────────────────────────────────────────────────────────────────────
 payloads = [30, 74, 118, 162, 206, 242]
-xlabels  = [f"{p} B" for p in payloads]
+xlabels  = [f"{p}B" for p in payloads]
 x = np.arange(len(payloads))
 
 def _calc_per_node_hop(df):
@@ -46,6 +46,10 @@ if has_csvs:
         if os.path.exists(rf) and os.path.exists(tf):
             rdf = pd.read_csv(rf)
             tdf = pd.read_csv(tf)
+            if 'source' in rdf.columns and 'packet_ID' in rdf.columns:
+                rdf = rdf.drop_duplicates(subset=['source', 'packet_ID'])
+            if 'source' in tdf.columns and 'packet_ID' in tdf.columns:
+                tdf = tdf.drop_duplicates(subset=['source', 'packet_ID'])
             rand_gw_pdr.append(round(len(rdf) / 10.0, 1))
             tiny_gw_pdr.append(round(len(tdf) / 10.0, 1))
             rand_gw_rssi.append(round(float(rdf['RSSI'].mean()), 2))
@@ -93,7 +97,7 @@ data = {
         "rand_gw":    rand_gw_rssi,
         "tiny_gw":    tiny_gw_rssi,
         "ylabel":     "RSSI trung bình (dBm)",
-        "title":      "RSSI: Mô phỏng dữ liệu vs Thực nghiệm",
+        "title":      "RSSI: Mô phỏng vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        True,
     },
@@ -103,7 +107,7 @@ data = {
         "rand_gw":    rand_gw_snr,
         "tiny_gw":    tiny_gw_snr,
         "ylabel":     "SNR trung bình (dB)",
-        "title":      "SNR: Mô phỏng dữ liệu vs Thực nghiệm",
+        "title":      "SNR: Mô phỏng vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -113,7 +117,7 @@ data = {
         "rand_gw":    rand_gw_pdr,
         "tiny_gw":    tiny_gw_pdr,
         "ylabel":     "PDR (%)",
-        "title":      "PDR: Mô phỏng dữ liệu vs Thực nghiệm",
+        "title":      "PDR: Mô phỏng vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -122,8 +126,8 @@ data = {
         "tiny_sim":   sim_tiny_hop,
         "rand_gw":    rand_gw_hop,
         "tiny_gw":    tiny_gw_hop,
-        "ylabel":     "Tần suất chuyển kênh (%)",
-        "title":      "Hop Rate: Mô phỏng dữ liệu vs Thực nghiệm",
+        "ylabel":     "Tần suất nhảy kênh (%)",
+        "title":      "Hop Rate: Mô phỏng vs Thực nghiệm",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -136,33 +140,34 @@ C_RAND_LINE = "#DC2626"   # Đỏ tươi – Random (Thực tế GW)
 C_TINY_LINE = "#EA580C"   # Cam đậm – TinyML (Thực tế GW)
 BAR_A       = 0.78        # Bar alpha
 
-# ── Figure layout (tuned for crisp readability when scaled to 16 cm Word width) ─
-fig, axes = plt.subplots(2, 2, figsize=(13.0, 9.2))
+# ── Figure layout (tuned for crisp readability when scaled to 15.8 cm Word width) ─
+fig, axes = plt.subplots(2, 2, figsize=(12.2, 9.0))
 axes_flat = axes.flatten()
 order = ["RSSI", "SNR", "PDR", "HopRate"]
 
-BW = 0.36
-TEXT_HALO = [pe.withStroke(linewidth=2.8, foreground='white')]
+BW = 0.34
+BAR_GAP = 0.02
+TEXT_HALO = [pe.withStroke(linewidth=3.0, foreground='white')]
 
-def bar_label(ax, bars, fmt, neg, pad_val):
+def bar_label(ax, bars, fmt, neg, pad_val, x_nudge=0.0):
     """Place bar value labels with clean white stroke halo so lines never obscure digits."""
     for bar in bars:
         h = bar.get_height()
-        bx = bar.get_x() + bar.get_width() / 2
+        bx = bar.get_x() + bar.get_width() / 2 + x_nudge
         if neg:
             ax.text(bx, h - pad_val, fmt.format(h),
-                    ha='center', va='top', fontsize=10.5, fontweight='bold',
+                    ha='center', va='top', fontsize=10.6, fontweight='bold',
                     color='#111111', path_effects=TEXT_HALO, zorder=5)
         else:
             ax.text(bx, h + pad_val, fmt.format(h),
-                    ha='center', va='bottom', fontsize=10.5, fontweight='bold',
+                    ha='center', va='bottom', fontsize=10.6, fontweight='bold',
                     color='#111111', path_effects=TEXT_HALO, zorder=5)
 
 plot_cfg = {
-    "RSSI":    {"ylim": (-102, 0),   "pad": 1.6},
-    "SNR":     {"ylim": (0, 9.4),    "pad": 0.16},
-    "PDR":     {"ylim": (0, 108),    "pad": 1.6},
-    "HopRate": {"ylim": (0, 86),     "pad": 1.3},
+    "RSSI":    {"ylim": (-106, 0),   "pad": 1.8},
+    "SNR":     {"ylim": (0, 9.6),    "pad": 0.18},
+    "PDR":     {"ylim": (0, 110),    "pad": 1.8},
+    "HopRate": {"ylim": (0, 88),     "pad": 1.5},
 }
 
 for idx, key in enumerate(order):
@@ -177,46 +182,48 @@ for idx, key in enumerate(order):
     tg = np.array(d["tiny_gw"])
 
     # Bars – simulation
-    b_rand = ax.bar(x - BW/2, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
-    b_tiny = ax.bar(x + BW/2, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
+    x_r = x - (BW / 2 + BAR_GAP)
+    x_t = x + (BW / 2 + BAR_GAP)
+    b_rand = ax.bar(x_r, rs, width=BW, color=C_RAND, alpha=BAR_A, zorder=3)
+    b_tiny = ax.bar(x_t, ts, width=BW, color=C_TINY, alpha=BAR_A, zorder=3)
 
     # Bar value labels
-    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"])
+    bar_label(ax, b_rand, d["fmt"], neg, cfg["pad"], x_nudge=-0.025)
     if key == "HopRate":
         for bar, val, yi_gw in zip(b_tiny, ts, tg):
-            bx = bar.get_x() + bar.get_width() / 2
-            if abs(yi_gw - val) < 6.0:
-                ax.text(bx, val * 0.45, d["fmt"].format(val),
-                        ha='center', va='center', fontsize=9.8, fontweight='bold',
+            bx = bar.get_x() + bar.get_width() / 2 + 0.02
+            if abs(yi_gw - val) < 10.0:
+                ax.text(bx, max(val * 0.42, 1.5), d["fmt"].format(val),
+                        ha='center', va='center', fontsize=10.2, fontweight='bold',
                         color='#111111', path_effects=TEXT_HALO, zorder=5)
             else:
                 ax.text(bx, val + cfg["pad"], d["fmt"].format(val),
-                        ha='center', va='bottom', fontsize=10.5, fontweight='bold',
+                        ha='center', va='bottom', fontsize=10.6, fontweight='bold',
                         color='#111111', path_effects=TEXT_HALO, zorder=5)
     else:
-        bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"])
+        bar_label(ax, b_tiny, d["fmt"], neg, cfg["pad"], x_nudge=0.025)
 
     # Lines – real GW data (distinct warm colors, white-edged markers)
-    ax.plot(x - BW/2, rg, color=C_RAND_LINE, lw=2.4, ls='-',
+    ax.plot(x_r, rg, color=C_RAND_LINE, lw=2.4, ls='-',
             marker='o', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5,
             zorder=4)
-    ax.plot(x + BW/2, tg, color=C_TINY_LINE, lw=2.4, ls='-',
+    ax.plot(x_t, tg, color=C_TINY_LINE, lw=2.4, ls='-',
             marker='s', markersize=7.5, markeredgecolor='white', markeredgewidth=1.5,
             zorder=4)
     if key == "HopRate":
-        for xi, yi in zip(x + BW/2, tg):
-            y_off = 3.0 if yi < 12.0 else 2.6
+        for xi, yi, ts_v in zip(x_t, tg, ts):
+            y_off = 3.2 if yi >= ts_v else 2.8
             ax.text(xi + 0.04, yi + y_off, f"{yi:.1f}",
-                    ha='center', va='bottom', fontsize=10.2, fontweight='bold',
+                    ha='center', va='bottom', fontsize=11.0, fontweight='bold',
                     color='#9A3412', path_effects=TEXT_HALO, zorder=6)
 
     # Styling
-    ax.set_title(d["title"], fontsize=14.5, fontweight='bold', pad=8)
-    ax.set_ylabel(d["ylabel"], fontsize=12.5, fontweight='bold')
-    ax.set_xlabel("Kích thước tải trọng (Byte)", fontsize=12.5, fontweight='bold')
+    ax.set_title(d["title"], fontsize=16.5, fontweight='bold', pad=9)
+    ax.set_ylabel(d["ylabel"], fontsize=14.5, fontweight='bold')
+    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=14.5, fontweight='bold')
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels, fontsize=11.5, fontweight='bold')
-    ax.tick_params(axis='y', labelsize=11)
+    ax.set_xticklabels(xlabels, fontsize=13.5, fontweight='bold')
+    ax.tick_params(axis='y', labelsize=13.0)
     ax.grid(False)
     ax.set_axisbelow(True)
     ax.set_ylim(cfg["ylim"])
@@ -232,11 +239,11 @@ legend_handles = [
 ]
 
 fig.legend(
-    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.98),
-    ncol=4, fontsize=12.5, frameon=True, framealpha=0.95, edgecolor='#cccccc',
-    columnspacing=1.6, handletextpad=0.6
+    handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.985),
+    ncol=4, fontsize=13.2, frameon=True, framealpha=0.95, edgecolor='#cccccc',
+    columnspacing=1.2, handletextpad=0.5
 )
-plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.93], pad=1.8)
+plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.925], pad=1.6)
 
 out_path = os.path.join(OUT_DIR, "esp32_comparison_combined.png")
 fig.savefig(out_path, dpi=300, bbox_inches='tight')

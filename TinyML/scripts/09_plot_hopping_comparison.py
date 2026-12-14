@@ -56,97 +56,67 @@ def plot_charts(df):
     plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
     sizes = df['size_of_message'].values
     x = np.arange(len(sizes))
-    width = 0.35
+    width = 0.34
+    gap = 0.02
 
     color_random = '#1f77b4'
     color_tinyml = '#2ca02c'
 
-    # ──────────────────────────────────────────────────────────────────────────
-    # 1. BIỂU ĐỒ AVERAGE SNR (dB)
-    # ──────────────────────────────────────────────────────────────────────────
-    fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
-    b_rnd = ax.bar(x - width / 2, df['SNR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['SNR_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
+    def _draw_single_bar_chart(col_rnd, col_ml, title, ylabel, ylim, legend_loc,
+                               val_fmt, offset, is_top, out_name):
+        fig, ax = plt.subplots(figsize=(7.8, 4.7), dpi=300)
+        b_rnd = ax.bar(x - (width / 2 + gap), df[col_rnd], width, label='Random Hopping', color=color_random, alpha=0.9)
+        b_ml = ax.bar(x + (width / 2 + gap), df[col_ml], width, label='TinyML Hopping', color=color_tinyml, alpha=0.9)
 
-    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('Tỷ số SNR trung bình (dB)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Đối sánh tỷ số SNR trung bình theo kích thước gói tin', fontsize=11.5, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(sizes, fontsize=10)
-    ax.set_ylim(0, 13.5)
-    ax.legend(fontsize=9.5, loc='upper right', framealpha=0.95)
-    ax.grid(False)
+        ax.set_xlabel('Payload Size (Bytes)', fontsize=14.5, fontweight='bold')
+        ax.set_ylabel(ylabel, fontsize=14.5, fontweight='bold')
+        ax.set_title(title, fontsize=16.0, fontweight='bold', pad=10)
+        ax.set_xticks(x)
+        ax.set_xticklabels(sizes, fontsize=13.5, fontweight='bold')
+        ax.tick_params(axis='y', labelsize=13.0)
+        ax.set_ylim(*ylim)
+        ax.legend(fontsize=13.0, loc=legend_loc, framealpha=0.95)
+        ax.grid(False)
 
-    for bar in b_rnd:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval + 0.15, f"{yval:.1f}", ha='center', va='bottom', fontsize=8)
-    for bar in b_ml:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval + 0.15, f"{yval:.1f}", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
+        va = 'bottom' if is_top else 'top'
+        dy = offset if is_top else -offset
+        for bar in b_rnd:
+            yval = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2.0 - 0.015, yval + dy, val_fmt.format(yval),
+                    ha='center', va=va, fontsize=10.6)
+        for bar in b_ml:
+            yval = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2.0 + 0.015, yval + dy, val_fmt.format(yval),
+                    ha='center', va=va, fontsize=11.0, fontweight='bold')
 
-    plt.tight_layout()
-    snr_path = os.path.join(FIGURES_DIR, "Average_SNR_Chart.png")
-    plt.savefig(snr_path)
-    plt.close()
-    print(f"  [OK] Đã lưu biểu đồ SNR : {snr_path}")
+        plt.tight_layout()
+        out_path = os.path.join(FIGURES_DIR, out_name)
+        plt.savefig(out_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        print(f"  [OK] Đã lưu biểu đồ : {out_path}")
 
-    # ──────────────────────────────────────────────────────────────────────────
-    # 2. BIỂU ĐỒ AVERAGE RSSI (dBm)
-    # ──────────────────────────────────────────────────────────────────────────
-    fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
-    b_rnd = ax.bar(x - width / 2, df['RSSI_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['RSSI_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
-
-    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('Chỉ số RSSI trung bình (dBm)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Đối sánh chỉ số RSSI trung bình theo kích thước gói tin', fontsize=11.5, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(sizes, fontsize=10)
-    ax.set_ylim(-125, -10)
-    ax.legend(fontsize=9.5, loc='lower left', framealpha=0.95)
-    ax.grid(False)
-
-    for bar in b_rnd:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval - 2.2, f"{yval:.1f}", ha='center', va='top', fontsize=8)
-    for bar in b_ml:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval - 2.2, f"{yval:.1f}", ha='center', va='top', fontsize=8.5, fontweight='bold')
-
-    plt.tight_layout()
-    rssi_path = os.path.join(FIGURES_DIR, "Average_RSSI_Chart.png")
-    plt.savefig(rssi_path)
-    plt.close()
-    print(f"  [OK] Đã lưu biểu đồ RSSI: {rssi_path}")
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # 3. BIỂU ĐỒ PACKET DELIVERY RATIO (PDR %)
-    # ──────────────────────────────────────────────────────────────────────────
-    fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=300)
-    b_rnd = ax.bar(x - width / 2, df['PDR_Random'], width, label='Random Hopping', color=color_random, alpha=0.9)
-    b_ml  = ax.bar(x + width / 2, df['PDR_TinyML'], width, label='TinyML Hopping (Mô phỏng dữ liệu)', color=color_tinyml, alpha=0.9)
-
-    ax.set_xlabel('Kích thước gói tin (Byte)', fontsize=10.5, fontweight='bold')
-    ax.set_ylabel('Tỷ lệ giao gói PDR (%)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Đối sánh tỷ lệ nhận gói PDR theo kích thước gói tin', fontsize=11.5, fontweight='bold')
-    ax.set_xticks(x)
-    ax.set_xticklabels(sizes, fontsize=10)
-    ax.set_ylim(0, 130)
-    ax.legend(fontsize=9.5, loc='upper left', framealpha=0.95)
-    ax.grid(False)
-
-    for bar in b_rnd:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval + 1.5, f"{yval:.1f}%", ha='center', va='bottom', fontsize=8)
-    for bar in b_ml:
-        yval = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0, yval + 1.5, f"{yval:.1f}%", ha='center', va='bottom', fontsize=8.5, fontweight='bold')
-
-    plt.tight_layout()
-    pdr_path = os.path.join(FIGURES_DIR, "PDR_Chart.png")
-    plt.savefig(pdr_path)
-    plt.close()
-    print(f"  [OK] Đã lưu biểu đồ PDR : {pdr_path}")
+    # 1–4. Biểu đồ đơn đồng bộ nhãn tiếng Anh và cỡ chữ lớn chuẩn DOCX
+    _draw_single_bar_chart(
+        'SNR_Random', 'SNR_TinyML',
+        'Average SNR vs Payload Size', 'Average SNR (dB)',
+        (0, 12.2), 'upper right', "{:.1f}", 0.18, True, "Average_SNR_Chart.png"
+    )
+    _draw_single_bar_chart(
+        'RSSI_Random', 'RSSI_TinyML',
+        'Average RSSI vs Payload Size', 'Average RSSI (dBm)',
+        (-125, -5), 'lower left', "{:.1f}", 2.2, False, "Average_RSSI_Chart.png"
+    )
+    _draw_single_bar_chart(
+        'PDR_Random', 'PDR_TinyML',
+        'Packet Delivery Ratio (PDR) vs Payload Size', 'PDR (%)',
+        (0, 134), 'upper left', "{:.1f}%", 1.8, True, "PDR_Chart.png"
+    )
+    if 'Hop_Rate_Random' in df.columns and 'Hop_Rate_TinyML' in df.columns:
+        _draw_single_bar_chart(
+            'Hop_Rate_Random', 'Hop_Rate_TinyML',
+            'Channel Hop Rate vs Payload Size', 'Hop Rate (%)',
+            (0, 96), 'upper right', "{:.1f}%", 1.5, True, "Hop_Rate_Chart.png"
+        )
 
     # ──────────────────────────────────────────────────────────────────────────
     # 4. BIỂU ĐỒ TỔNG HỢP MULTI-PANEL (performance_comparison.png)
