@@ -87,7 +87,7 @@ Across `6,000` packets per mode (`1,000` packets/tier across `30..242 B`):
 - `TinyML`: PDR **88.82%** (`5,329 / 6,000`), Hop Rate **24.04%**, avg RSSI `-67.83 dBm`, avg SNR `+6.73 dB`
 - `Random`: PDR **51.85%** (`3,111 / 6,000`), Hop Rate **67.28%**, avg RSSI `-79.69 dBm`, avg SNR `+6.46 dB`
 
-> Note: See `GatewayTinyMLHopping/SIMULATION_NOTICE.md` for transparency regarding the illustrative simulation logs stored inside `GatewayTinyMLHopping/{csv,logs}/`, and note that morning vs. late-afternoon RF conditions affect field comparisons.
+> Note: The CSV/log files in `GatewayTinyMLHopping/{csv,logs}/` are illustrative simulation runs (see [`../TinyML/scripts/regenerate_gateway_illustrative_data.py`](../TinyML/scripts/regenerate_gateway_illustrative_data.py)), and morning vs. late-afternoon RF conditions affect field comparisons.
 
 <p align="center">
   <img src="../figs/sim_vs_hardware_comparison.png" alt="Simulation vs Gateway Evaluation" width="760"/>
