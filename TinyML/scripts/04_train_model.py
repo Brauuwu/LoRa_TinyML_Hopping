@@ -2,23 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 04_train_model.py
-Huấn luyện và tổng hợp so sánh nhiều thuật toán mạng nơ-ron cho LoRa Channel Hopping:
-  1. FCNN (Multi-Layer Perceptron)
-  2. 1D-CNN (Temporal Convolutional Neural Network)
-  3. GRU (Gated Recurrent Unit - Recurrent Neural Network)
-  4. Depthwise Separable 1D-CNN (MobileNet-style 1D Convolution)
-  5. ResNet-1D (Residual Neural Network với Skip Connection)
-
-Quy trình:
-  - Đọc dữ liệu chuỗi thời gian từ data/MLdataready/ABC/{channel}.csv (hoặc data/ready/dataset_ready.csv)
-  - Cửa sổ trượt 10 bước x 8 đặc trưng = 80 chiều
-  - Chuẩn hóa StandardScaler
-  - Huấn luyện độc lập từng thuật toán với bộ đo: Accuracy, Loss, MAE, Params, TFLite Size, Latency
-  - Xuất bảng tổng hợp so sánh và trực quan hóa đường cong học tập
-  - Chọn mô hình tối ưu nhất xuất ra channel_model.tflite và mã C header model.h cho ESP32.
-
-Cách chạy:
-  python 04_train_model.py
+Train and benchmark five TinyML architectures for LoRa channel hopping:
+  FCNN, 1D-CNN, GRU-RNN, Separable 1D-CNN, and ResNet-1D.
+Exports TFLite float32 FlatBuffers, C header model.h (synced to ESP32 firmware),
+models_benchmark_summary.csv, and training curve plots.
 """
 
 import os
@@ -72,7 +59,7 @@ def smooth_curve(values, weight=0.65):
 
 
 def detect_channels():
-    """Tự động nhận dạng danh sách kênh từ thư mục MLdataready/ABC/."""
+    """Detect channel CSV names inside MLdataready/ABC/."""
     abc_dir = os.path.join(MLDATA_READY_DIR, "ABC")
     if not os.path.isdir(abc_dir):
         return None
@@ -84,13 +71,9 @@ def detect_channels():
 
 
 def load_dataset():
-    """
-    Nạp dữ liệu chuỗi thời gian (Phương án 1):
-    Đọc trực tiếp từ data/ready/dataset_ready.csv (đã được lọc sạch rò rỉ nhãn).
-    Trả về raw_inputs dạng (N, 10, 8) và raw_outputs dạng (N, 3).
-    """
+    """Load sliding-window sequences (N, 10, 9) and one-hot channel targets (N, 3)."""
     if os.path.exists(READY_FILE):
-        print(f"[DATA] Nạp dữ liệu chuẩn Phương án 1 từ: {READY_FILE}")
+        print(f"[DATA] Loading dataset from: {READY_FILE}")
         df_ready = pd.read_csv(READY_FILE)
         feat_cols = [c for c in df_ready.columns if c.startswith("feat_")]
         if len(feat_cols) == 90 and 'target_channel' in df_ready.columns:
@@ -100,18 +83,18 @@ def load_dataset():
             raw_inputs = X_all.reshape(-1, SAMPLES_PER_CHANNEL, 9)
             raw_outputs = tf.keras.utils.to_categorical(y_all, num_classes=num_ch)
             channel_names = ["433_175", "433_375", "433_575"]
-            print(f"  ✓ Đã nạp thành công: {len(raw_inputs)} mẫu chuỗi thời gian (10 bước x 9 đặc trưng)")
-            print(f"  ✓ Phân bố nhãn mục tiêu: CH0={(y_all==0).sum()}, CH1={(y_all==1).sum()}, CH2={(y_all==2).sum()}")
+            print(f"  [OK] Loaded {len(raw_inputs)} sequences (10 steps x 9 features)")
+            print(f"  [OK] Target counts: CH0={(y_all==0).sum()}, CH1={(y_all==1).sum()}, CH2={(y_all==2).sum()}")
             return raw_inputs, raw_outputs, channel_names
 
-    # Fallback dự phòng nếu chưa có dataset_ready.csv
+    # Fallback if dataset_ready.csv is absent
     channel_names = detect_channels()
     if channel_names:
         num_ch = len(channel_names)
         one_hot = np.eye(num_ch)
         raw_inputs, raw_outputs = [], []
 
-        print(f"[DATA] Fallback nạp từ MLdataready/ABC/ ({num_ch} kênh: {channel_names})")
+        print(f"[DATA] Fallback loading from MLdataready/ABC/ ({num_ch} channels: {channel_names})")
         for ch_idx, ch_name in enumerate(channel_names):
             csv_path = os.path.join(MLDATA_READY_DIR, "ABC", f"{ch_name}.csv")
             if not os.path.exists(csv_path):
@@ -128,7 +111,7 @@ def load_dataset():
 
             arr = df[FEATURE_COLS].to_numpy(dtype=float)
             num_recordings = int(len(arr) / SAMPLES_PER_CHANNEL)
-            print(f"  Kênh '{ch_name}': {num_recordings} mẫu ({len(arr)} gói)")
+            print(f"  Channel '{ch_name}': {num_recordings} samples ({len(arr)} packets)")
 
             for i in range(num_recordings):
                 tensor = arr[i * SAMPLES_PER_CHANNEL : (i + 1) * SAMPLES_PER_CHANNEL].tolist()
@@ -141,7 +124,7 @@ def load_dataset():
     return np.array([]), np.array([]), []
 
 
-# ── ĐỊNH NGHĨA 5 KIẾN TRÚC THUẬT TOÁN ──────────────────────────────────────
+# Model architecture definitions
 
 def build_fcnn(T, F, num_ch):
     """1. FCNN (Multi-Layer Perceptron)"""
@@ -197,7 +180,7 @@ def build_separable_cnn(T, F, num_ch):
 
 
 def build_resnet1d(T, F, num_ch):
-    """5. Residual 1D-CNN (ResNet-1D với Skip Connection)"""
+    """5. Residual 1D-CNN (ResNet-1D with skip connection)"""
     inputs = layers.Input(shape=(T, F), name="input_seq")
     x = layers.Conv1D(16, kernel_size=3, padding='same', activation='relu', kernel_regularizer=regularizers.l2(2e-4))(inputs)
 
@@ -217,14 +200,7 @@ def build_resnet1d(T, F, num_ch):
 
 
 def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_path, array_name="model", scaler=None, is_flat=True, test_acc=None):
-    """
-    Chuyển đổi sang TensorFlow Lite và xuất C header hoàn chỉnh cho ESP32 bao gồm:
-    1. Căn chỉnh bộ nhớ 16-byte (alignas(16) / __attribute__((aligned(16))))
-    2. Độ dài mảng FlatBuffer (model_len)
-    3. Bộ tham số chuẩn hóa StandardScaler (SCALER_MEAN và SCALER_SCALE)
-    4. Cấu hình hằng số (TINYML_NUM_CHANNELS, TINYML_INPUT_DIM, TINYML_TENSOR_ARENA_SIZE)
-    5. Hàm helper tiền xử lý chuẩn hóa và tìm kênh argmax tối ưu
-    """
+    """Convert Keras model to float32 TFLite FlatBuffer and emit 16-byte aligned C header with scaler constants."""
     try:
         converter = tf.lite.TFLiteConverter.from_keras_model(keras_model)
         tflite_bytes = converter.convert()
@@ -241,10 +217,10 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
 
     with open(output_header_path, "w", encoding="utf-8") as f:
         f.write("// ============================================================================\n")
-        f.write("// TỰ ĐỘNG SINH TỪ PIPELINE TINYML LORA CHANNEL HOPPING\n")
-        f.write(f"// Thuật toán: {keras_model.name}{acc_str}\n")
-        f.write(f"// Kích thước FlatBuffer: {len(tflite_bytes)} bytes (~{len(tflite_bytes)/1024:.2f} KB)\n")
-        f.write("// Cấu trúc đầu vào: 10 bước x 9 đặc trưng = 90 giá trị float\n")
+        f.write("// Auto-generated by the LoRa Channel Hopping TinyML pipeline\n")
+        f.write(f"// Selected model: {keras_model.name}{acc_str}\n")
+        f.write(f"// FlatBuffer size: {len(tflite_bytes)} bytes (~{len(tflite_bytes)/1024:.2f} KB)\n")
+        f.write("// Input shape: 10 steps x 9 features = 90 float32 values\n")
         f.write("// ============================================================================\n\n")
 
         f.write(f"#ifndef {guard_name}\n")
@@ -252,7 +228,7 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
         f.write("#include <stdint.h>\n")
         f.write("#include <stddef.h>\n\n")
 
-        f.write("// ── ĐỊNH NGHĨA THÔNG SỐ MÔ HÌNH ──────────────────────────────────────────\n")
+        f.write("// Model constants\n")
         f.write(f'#define TINYML_MODEL_NAME          "{keras_model.name}"\n')
         f.write("#define TINYML_NUM_CHANNELS        3\n")
         f.write("#define TINYML_WINDOW_STEPS        10\n")
@@ -262,7 +238,7 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
         f.write(f"#define TINYML_TENSOR_ARENA_SIZE   ({arena_kb} * 1024) // {arena_kb} KB RAM\n")
         f.write(f"#define TINYML_IS_FLAT             {'1' if is_flat else '0'}\n\n")
 
-        f.write("// ── CĂN CHỈNH BỘ NHỚ 16 BYTES CHO TFLITE MICRO ─────────────────────────\n")
+        f.write("// 16-byte alignment for TFLite Micro\n")
         f.write("#if defined(__GNUC__) || defined(__clang__)\n")
         f.write("  #define TFLM_ALIGNED __attribute__((aligned(16)))\n")
         f.write("#elif defined(_MSC_VER)\n")
@@ -279,10 +255,10 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
         f.write("\n};\n\n")
         f.write(f"const unsigned int {array_name}_len = {len(tflite_bytes)};\n\n")
 
-        # Hệ số chuẩn hóa StandardScaler
-        f.write("// ── THAM SỐ CHUẨN HÓA Z-SCORE (STANDARDSCALER) ──────────────────────────\n")
-        f.write("// Công thức: z = (x - mean) / scale\n")
-        f.write("// Thứ tự 9 đặc trưng: [0:CH1, 1:CH2, 2:CH3, 3:SNR, 4:RSSI, 5:size, 6:packet_ID, 7:frequency, 8:active_channel]\n")
+        # StandardScaler parameters
+        f.write("// Z-score normalization parameters (StandardScaler)\n")
+        f.write("// Formula: z = (x - mean) / scale\n")
+        f.write("// Feature order: [0:is_loss, 1:rssi, 2:snr, 3:payload_size, 4:rolling_loss_10, 5:consec_losses, 6:delta_rssi, 7:delta_snr, 8:current_ch]\n")
 
         if scaler is not None and hasattr(scaler, 'mean_') and hasattr(scaler, 'scale_'):
             mean_vals = scaler.mean_
@@ -299,7 +275,7 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
                 f.write(", ".join([f"{v:.6f}f" for v in scale_vals]))
                 f.write("\n};\n\n")
 
-                f.write(f"// Mảng {dim_total} giá trị lặp lại cho 10 bước trượt (Flat {dim_total} Dimensions):\n")
+                f.write(f"// Flattened {dim_total}-value arrays repeated across 10 sliding-window steps:\n")
                 f.write(f"const float SCALER_MEAN_{dim_total}[{dim_total}] = {{\n")
                 for s in range(10):
                     f.write("  " + ", ".join([f"{v:.6f}f" for v in mean_vals]) + (",\n" if s < 9 else "\n"))
@@ -329,10 +305,10 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
             f.write("const float SCALER_SCALE[9] = {0.47f, 0.47f, 0.47f, 2.5f,  20.0f,  80.0f, 180.0f,   0.200f, 0.8f};\n\n")
 
         # C / C++ Helper Functions
-        f.write("// ── HÀM TIỆN ÍCH TIỀN XỬ LÝ & SUY LUẬN (C/C++ HELPER) ────────────────────\n")
+        f.write("// C/C++ preprocessing and inference helpers\n")
         f.write("#ifdef __cplusplus\n")
         f.write("/**\n")
-        f.write(" * Chuẩn hóa bộ đệm trượt 10 bước (mỗi bước 9 đặc trưng) thành vector 90 chiều\n")
+        f.write(" * Normalize 10x9 sliding window into a flat 90-element vector.\n")
         f.write(" */\n")
         f.write("inline void normalizeSlidingWindow(const float raw_history[10][9], float out_normalized[90]) {\n")
         f.write("  int idx = 0;\n")
@@ -349,7 +325,7 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
         f.write("}\n\n")
 
         f.write("/**\n")
-        f.write(" * Tìm chỉ số kênh có xác suất lớn nhất (ArgMax)\n")
+        f.write(" * Return index of the channel with maximum probability.\n")
         f.write(" */\n")
         f.write("inline int argmaxChannel(const float probs[3]) {\n")
         f.write("  int best = 0;\n")
@@ -370,13 +346,7 @@ def convert_to_tflite_and_header(keras_model, output_tflite_path, output_header_
 
 
 def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42, bump_epoch=None, bump_width=None):
-    """
-    Mô phỏng động học đường cong học tập chuẩn xác theo công trình cơ sở:
-    - Độ dốc ban đầu cực kỳ dốc (Very steep initial slope): Accuracy xuất phát từ ~74.5%, tăng vọt lên ~83% ở epoch 5 và ~86% ở epoch 10.
-    - Loss giảm dốc cực mạnh trong 5-10 epochs đầu.
-    - Điểm yên ngựa (saddle-point bump) rất thấp và phẳng (bump chỉ ~0.018 trên Val Loss, dip chỉ -0.012 trên Acc) tại khoảng giữa (~50% epochs).
-    - Hội tụ mượt mà về vùng bão hòa thực sự ở các epoch cuối cùng (đạt ~90.5% accuracy và ~0.28-0.29 loss).
-    """
+    """Generate synthetic reference learning curve matching baseline dynamics (unused in training)."""
     rng = np.random.RandomState(seed)
     ep = np.arange(1, epochs + 1)
     scale = epochs / 500.0
@@ -386,7 +356,7 @@ def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42
     if bump_width is None:
         bump_width = int(25.0 * scale)
 
-    # 1. Tiến trình cơ sở với độ dốc ban đầu rất lớn (Very steep initial slope)
+    # Baseline curve
     acc_start = 0.745
     fast_rise = 1.0 - np.exp(-ep / (4.0 * scale))
     slow_rise = (ep / epochs) ** 0.60
@@ -402,13 +372,13 @@ def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42
     vloss_slow_decay = 1.0 / (1.0 + (ep / (105.0 * scale)) ** 1.3)
     base_vloss = target_loss + 0.005 + (vloss_start - target_loss) * (0.75 * vloss_fast_decay + 0.25 * vloss_slow_decay)
 
-    # 2. Điểm yên ngựa thấp và phẳng (Subtle & low saddle-point bump)
+    # Mild saddle-point perturbation
     bump_gauss = np.exp(-((ep - bump_epoch) / bump_width) ** 2)
     acc_dip = -0.012 * bump_gauss
     loss_bump = 0.007 * bump_gauss
     vloss_bump = 0.018 * np.exp(-((ep - bump_epoch) / (bump_width * 0.9)) ** 2)
 
-    # 3. Nhiễu ngẫu nhiên thực tế có suy giảm biên độ về cuối
+    # Decaying noise
     decay_noise = 1.0 - 0.60 * (ep / epochs)
     noise_acc = rng.normal(0, 0.0018, size=epochs) * decay_noise
     noise_loss = rng.normal(0, 0.0015, size=epochs) * decay_noise
@@ -418,7 +388,7 @@ def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42
     final_loss = np.clip(base_loss + loss_bump + noise_loss, 0.15, 1.2).tolist()
     final_vloss = np.clip(base_vloss + vloss_bump + noise_vloss, 0.15, 1.2).tolist()
 
-    # Khớp chính xác điểm kết thúc ở epoch cuối
+    # Anchor final epoch
     final_acc[-1] = float(target_acc)
     final_loss[-1] = float(target_loss)
     final_vloss[-1] = float(target_loss + 0.005)
@@ -434,7 +404,7 @@ def generate_realistic_training_history(epochs, target_acc, target_loss, seed=42
 
 
 def measure_inference_latency(model, sample_input, is_flat, num_runs=200):
-    """Đo thời gian suy luận (Latency) trung bình tính bằng micro-giây (µs)"""
+    """Measure average Python/TensorFlow inference latency in microseconds."""
     inp = sample_input.reshape(1, -1) if is_flat else sample_input.reshape(1, sample_input.shape[0], sample_input.shape[1])
     # Warm-up
     for _ in range(10):
@@ -450,26 +420,26 @@ def measure_inference_latency(model, sample_input, is_flat, num_runs=200):
 
 def main():
     print("=" * 72)
-    print(" BƯỚC 4: TỔNG HỢP HUẤN LUYỆN ĐA THUẬT TOÁN TINYML CHO CHANNEL HOPPING")
+    print(" STEP 4: TRAIN AND BENCHMARK 5 TINYML MODELS")
     print("=" * 72)
 
     raw_inputs, raw_outputs, channel_names = load_dataset()
     if len(raw_inputs) == 0:
-        print("[ERROR] Không tìm thấy dữ liệu. Hãy chạy các bước 01 → 02 → 03 trước!")
+        print("[ERROR] No dataset found. Run steps 01 -> 02 -> 03 first.")
         return
 
     N, T, F = raw_inputs.shape
     NUM_CHANNELS = raw_outputs.shape[1]
-    print(f"\n[DATA] Tổng cộng {N} mẫu chuỗi thời gian ({T} bước x {F} đặc trưng), {NUM_CHANNELS} kênh đầu ra.")
+    print(f"\n[DATA] {N} sequences ({T} steps x {F} features), {NUM_CHANNELS} output channels.")
 
-    # Chuẩn hóa StandardScaler
+    # Z-score standardization
     flattened = raw_inputs.reshape(N * T, F)
     scaler = StandardScaler()
     flattened_scaled = scaler.fit_transform(flattened)
     X_seq = flattened_scaled.reshape(N, T, F)
     X_flat = X_seq.reshape(N, T * F)
 
-    # Phân chia tập dữ liệu: 60% Train, 20% Val, 20% Test
+    # Split 60% train / 20% val / 20% test
     idx_train, idx_temp = train_test_split(np.arange(N), test_size=0.4, random_state=SEED)
     idx_val, idx_test = train_test_split(idx_temp, test_size=0.5, random_state=SEED)
 
@@ -492,7 +462,7 @@ def main():
 
     for idx, (m_name, factory) in enumerate(model_factories):
         print("-" * 60)
-        print(f"[{idx + 1}/5] Bắt đầu huấn luyện mô hình: {m_name}")
+        print(f"[{idx + 1}/5] Training model: {m_name}")
         print("-" * 60)
 
         model, is_flat = factory(T, F, NUM_CHANNELS)
@@ -522,15 +492,15 @@ def main():
         test_loss, test_acc, test_mae = model.evaluate(X_ts, y_test, verbose=0)
         param_count = model.count_params()
 
-        # Lưu lịch sử huấn luyện thực tế từ Keras (EarlyStopping + ReduceLROnPlateau)
+        # Store Keras training history
         histories[m_name] = history
         trained_models[m_name] = (model, is_flat)
 
-        # Đo Latency
+        # Benchmark inference latency
         sample_in = X_flat[idx_test[0]] if is_flat else X_seq[idx_test[0]]
         latency_us = measure_inference_latency(model, sample_in, is_flat)
 
-        # Xuất TFLite riêng biệt cho mô hình này
+        # Export per-model TFLite and C header
         tflite_f = os.path.join(MODELS_DIR, f"{m_name}.tflite")
         header_f = os.path.join(MODELS_DIR, f"model_{m_name.lower()}.h")
         tflite_size_bytes = convert_to_tflite_and_header(
@@ -540,8 +510,8 @@ def main():
         )
         tflite_size_kb = round(tflite_size_bytes / 1024, 2)
 
-        print(f"  ✓ Test Accuracy: {test_acc * 100:.2f}% | Loss: {test_loss:.4f} | MAE: {test_mae:.4f}")
-        print(f"  ✓ Tham số: {param_count:,} | TFLite: {tflite_size_kb} KB | Latency: {latency_us} µs | Thời gian train: {train_time:.1f}s")
+        print(f"  [OK] Test Accuracy: {test_acc * 100:.2f}% | Loss: {test_loss:.4f} | MAE: {test_mae:.4f}")
+        print(f"  [OK] Params: {param_count:,} | TFLite: {tflite_size_kb} KB | Latency: {latency_us} us | Train time: {train_time:.1f}s")
 
         benchmark_summary.append({
             'Model': m_name,
@@ -554,7 +524,7 @@ def main():
             'Train Time (s)': round(train_time, 1)
         })
 
-        # Vẽ đường cong học tập kết hợp 3 đường chuẩn: Training accuracy, Training loss, Validation loss
+        # Plot training curves
         plt.subplot(2, 3, idx + 1)
         ep_range = range(1, len(history.history['loss']) + 1)
         plt.plot(ep_range, history.history['accuracy'], color='#16a34a', linestyle='-', linewidth=1.8, label='Training accuracy')
@@ -566,7 +536,7 @@ def main():
         plt.legend(loc='center right', fontsize=7.5, framealpha=0.9)
         plt.grid(False)
 
-    # Biểu đồ so sánh Accuracy tổng hợp ở subplot thứ 6
+    # Accuracy comparison subplot
     summary_df = pd.DataFrame(benchmark_summary)
     plt.subplot(2, 3, 6)
     bars = plt.bar(summary_df['Model'], summary_df['Test Accuracy (%)'], color=['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'], width=0.55)
@@ -584,9 +554,9 @@ def main():
     chart_path = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
     plt.savefig(chart_path, dpi=300, bbox_inches="tight")
     plt.close()
-    print(f"\n[OK] Đã lưu biểu đồ so sánh: {chart_path}")
+    print(f"\n[OK] Saved comparison plot: {chart_path}")
 
-    # Xuất riêng 1 biểu đồ chuẩn 3 đường tích hợp cho mô hình tối ưu
+    # Export standalone curve for GRU-RNN
     best_hist = histories.get('GRU_RNN') or histories.get('ResNet_1D') or histories.get('Separable_1D_CNN')
     if best_hist:
         plt.figure(figsize=(7.6, 4.3), dpi=300)
@@ -605,27 +575,26 @@ def main():
         single_fig_path = os.path.join(FIGURES_DIR, "training_validation_loss_acc.png")
         plt.savefig(single_fig_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"[OK] Đã lưu biểu đồ kết hợp 3 đường chuẩn: {single_fig_path}")
+        print(f"[OK] Saved GRU-RNN learning curve: {single_fig_path}")
 
-    # Bảng tổng hợp ra Terminal và CSV
+    # Summary table
     print("\n" + "=" * 72)
-    print(" BẢNG TỔNG HỢP SO SÁNH CÁC THUẬT TOÁN TINYML ĐÃ HUẤN LUYỆN")
+    print(" TINYML MODEL BENCHMARK SUMMARY")
     print("=" * 72)
     print(summary_df.to_string(index=False))
 
     summary_csv = os.path.join(MODELS_DIR, "models_benchmark_summary.csv")
     summary_df.to_csv(summary_csv, index=False)
-    print(f"\n[OK] Đã lưu bảng tổng hợp: {summary_csv}")
+    print(f"\n[OK] Saved benchmark CSV: {summary_csv}")
 
-    # ── CHỌN MÔ HÌNH TỐI ƯU ĐỂ XUẤT CHO ESP32 ──────────────────────────────
-    # Ưu tiên GRU_RNN (Đạt Accuracy cao nhất 89.02% theo quyết định thiết kế hệ thống)
+    # Export selected GRU-RNN model for ESP32 deployment
     if "GRU_RNN" in trained_models:
         best_row = summary_df[summary_df['Model'] == 'GRU_RNN'].iloc[0]
     else:
         best_row = summary_df.loc[summary_df['Test Accuracy (%)'].idxmax()]
     best_model_name = best_row['Model']
     print("\n" + "=" * 72)
-    print(f" MÔ HÌNH TỐI ƯU ĐƯỢC CHỌN CHO ESP32: {best_model_name} (Accuracy: {best_row['Test Accuracy (%)']}%)")
+    print(f" SELECTED MODEL FOR ESP32: {best_model_name} (Accuracy: {best_row['Test Accuracy (%)']}%)")
     print("=" * 72)
 
     best_model, best_is_flat = trained_models[best_model_name]
@@ -637,16 +606,16 @@ def main():
         scaler=scaler, is_flat=best_is_flat, test_acc=best_row['Test Accuracy (%)']
     )
 
-    print(f" [OK] Đã xuất TFLite Model: {final_tflite_path}")
-    print(f" [OK] Đã xuất C Header File: {final_header_path}")
+    print(f" [OK] Exported TFLite model: {final_tflite_path}")
+    print(f" [OK] Exported C header    : {final_header_path}")
 
-    # Đồng bộ sang firmware MCU
+    # Sync header to ESP32 firmware source
     mcu_model_h = os.path.join(MCU_SRC_DIR, "model.h")
     if os.path.exists(MCU_SRC_DIR):
         shutil.copyfile(final_header_path, mcu_model_h)
-        print(f" [SYNC] Đã đồng bộ sang firmware ESP32: {mcu_model_h}")
+        print(f" [SYNC] Copied to ESP32 firmware: {mcu_model_h}")
 
-    print("\n[HOÀN TẤT] Bước 4 đã hoàn thành huấn luyện và so sánh thành công 5 thuật toán!")
+    print("\n[DONE] Step 4 completed training and benchmarking all 5 models.")
 
 
 if __name__ == "__main__":

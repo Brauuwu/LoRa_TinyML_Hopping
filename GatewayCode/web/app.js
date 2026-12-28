@@ -1,4 +1,4 @@
-/* ── LoRa 433 MHz RF Mission Control — Data Collection Dashboard (600 Pkts) ─── */
+/* LoRa 433 MHz RF Mission Control — Data Collection Dashboard (600 pkts) */
 
 const MAX_PACKETS_TARGET = 600;
 const SCOPE_MAX_POINTS = 60;
@@ -56,7 +56,7 @@ function showToast(message, type = "info") {
   }, 3400);
 }
 
-// ── Polling /api/status ───────────────────────────────────────────────────
+// Poll /api/status
 async function fetchGatewayStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -71,7 +71,7 @@ async function fetchGatewayStatus() {
   }
 }
 
-// ── Render Dashboard ──────────────────────────────────────────────────────
+// Render dashboard state
 function renderDashboard(data) {
   const txt = document.getElementById("gw-status-text");
   const pill = document.getElementById("gw-status-pill");
@@ -105,7 +105,7 @@ function renderDashboard(data) {
       const pct = total > 0 ? (counts[i] * 100) / total : 0;
       const elCount = document.getElementById(`ch${i + 1}-pkts`);
       const elBar = document.getElementById(`bar-ch${i + 1}`);
-      if (elCount) elCount.textContent = `${counts[i]} gói (${pct.toFixed(1)}%)`;
+      if (elCount) elCount.textContent = `${counts[i]} pkts (${pct.toFixed(1)}%)`;
       if (elBar) elBar.style.width = `${pct.toFixed(1)}%`;
     }
   }
@@ -126,13 +126,13 @@ function renderDashboard(data) {
 
       const statePill = document.getElementById(`state-pill-${id}`);
       if (statePill) {
-        let text = "CHỜ LỆNH";
+        let text = "WAIT";
         let cls = "node-state-pill";
         if (node.state === "TX") {
-          text = "ĐANG PHÁT";
+          text = "TX";
           cls = "node-state-pill tx";
         } else if (node.state === "FINISHED" || node.state === "DONE") {
-          text = "HOÀN THÀNH";
+          text = "FINISHED";
           cls = "node-state-pill done";
         }
         statePill.textContent = text;
@@ -189,10 +189,10 @@ function renderDashboard(data) {
       if (otaBadge) {
         if (node.cfg_confirmed || node.state === "TX") {
           otaBadge.className = "ota-badge stable";
-          otaBadge.textContent = "ỔN ĐỊNH ✓";
+          otaBadge.textContent = "CONFIRMED";
         } else {
           otaBadge.className = "ota-badge pending";
-          otaBadge.textContent = "CHỜ XÁC NHẬN ⏳";
+          otaBadge.textContent = "PENDING";
         }
       }
     });
@@ -212,7 +212,7 @@ function renderDashboard(data) {
   }
 }
 
-// ── Scope History & Canvas Rendering ──────────────────────────────────────
+// Oscilloscope history and canvas rendering
 function ingestScopeEvents(events) {
   let added = false;
   events.forEach(ev => {
@@ -248,7 +248,7 @@ function resetScopeHistory() {
   g_scopePoints.length = 0;
   g_seenEventKeys.clear();
   drawScopeCanvas();
-  showToast("Đã làm mới biểu đồ dao động ký RF.", "info");
+  showToast("RF oscilloscope cleared.", "info");
 }
 
 function drawScopeCanvas() {
@@ -328,7 +328,7 @@ function drawScopeCanvas() {
     ctx.fillStyle = "#475569";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Chờ dữ liệu gói tin LoRa (DATA) từ Gateway...", padL + plotW / 2, H / 2);
+    ctx.fillText("Waiting for LoRa DATA packets from Gateway...", padL + plotW / 2, H / 2);
     return;
   }
 
@@ -387,7 +387,7 @@ function drawScopeCanvas() {
   });
 }
 
-// ── Terminal Log Rendering & Filtering ────────────────────────────────────
+// Event console rendering and filtering
 function setLogFilter(filterType, btn) {
   g_logFilter = filterType;
   document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
@@ -436,12 +436,12 @@ function renderTerminal(events) {
   }
 }
 
-// ── REST API Actions ──────────────────────────────────────────────────────
+// REST API actions
 async function applySessionName() {
   const input = document.getElementById("session-name-input");
   const newName = input.value.trim();
   if (!newName) {
-    showToast("Vui lòng nhập tên phiên đo đạc!", "error");
+    showToast("Please enter a session name!", "error");
     return;
   }
 
@@ -453,22 +453,22 @@ async function applySessionName() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã đổi phiên đo: "${newName}"`, "success");
+      showToast(`Session updated: "${newName}"`, "success");
       g_currentSessionName = newName;
       document.getElementById("path-csv").textContent = `csv/${newName}.csv`;
       document.getElementById("path-txt").textContent = `logs/${newName}.txt`;
     } else {
-      showToast(`Lỗi: ${data.message}`, "error");
+      showToast(`Error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể kết nối tới Gateway!", "error");
+    showToast("Failed to connect to Gateway!", "error");
   }
 }
 
 async function triggerSelectedNodes(action) {
   const checkedBoxes = document.querySelectorAll(".node-select-chk:checked");
   if (checkedBoxes.length === 0) {
-    showToast("Vui lòng tích chọn ít nhất 1 Node!", "error");
+    showToast("Please select at least one node!", "error");
     return;
   }
   const selectedNodes = Array.from(checkedBoxes).map(cb => cb.value).join(",");
@@ -486,10 +486,10 @@ async function triggerNode(target, action) {
     if (data.success) {
       showToast(data.message, action === "START" ? "success" : "info");
     } else {
-      showToast(`Lỗi: ${data.message}`, "error");
+      showToast(`Error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể gửi lệnh tới Gateway!", "error");
+    showToast("Failed to send command to Gateway!", "error");
   }
 }
 
@@ -500,7 +500,7 @@ async function applyOtaConfig(node) {
   const badge = document.getElementById(`ota-badge-${node}`);
   if (badge) {
     badge.className = "ota-badge pending";
-    badge.textContent = "ĐANG GỬI ⏳";
+    badge.textContent = "SENDING";
   }
 
   try {
@@ -511,12 +511,12 @@ async function applyOtaConfig(node) {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi lệnh đổi tần số Node ${node} sang ${freq} MHz...`, "info");
+      showToast(`Sent frequency change to Node ${node} (${freq} MHz)...`, "info");
     } else {
-      showToast(`Lỗi cấu hình: ${data.message}`, "error");
+      showToast(`Config error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu cấu hình OTA!", "error");
+    showToast("Failed to send OTA config request!", "error");
   }
 }
 
@@ -529,10 +529,10 @@ async function pingNodes(target = "ALL") {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi Ping (${target}). Đang chờ phản hồi...`, "info");
+      showToast(`Ping sent (${target}). Waiting for reply...`, "info");
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu Ping!", "error");
+    showToast("Failed to send ping request!", "error");
   }
 }
 
@@ -542,7 +542,7 @@ function toggleSelectAllNodes(checked) {
 
 function clearConsole() {
   document.getElementById("terminal-body").innerHTML = "";
-  showToast("Đã xóa nhật ký giao diện.", "info");
+  showToast("Console log cleared.", "info");
 }
 
 document.addEventListener("DOMContentLoaded", () => {

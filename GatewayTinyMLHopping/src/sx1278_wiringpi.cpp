@@ -18,20 +18,20 @@ std::recursive_mutex SX1278_WiringPi::s_spiMutex;
 bool SX1278_WiringPi::configureSpiNoCs() {
     int fd = wiringPiSPIGetFd(SPI_CHANNEL);
     if (fd < 0) {
-        fprintf(stderr, "[WARN] Không thể lấy file descriptor của SPI0!\n");
+        fprintf(stderr, "[WARN] Failed to get SPI0 file descriptor!\n");
         return false;
     }
     uint8_t mode = 0;
     if (ioctl(fd, SPI_IOC_RD_MODE, &mode) < 0) {
-        perror("[WARN] Không đọc được SPI mode");
+        perror("[WARN] Failed to read SPI mode");
         return false;
     }
     mode |= SPI_NO_CS;
     if (ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
-        perror("[WARN] Không đặt được SPI_NO_CS");
+        perror("[WARN] Failed to set SPI_NO_CS");
         return false;
     }
-    printf("[SPI] Đã kích hoạt SPI_NO_CS (Kernel không tự động can thiệp chân CS phần cứng).\n");
+    printf("[SPI] Enabled SPI_NO_CS (manual CS GPIO control).\n");
     return true;
 }
 
@@ -102,54 +102,47 @@ bool SX1278_WiringPi::begin() {
 
     reset();
 
-    // Kiểm tra chip version (SX1278 thường trả về 0x12)
+    // Check silicon version (SX1278 returns 0x12)
     uint8_t version = readRegister(REG_VERSION);
     if (version != 0x12) {
         printf("[WARN CS:%d] Silicon version 0x%02X (expected 0x12)\n", m_csPin, version);
     }
 
-    // Đưa về chế độ Sleep rồi chuyển sang LoRa Mode
+    // Enter Sleep mode then switch to LoRa mode
     writeRegister(REG_OP_MODE, MODE_SLEEP);
     delay(10);
     writeRegister(REG_OP_MODE, MODE_LONG_RANGE_MODE | MODE_SLEEP);
     delay(10);
 
-    // Cấu hình tần số
+    // Set RF carrier frequency
     setFrequency(m_frequency);
 
-    // Cấu hình công suất phát PA_BOOST (+17 dBm) cho module Ra-02 (SX1278)
-    // Bit 7: PaSelect = 1 (kết nối antenna qua chân PA_BOOST pin 22), MaxPower = 7, OutputPower = 15 -> +17 dBm
+    // Configure PA_BOOST (+17 dBm) on Ra-02: PaSelect=1, MaxPower=7, OutputPower=15
     writeRegister(REG_PA_CONFIG, 0x8F);
     writeRegister(REG_PA_DAC, 0x84);
 
-    // Cấu hình LoRa: BW=125kHz, CR=4/5 (0x72), SF=7 (0x74), Preamble=8, SyncWord=0x12
+    // LoRa modem: BW=125 kHz, CR=4/5, SF=7, Preamble=8, SyncWord=0x12
     writeRegister(REG_MODEM_CONFIG_1, 0x72); // BW 125kHz, CR 4/5, Explicit header
     writeRegister(REG_MODEM_CONFIG_2, 0x74); // SF7, CRC enable
     writeRegister(REG_MODEM_CONFIG_3, 0x04); // LowDataRateOptimize off, AGC Auto on
     writeRegister(REG_SYNC_WORD, 0x12);      // Private sync word
 
-    // Preamble length 8
     writeRegister(REG_PREAMBLE_MSB, 0x00);
     writeRegister(REG_PREAMBLE_LSB, 0x08);
 
-    // Base address FIFO RX = 0
     writeRegister(REG_FIFO_RX_BASE_ADDR, 0x00);
     writeRegister(REG_FIFO_ADDR_PTR, 0x00);
 
-    // DIO0 mapping: 00 = RxDone
     writeRegister(REG_DIO_MAPPING_1, 0x00);
 
-    // Xóa toàn bộ cờ ngắt cũ
     writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-    // Bật chế độ liên tục nhận (RX Continuous)
     setMode(MODE_RXCONTINUOUS);
     return true;
 }
 
 bool SX1278_WiringPi::isPacketAvailable() {
-    // Chỉ kiểm tra chân ngắt DIO0 phần cứng (HIGH khi RxDone).
-    // Tuyệt đối không thăm dò SPI khi DIO0=LOW để tránh chiếm bus và gây xung đột SPI giữa 3 module.
+    // Poll hardware DIO0 pin only (HIGH on RxDone) to avoid SPI bus contention across 3 radios.
     return (digitalRead(m_dio0Pin) == HIGH);
 }
 
@@ -157,10 +150,9 @@ int SX1278_WiringPi::readPacket(uint8_t* buffer, int maxLen, int& rssi, float& s
     std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
     uint8_t irqFlags = readRegister(REG_IRQ_FLAGS);
 
-    // Xóa cờ ngắt
     writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-    // Kiểm tra lỗi CRC
+    // Check CRC error flag
     if (irqFlags & IRQ_PAYLOAD_CRC_ERROR_MASK) {
         setMode(MODE_RXCONTINUOUS);
         return -1; // CRC Error
@@ -168,28 +160,28 @@ int SX1278_WiringPi::readPacket(uint8_t* buffer, int maxLen, int& rssi, float& s
 
     if (!(irqFlags & IRQ_RXDONE_MASK)) {
         setMode(MODE_RXCONTINUOUS);
-        return 0; // Chưa nhận xong
+        return 0; // Not ready
     }
 
-    // Đọc số byte nhận được
+    // Read received payload length
     int nbBytes = readRegister(REG_RX_NB_BYTES);
     if (nbBytes > maxLen) nbBytes = maxLen;
 
-    // Đặt con trỏ FIFO về vị trí bắt đầu gói hiện tại
+    // Point FIFO address to current RX packet start
     uint8_t currentAddr = readRegister(REG_FIFO_RX_CURRENT_ADDR);
     writeRegister(REG_FIFO_ADDR_PTR, currentAddr);
 
-    // Đọc payload từ FIFO
+    // Read payload bytes from FIFO
     burstRead(REG_FIFO, buffer, nbBytes);
 
-    // Tính toán RSSI và SNR (Dải 433 MHz < 525 MHz: RSSI offset = -164)
+    // Compute RSSI and SNR (LF band 433 MHz offset = -164)
     int rawRssi = readRegister(REG_PKT_RSSI_VALUE);
     rssi = -164 + rawRssi;
 
     int8_t rawSnr = (int8_t)readRegister(REG_PKT_SNR_VALUE);
     snr = rawSnr * 0.25f;
 
-    // Đưa lại về RX Continuous
+    // Return to continuous RX
     setMode(MODE_RXCONTINUOUS);
     return nbBytes;
 }
@@ -210,39 +202,39 @@ bool SX1278_WiringPi::sendPacket(const uint8_t* buffer, size_t len, uint32_t tim
     {
         std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
 
-        // 1. Chuyển sang chế độ Standby
+        // 1. Switch to Standby
         setMode(MODE_STDBY);
 
-        // 2. Đảm bảo cấu hình công suất phát PA_BOOST (+17 dBm)
+        // 2. Ensure PA_BOOST (+17 dBm)
         writeRegister(REG_PA_CONFIG, 0x8F);
         writeRegister(REG_PA_DAC, 0x84);
 
-        // 3. Đặt con trỏ FIFO về TX Base
+        // 3. Reset FIFO pointer to TX base
         uint8_t txBase = readRegister(REG_FIFO_TX_BASE_ADDR);
         writeRegister(REG_FIFO_ADDR_PTR, txBase);
 
-        // 4. Nạp dữ liệu vào FIFO
+        // 4. Write payload into FIFO
         burstWrite(REG_FIFO, buffer, (uint8_t)len);
 
-        // 5. Thiết lập độ dài Payload
+        // 5. Set payload length
         writeRegister(REG_PAYLOAD_LENGTH, (uint8_t)len);
 
-        // 6. Cấu hình DIO0: ngắt TxDone (bits 7:6 = 01 -> 0x40)
+        // 6. Map DIO0 to TxDone (0x40)
         writeRegister(REG_DIO_MAPPING_1, 0x40);
 
-        // 7. Xóa cờ ngắt cũ
+        // 7. Clear pending IRQ flags
         writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-        // 8. Bật chế độ phát sóng TX
+        // 8. Enter TX mode
         setMode(MODE_TX);
     }
 
-    // 8b. Chờ cờ TxDone (không giữ s_spiMutex khi sleep để các kênh RX khác không bị nghẽn)
+    // Wait for TxDone without holding s_spiMutex so RX threads are not blocked
     uint32_t waited = 0;
     bool success = false;
     while (waited < timeoutMs) {
         uint8_t irq = readRegister(REG_IRQ_FLAGS);
-        if (irq & 0x08) { // TxDone hoàn tất
+        if (irq & 0x08) { // TxDone
             success = true;
             break;
         }
@@ -252,13 +244,13 @@ bool SX1278_WiringPi::sendPacket(const uint8_t* buffer, size_t len, uint32_t tim
 
     {
         std::lock_guard<std::recursive_mutex> lock(s_spiMutex);
-        // 9. Xóa cờ ngắt
+        // 9. Clear IRQ flags
         writeRegister(REG_IRQ_FLAGS, 0xFF);
 
-        // 10. Đặt lại DIO0 về RxDone (0x00)
+        // 10. Restore DIO0 to RxDone (0x00)
         writeRegister(REG_DIO_MAPPING_1, 0x00);
 
-        // 11. Chuyển lại về chế độ nhận liên tục
+        // 11. Return to continuous RX
         setMode(MODE_RXCONTINUOUS);
     }
 

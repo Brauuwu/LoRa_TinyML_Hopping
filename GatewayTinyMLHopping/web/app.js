@@ -1,4 +1,4 @@
-/* ── LoRa 433 MHz RF Mission Control — Evaluation Dashboard (1000 Pkts) ─── */
+/* LoRa 433 MHz RF Mission Control — Evaluation Dashboard (1000 pkts) */
 
 const MAX_PACKETS_TARGET = 1000;
 const SCOPE_MAX_POINTS = 60;
@@ -56,7 +56,7 @@ function showToast(message, type = "info") {
   }, 3400);
 }
 
-// ── Polling /api/status ───────────────────────────────────────────────────
+// Poll /api/status
 async function fetchGatewayStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -71,7 +71,7 @@ async function fetchGatewayStatus() {
   }
 }
 
-// ── Render Dashboard ──────────────────────────────────────────────────────
+// Render dashboard state
 function renderDashboard(data) {
   const txt = document.getElementById("gw-status-text");
   const pill = document.getElementById("gw-status-pill");
@@ -93,7 +93,7 @@ function renderDashboard(data) {
   const elTotal = document.getElementById("stat-total-packets");
   if (elTotal) elTotal.textContent = data.gateway.total_packets || 0;
 
-  // PDR Trung Bình: tính toán chuẩn xác từ danh sách các node
+  // Average PDR computed across active nodes
   let totalRx = 0;
   let totalExp = 0;
   if (data.nodes && Array.isArray(data.nodes)) {
@@ -126,7 +126,7 @@ function renderDashboard(data) {
       const pct = total > 0 ? (counts[i] * 100) / total : 0;
       const elCount = document.getElementById(`ch${i + 1}-pkts`);
       const elBar = document.getElementById(`bar-ch${i + 1}`);
-      if (elCount) elCount.textContent = `${counts[i]} gói (${pct.toFixed(1)}%)`;
+      if (elCount) elCount.textContent = `${counts[i]} pkts (${pct.toFixed(1)}%)`;
       if (elBar) elBar.style.width = `${pct.toFixed(1)}%`;
     }
   }
@@ -148,13 +148,13 @@ function renderDashboard(data) {
 
       const statePill = document.getElementById(`state-pill-${id}`);
       if (statePill) {
-        let text = "CHỜ LỆNH";
+        let text = "WAIT";
         let cls = "node-state-pill";
         if (node.state === "TX") {
-          text = "ĐANG PHÁT";
+          text = "TX";
           cls = "node-state-pill tx";
         } else if (node.state === "FINISHED" || node.state === "DONE") {
-          text = "HOÀN THÀNH";
+          text = "FINISHED";
           cls = "node-state-pill done";
         }
         statePill.textContent = text;
@@ -198,7 +198,7 @@ function renderDashboard(data) {
       const fcntElem = document.getElementById(`fcnt-${id}`);
       if (fcntElem) fcntElem.textContent = node.fcnt !== undefined ? node.fcnt : 0;
       let pdr = Number(node.pdr || 0);
-      // Lọc bỏ lỗi khi maxPacketId từ gateway bị nhảy vọt do nhiễu bit
+      // Guard against bit-corrupted maxPacketId spikes
       if (node.expected && (node.expected > MAX_PACKETS_TARGET || (pdr < 20.0 && pkts >= 100))) {
         pdr = Math.min(100.0, (pkts / MAX_PACKETS_TARGET) * 100.0);
       }
@@ -216,10 +216,10 @@ function renderDashboard(data) {
       if (otaBadge) {
         if (node.cfg_confirmed || node.state === "TX") {
           otaBadge.className = "ota-badge stable";
-          otaBadge.textContent = "ỔN ĐỊNH ✓";
+          otaBadge.textContent = "CONFIRMED";
         } else {
           otaBadge.className = "ota-badge pending";
-          otaBadge.textContent = "CHỜ XÁC NHẬN ⏳";
+          otaBadge.textContent = "PENDING";
         }
       }
 
@@ -262,7 +262,7 @@ function renderDashboard(data) {
   }
 }
 
-// ── Scope History & Canvas Rendering ──────────────────────────────────────
+// Oscilloscope history and canvas rendering
 function ingestScopeEvents(events) {
   let added = false;
   events.forEach(ev => {
@@ -298,7 +298,7 @@ function resetScopeHistory() {
   g_scopePoints.length = 0;
   g_seenEventKeys.clear();
   drawScopeCanvas();
-  showToast("Đã làm mới biểu đồ dao động ký RF.", "info");
+  showToast("RF oscilloscope cleared.", "info");
 }
 
 function drawScopeCanvas() {
@@ -378,7 +378,7 @@ function drawScopeCanvas() {
     ctx.fillStyle = "#566b82";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Chờ dữ liệu gói tin LoRa (DATA) từ Gateway...", padL + plotW / 2, H / 2);
+    ctx.fillText("Waiting for LoRa DATA packets from Gateway...", padL + plotW / 2, H / 2);
     return;
   }
 
@@ -441,7 +441,7 @@ function drawScopeCanvas() {
   });
 }
 
-// ── Terminal Log Rendering & Filtering ────────────────────────────────────
+// Event console rendering and filtering
 function setLogFilter(filterType, btn) {
   g_logFilter = filterType;
   document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
@@ -490,12 +490,12 @@ function renderTerminal(events) {
   }
 }
 
-// ── REST API Actions ──────────────────────────────────────────────────────
+// REST API actions
 async function applySessionName() {
   const input = document.getElementById("session-name-input");
   const newName = input.value.trim();
   if (!newName) {
-    showToast("Vui lòng nhập tên phiên đo đạc!", "error");
+    showToast("Please enter a session name!", "error");
     return;
   }
 
@@ -507,22 +507,22 @@ async function applySessionName() {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã đổi phiên đo: "${newName}"`, "success");
+      showToast(`Session updated: "${newName}"`, "success");
       g_currentSessionName = newName;
       document.getElementById("path-csv").textContent = `csv/${newName}.csv`;
       document.getElementById("path-txt").textContent = `logs/${newName}.txt`;
     } else {
-      showToast(`Lỗi: ${data.message}`, "error");
+      showToast(`Error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể kết nối tới Gateway!", "error");
+    showToast("Failed to connect to Gateway!", "error");
   }
 }
 
 async function triggerSelectedNodes(action) {
   const checkedBoxes = document.querySelectorAll(".node-select-chk:checked");
   if (checkedBoxes.length === 0) {
-    showToast("Vui lòng tích chọn ít nhất 1 Node!", "error");
+    showToast("Please select at least one node!", "error");
     return;
   }
   const selectedNodes = Array.from(checkedBoxes).map(cb => cb.value).join(",");
@@ -540,10 +540,10 @@ async function triggerNode(target, action) {
     if (data.success) {
       showToast(data.message, action === "START" ? "success" : "info");
     } else {
-      showToast(`Lỗi: ${data.message}`, "error");
+      showToast(`Error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể gửi lệnh tới Gateway!", "error");
+    showToast("Failed to send command to Gateway!", "error");
   }
 }
 
@@ -554,7 +554,7 @@ async function applyOtaConfig(node) {
   const badge = document.getElementById(`ota-badge-${node}`);
   if (badge) {
     badge.className = "ota-badge pending";
-    badge.textContent = "ĐANG GỬI ⏳";
+    badge.textContent = "SENDING";
   }
 
   try {
@@ -565,12 +565,12 @@ async function applyOtaConfig(node) {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi lệnh đổi tần số Node ${node} sang ${freq} MHz...`, "info");
+      showToast(`Sent frequency change to Node ${node} (${freq} MHz)...`, "info");
     } else {
-      showToast(`Lỗi cấu hình: ${data.message}`, "error");
+      showToast(`Config error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu cấu hình OTA!", "error");
+    showToast("Failed to send OTA config request!", "error");
   }
 }
 
@@ -580,7 +580,7 @@ async function applyPayloadConfig(node) {
   const badge = document.getElementById(`payload-badge-${node}`);
   if (badge) {
     badge.className = "payload-badge pending";
-    badge.textContent = "ĐANG GỬI ⏳";
+    badge.textContent = "SENDING";
   }
 
   try {
@@ -591,20 +591,20 @@ async function applyPayloadConfig(node) {
     });
     const data = await res.json();
     if (data.success) {
-      const szName = (size === 0) ? "Tự động (30–242B)" : `${size} Bytes`;
-      showToast(`Đã gửi lệnh đổi Payload Node ${node} sang ${szName}...`, "info");
+      const szName = (size === 0) ? "Auto (30-242B)" : `${size} Bytes`;
+      showToast(`Sent payload size change to Node ${node} (${szName})...`, "info");
     } else {
-      showToast(`Lỗi cấu hình: ${data.message}`, "error");
+      showToast(`Config error: ${data.message}`, "error");
       if (badge) {
         badge.className = "payload-badge";
-        badge.textContent = "LỖI";
+        badge.textContent = "ERROR";
       }
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu cấu hình Payload Size!", "error");
+    showToast("Failed to send payload size config request!", "error");
     if (badge) {
       badge.className = "payload-badge";
-      badge.textContent = "LỖI";
+      badge.textContent = "ERROR";
     }
   }
 }
@@ -621,7 +621,7 @@ async function setHoppingMode(target, mode) {
     const badge = document.getElementById(`mode-badge-${n}`);
     if (badge) {
       badge.className = "payload-badge pending";
-      badge.textContent = "ĐANG GỬI ⏳";
+      badge.textContent = "SENDING";
     }
   });
 
@@ -633,12 +633,12 @@ async function setHoppingMode(target, mode) {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi lệnh chuyển ${target} sang ${mode}...`, "info");
+      showToast(`Sent mode switch (${target} -> ${mode})...`, "info");
     } else {
-      showToast(`Lỗi chuyển chế độ: ${data.message}`, "error");
+      showToast(`Mode switch error: ${data.message}`, "error");
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu chuyển chế độ Hopping!", "error");
+    showToast("Failed to send hopping mode switch!", "error");
   }
 }
 
@@ -651,10 +651,10 @@ async function pingNodes(target = "ALL") {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`Đã gửi Ping (${target}). Đang chờ phản hồi...`, "info");
+      showToast(`Ping sent (${target}). Waiting for reply...`, "info");
     }
   } catch (err) {
-    showToast("Không thể gửi yêu cầu Ping!", "error");
+    showToast("Failed to send ping request!", "error");
   }
 }
 
@@ -664,7 +664,7 @@ function toggleSelectAllNodes(checked) {
 
 function clearConsole() {
   document.getElementById("terminal-body").innerHTML = "";
-  showToast("Đã xóa nhật ký giao diện.", "info");
+  showToast("Console log cleared.", "info");
 }
 
 document.addEventListener("DOMContentLoaded", () => {

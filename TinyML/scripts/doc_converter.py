@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-doc_converter.py - Tự động chuyển đổi tài liệu đa định dạng (PDF, DOCX, PPTX) sang Markdown
-Sử dụng Docling engine qua uv.
-"""
+"""doc_converter.py - Convert documents (PDF, DOCX, PPTX) to Markdown/JSON/HTML via Docling."""
 
 import sys
 import subprocess
@@ -11,7 +8,7 @@ from pathlib import Path
 def convert_document(input_file: str, output_dir: str = None, to_format: str = "md"):
     inp = Path(input_file).resolve()
     if not inp.exists():
-        print(f"Error: File không tồn tại: {inp}")
+        print(f"Error: File not found: {inp}")
         sys.exit(1)
         
     out = Path(output_dir).resolve() if output_dir else inp.parent
@@ -25,17 +22,17 @@ def convert_document(input_file: str, output_dir: str = None, to_format: str = "
         "--device", "cpu"
     ]
     
-    print(f"[*] Đang chuyển đổi: {inp.name} -> {to_format} tại {out}...")
+    print(f"[*] Converting {inp.name} -> {to_format} into {out}...")
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode == 0:
-        print(f"[+] Thành công! File kết quả nằm tại: {out}")
+        print(f"[+] Done! Output saved in: {out}")
     else:
-        print(f"[-] Thất bại: {res.stderr}")
+        print(f"[-] Failed: {res.stderr}")
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Cách sử dụng: python doc_converter.py <đường_dẫn_tài_liệu> [thư_mục_xuất] [định_dạng: md|json|html]")
-        print("Ví dụ: python doc_converter.py docs/PHAT_BIEU_BAI_TOAN.docx docs/ md")
+        print("Usage: python doc_converter.py <document_path> [output_dir] [format: md|json|html]")
+        print("Example: python doc_converter.py docs/problem_statement.docx docs/ md")
         sys.exit(1)
         
     in_file = sys.argv[1]

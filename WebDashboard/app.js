@@ -1,7 +1,7 @@
-/* ═══════════════════════════════════════════════════════════════════════════
+/* =
    LoRa 433 MHz Web Serial & The Things Stack Gateway Dashboard — app.js
    Enhanced with UI/UX Pro Max: Realtime Signal Meter, Quick Filter & Export
-   ═══════════════════════════════════════════════════════════════════════════ */
+   = */
 
 (() => {
   "use strict";
@@ -135,7 +135,7 @@
   // ── Serial Connection ────────────────────────────────────────────────────
   async function connectSerial() {
     if (!("serial" in navigator)) {
-      toast("Trình duyệt không hỗ trợ Web Serial API. Vui lòng mở bằng Chrome hoặc Edge.", "error");
+      toast("Web Serial API is not supported in this browser. Please use Chrome or Edge.", "error");
       return;
     }
     try {
@@ -144,7 +144,7 @@
       writer = port.writable.getWriter();
       keepReading = true;
       setConnected(true);
-      toast("Đã kết nối Serial thành công!", "success");
+      toast("Serial connected!", "success");
       readLoop();
 
       // Query current LoRa and Gateway settings from ESP32
@@ -155,7 +155,7 @@
 
     } catch (err) {
       if (err.name !== "NotFoundError") {
-        toast("Kết nối lỗi: " + err.message, "error");
+        toast("Connection error: " + err.message, "error");
       }
     }
   }
@@ -168,7 +168,7 @@
       if (port)   { await port.close(); port = null; }
     } catch (_) { /* already closed */ }
     setConnected(false);
-    toast("Đã ngắt kết nối Serial.", "info");
+    toast("Serial disconnected.", "info");
   }
 
   async function readLoop() {
@@ -183,7 +183,7 @@
         if (value) processChunk(value);
       }
     } catch (err) {
-      if (keepReading) toast("Lỗi đọc dữ liệu Serial: " + err.message, "error");
+      if (keepReading) toast("Serial read error: " + err.message, "error");
     } finally {
       reader.releaseLock();
       reader = null;
@@ -331,7 +331,7 @@
     }
     if (obj.pwr  != null) $("#cfg-pwr").value  = obj.pwr;
     if (obj.pre  != null) $("#cfg-pre").value  = obj.pre;
-    toast("Đã đồng bộ tham số LoRa từ thiết bị.", "success");
+    toast("Synced LoRa parameters from device.", "success");
   }
 
   // ── Gateway Info Handler ─────────────────────────────────────────────────
@@ -362,11 +362,11 @@
     } else if (obj.wifi_status === "ap_mode") {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> AP Mode Active';
       wifiBadge.className = "badge ap_mode";
-      lblGwStatus.textContent = "Trạm phát AP: " + (obj.ssid || "LoRa-Gateway-AP");
+      lblGwStatus.textContent = "AP Mode: " + (obj.ssid || "LoRa-Gateway-AP");
     } else {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> WiFi: Off';
       wifiBadge.className = "badge disconnected";
-      lblGwStatus.textContent = "Chưa kết nối (Nhấn BOOT để bật AP)";
+      lblGwStatus.textContent = "Not connected (hold BOOT for AP mode)";
     }
   }
 
@@ -375,26 +375,26 @@
     if (obj.status === "connecting") {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> WiFi: Connecting...';
       wifiBadge.className = "badge disconnected";
-      lblGwStatus.textContent = "Đang kết nối WiFi " + (obj.ssid || "") + "...";
-      toast("Đang kết nối vào WiFi " + (obj.ssid || "") + "...", "info");
+      lblGwStatus.textContent = "Connecting WiFi " + (obj.ssid || "") + "...";
+      toast("Connecting to WiFi " + (obj.ssid || "") + "...", "info");
     } else if (obj.status === "connected") {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> WiFi: ' + (obj.ssid || "OK");
       wifiBadge.className = "badge connected";
       lblGwStatus.textContent = "Connected (" + (obj.ssid || "") + ")";
       if (obj.ip) lblGwIp.textContent = obj.ip;
-      toast("WiFi đã kết nối thành công! IP: " + (obj.ip || ""), "success");
+      toast("WiFi connected! IP: " + (obj.ip || ""), "success");
       sendCommand({ cmd: "get_gw_info" });
     } else if (obj.status === "ap_mode") {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> AP Mode Active';
       wifiBadge.className = "badge ap_mode";
       lblGwStatus.textContent = "AP Mode (" + (obj.ssid || "192.168.4.1") + ")";
       if (obj.ip) lblGwIp.textContent = obj.ip;
-      toast("Đã bật trạm AP! Mở http://192.168.4.1 để cấu hình", "info", 5000);
+      toast("AP mode active! Open http://192.168.4.1 to configure", "info", 5000);
     } else if (obj.status === "failed") {
       wifiBadge.innerHTML = '<span class="badge-dot"></span> WiFi: Failed';
       wifiBadge.className = "badge disconnected";
-      lblGwStatus.textContent = "Kết nối thất bại";
-      toast("Kết nối WiFi thất bại: " + (obj.msg || "Timeout"), "error");
+      lblGwStatus.textContent = "Connection failed";
+      toast("WiFi connection failed: " + (obj.msg || "Timeout"), "error");
     }
   }
 
@@ -410,7 +410,7 @@
     try {
       await writer.write(encoder.encode(json));
     } catch (err) {
-      toast("Lỗi ghi Serial: " + err.message, "error");
+      toast("Serial write error: " + err.message, "error");
     }
   }
 
@@ -498,7 +498,7 @@
   if (btnExportLog) {
     btnExportLog.addEventListener("click", () => {
       if (packetRecords.length === 0) {
-        toast("Chưa có bản ghi nào để xuất CSV.", "info");
+        toast("No packet records to export.", "info");
         return;
       }
       let csv = "Packet_ID,Timestamp,Payload,Length,RSSI_dBm,SNR_dB,Forwarded\n";
@@ -516,7 +516,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast(`Đã xuất thành công ${packetRecords.length} gói tin ra CSV!`, "success");
+      toast(`Exported ${packetRecords.length} packets to CSV!`, "success");
     });
   }
 
@@ -555,7 +555,7 @@
       ctx.font = "12px Inter, sans-serif";
       ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
       ctx.textAlign = "center";
-      ctx.fillText("Đang chờ dữ liệu biểu đồ từ các gói tin LoRa tiếp theo...", w / 2, h / 2);
+      ctx.fillText("Waiting for incoming LoRa packets...", w / 2, h / 2);
       ctx.textAlign = "left";
       return;
     }
@@ -631,7 +631,7 @@
     const freqInput = $("#cfg-freq");
     if (freqInput) {
       freqInput.value = freqStr;
-      toast(`Đã chọn tần số ${freqStr} MHz. Bấm "Apply" để lưu.`, "info");
+      toast(`Selected ${freqStr} MHz. Click "Apply" to save.`, "info");
       highlightActiveChannelPill(freqStr);
     }
   }
@@ -660,7 +660,7 @@
     if (logEmpty) logEmpty.classList.remove("hidden");
     if (logCount) logCount.textContent = "0 msgs";
     if (btnScrollBottom) btnScrollBottom.classList.add("hidden");
-    toast("Đã xóa bảng log.", "info");
+    toast("Log table cleared.", "info");
   });
 
   // Scroll monitoring: Show/hide "Scroll to bottom" button
@@ -688,11 +688,11 @@
   btnCopyEui.addEventListener("click", () => {
     const eui = valGwEui.textContent.trim();
     if (!eui || eui.includes("-")) {
-      toast("Chưa có Gateway EUI để copy. Hãy kết nối Serial trước.", "error");
+      toast("No Gateway EUI available. Connect Serial first.", "error");
       return;
     }
     navigator.clipboard.writeText(eui).then(() => {
-      toast(`Đã copy Gateway EUI: ${eui}`, "success");
+      toast(`Copied Gateway EUI: ${eui}`, "success");
     }).catch(() => {
       toast(`Gateway EUI: ${eui}`, "info");
     });
@@ -715,18 +715,18 @@
       server: server || "eu1.cloud.thethings.network",
       port: portNum || 1700
     });
-    toast("Đang lưu cấu hình TTS Cloud tới thiết bị...", "info");
+    toast("Saving TTS Cloud config to device...", "info");
   });
 
   // Remote AP Mode trigger
   btnTriggerAp.addEventListener("click", () => {
     sendCommand({ cmd: "start_ap" });
-    toast("Đang kích hoạt trạm phát AP Mode...", "info");
+    toast("Enabling AP mode...", "info");
   });
 
   btnReadGw.addEventListener("click", () => {
     sendCommand({ cmd: "get_gw_info" });
-    toast("Đang làm mới thông tin Gateway...", "info");
+    toast("Refreshing gateway info...", "info");
   });
 
   // LoRa Hardware Config Form
@@ -748,7 +748,7 @@
       cmd: "cfg",
       freq, bw, sf, cr, sw, pwr, pre
     });
-    toast("Đang gửi tham số LoRa mới tới thiết bị...", "info");
+    toast("Sending LoRa parameters to device...", "info");
   });
 
   // Initial draw

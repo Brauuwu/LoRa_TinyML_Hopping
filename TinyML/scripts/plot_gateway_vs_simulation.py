@@ -96,8 +96,8 @@ data = {
         "tiny_sim":   sim_tiny_rssi,
         "rand_gw":    rand_gw_rssi,
         "tiny_gw":    tiny_gw_rssi,
-        "ylabel":     "RSSI trung bình (dBm)",
-        "title":      "RSSI: Mô phỏng vs Thực nghiệm",
+        "ylabel":     "Average RSSI (dBm)",
+        "title":      "RSSI: Simulation vs Gateway",
         "fmt":        "{:.1f}",
         "neg":        True,
     },
@@ -106,8 +106,8 @@ data = {
         "tiny_sim":   sim_tiny_snr,
         "rand_gw":    rand_gw_snr,
         "tiny_gw":    tiny_gw_snr,
-        "ylabel":     "SNR trung bình (dB)",
-        "title":      "SNR: Mô phỏng vs Thực nghiệm",
+        "ylabel":     "Average SNR (dB)",
+        "title":      "SNR: Simulation vs Gateway",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -117,7 +117,7 @@ data = {
         "rand_gw":    rand_gw_pdr,
         "tiny_gw":    tiny_gw_pdr,
         "ylabel":     "PDR (%)",
-        "title":      "PDR: Mô phỏng vs Thực nghiệm",
+        "title":      "PDR: Simulation vs Gateway",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
@@ -126,18 +126,18 @@ data = {
         "tiny_sim":   sim_tiny_hop,
         "rand_gw":    rand_gw_hop,
         "tiny_gw":    tiny_gw_hop,
-        "ylabel":     "Tần suất nhảy kênh (%)",
-        "title":      "Hop Rate: Mô phỏng vs Thực nghiệm",
+        "ylabel":     "Hop Rate (%)",
+        "title":      "Hop Rate: Simulation vs Gateway",
         "fmt":        "{:.1f}",
         "neg":        False,
     },
 }
 
 # ── Colors ────────────────────────────────────────────────────────────────────
-C_RAND      = "#1565C0"   # Xanh dương – Random (Mô phỏng)
-C_TINY      = "#2E7D32"   # Xanh lá – TinyML (Mô phỏng)
-C_RAND_LINE = "#DC2626"   # Đỏ tươi – Random (Thực tế GW)
-C_TINY_LINE = "#EA580C"   # Cam đậm – TinyML (Thực tế GW)
+C_RAND      = "#1565C0"   # Blue: Random (Simulation)
+C_TINY      = "#2E7D32"   # Green: TinyML (Simulation)
+C_RAND_LINE = "#DC2626"   # Red: Random (Gateway)
+C_TINY_LINE = "#EA580C"   # Orange: TinyML (Gateway)
 BAR_A       = 0.78        # Bar alpha
 
 # ── Figure layout (tuned for crisp readability when scaled to 15.8 cm Word width) ─
@@ -220,7 +220,7 @@ for idx, key in enumerate(order):
     # Styling
     ax.set_title(d["title"], fontsize=16.5, fontweight='bold', pad=9)
     ax.set_ylabel(d["ylabel"], fontsize=14.5, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=14.5, fontweight='bold')
+    ax.set_xlabel("Payload Size (Bytes)", fontsize=14.5, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels(xlabels, fontsize=13.5, fontweight='bold')
     ax.tick_params(axis='y', labelsize=13.0)
@@ -230,12 +230,12 @@ for idx, key in enumerate(order):
 
 # Shared 4-column horizontal legend at top of figure (no overlap on bars!)
 legend_handles = [
-    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
-    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Mô phỏng)"),
+    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Simulation)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Simulation)"),
     Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
-           markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
+           markeredgecolor='white', markeredgewidth=1.5, label="Random (Gateway)"),
     Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
-           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)"),
+           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Gateway)"),
 ]
 
 fig.legend(

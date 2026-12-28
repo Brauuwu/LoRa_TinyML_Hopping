@@ -2,15 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 10_plot_model_sizes.py
-Phân tích và trực quan hóa kích thước bộ nhớ (Memory Footprint) của các mô hình TinyML:
-  1. Kích thước thực tế của 5 kiến trúc TinyML trên hệ thống (FCNN, 1D-CNN, GRU, Separable CNN, ResNet-1D):
-     - Dung lượng FlatBuffer TensorFlow Lite (.tflite) lưu trên Flash
-     - Dung lượng mã nguồn mảng C Header (.h) nhúng vào firmware ESP32
-     - Số lượng tham số mạng (Parameters)
-
-Đầu ra:
-  - TinyML/figures/model_size_footprint.png
-  - TinyML/figures/model_format_size_comparison.png
+Analyze and plot flash/disk footprint and parameter counts for the 5 TinyML models,
+plus Keras/HDF5 vs. float32 TFLite FlatBuffer format sizes.
 """
 
 import os
@@ -34,7 +27,7 @@ os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def get_actual_model_files_data():
-    """Đọc kích thước thực tế của các file mô hình đã huấn luyện trong thư mục models/"""
+    """Read actual file sizes and parameter counts from TinyML/models/."""
     model_keys = [
         ("FCNN", "model_fcnn.h", "FCNN.tflite"),
         ("1D_CNN", "model_1d_cnn.h", "1D_CNN.tflite"),
@@ -43,7 +36,7 @@ def get_actual_model_files_data():
         ("GRU_RNN", "model_gru_rnn.h", "GRU_RNN.tflite"),
     ]
 
-    # Đọc benchmark summary nếu có
+    # Load parameter counts from summary CSV
     summary_csv = os.path.join(MODELS_DIR, "models_benchmark_summary.csv")
     params_dict = {}
     if os.path.exists(summary_csv):
@@ -72,7 +65,7 @@ def get_actual_model_files_data():
         })
 
     df_models = pd.DataFrame(records)
-    print("\n[DATA] Kích thước thực tế đo từ thư mục models/:")
+    print("\n[DATA] Model sizes measured from TinyML/models/:")
     print(df_models.to_string(index=False))
     return df_models
 
@@ -80,9 +73,7 @@ def get_actual_model_files_data():
 def plot_charts(df_models):
     plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
 
-    # ──────────────────────────────────────────────────────────────────────────
-    # 1. BIỂU ĐỒ SO SÁNH DUNG LƯỢNG 5 KIẾN TRÚC MÔ HÌNH THỰC TẾ
-    # ──────────────────────────────────────────────────────────────────────────
+    # Footprint and parameter count comparison
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.0), dpi=300)
 
     # (a) TFLite FlatBuffer vs C Header Flash Size
@@ -126,13 +117,13 @@ def plot_charts(df_models):
     out_footprint = os.path.join(FIGURES_DIR, "model_size_footprint.png")
     plt.savefig(out_footprint)
     plt.close()
-    print(f"  [OK] Đã lưu biểu đồ dung lượng 5 mô hình: {out_footprint}")
+    print(f"  [OK] Saved model footprint chart: {out_footprint}")
 
 
 def plot_format_comparison():
-    """Vẽ biểu đồ 2 panel so sánh kích thước Keras/HDF5 và TFLite FlatBuffer."""
-    def _fmt_vn(val):
-        return f"{val:.2f}".replace(".", ",")
+    """Plot 2-panel comparison of Keras/HDF5 vs. float32 TFLite FlatBuffer sizes."""
+    def _fmt_num(val):
+        return f"{val:.2f}"
 
     arch_specs = [
         ("FCNN", "FCNN"),
@@ -182,15 +173,15 @@ def plot_format_comparison():
     ax1.set_ylim(0, ymax1)
     ax1.set_xticks(x1)
     ax1.set_xticklabels(labels, fontsize=12.0, fontweight="bold")
-    ax1.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
-    ax1.set_title("(a) Dung lượng .keras và .tflite của 5 mô hình", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
+    ax1.set_ylabel("File Size (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
+    ax1.set_title("(a) .keras vs .tflite Size Across 5 Models", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
     ax1.legend(loc="upper center", bbox_to_anchor=(0.5, 0.99), ncol=2, frameon=True, fontsize=12.5, facecolor="#F8FAFC", edgecolor="#CBD5E1")
     for bar in b1:
         v = bar.get_height()
-        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_vn(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#334155")
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_num(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#334155")
     for bar in b2:
         v = bar.get_height()
-        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_vn(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#0F766E")
+        ax1.text(bar.get_x() + bar.get_width() / 2, v + ymax1 * 0.014, _fmt_num(v), ha="center", va="bottom", fontsize=11.2, fontweight="bold", color="#0F766E")
 
     x2 = np.arange(len(gru_labels))
     b3 = ax2.bar(x2, gru_kb, width=0.52, color=gru_colors, zorder=3)
@@ -198,28 +189,28 @@ def plot_format_comparison():
     ax2.set_ylim(0, ymax2)
     ax2.set_xticks(x2)
     ax2.set_xticklabels(gru_labels, fontsize=12.5, fontweight="bold")
-    ax2.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
-    ax2.set_title("(b) Các định dạng xuất của GRU-RNN", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
+    ax2.set_ylabel("File Size (KB)", fontsize=13.0, fontweight="bold", color="#1E293B")
+    ax2.set_title("(b) GRU-RNN Export Format Sizes", fontsize=14.0, fontweight="bold", pad=12, color="#0F172A")
     for bar, clr in zip(b3, gru_colors):
         v = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width() / 2, v + ymax2 * 0.015, f"{_fmt_vn(v)} KB", ha="center", va="bottom", fontsize=12.2, fontweight="bold", color=clr)
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + ymax2 * 0.015, f"{_fmt_num(v)} KB", ha="center", va="bottom", fontsize=12.2, fontweight="bold", color=clr)
 
     plt.tight_layout()
     out_fmt = os.path.join(FIGURES_DIR, "model_format_size_comparison.png")
     plt.savefig(out_fmt, dpi=300, facecolor="#FFFFFF")
     plt.close()
-    print(f"  [OK] Đã lưu biểu đồ so sánh định dạng: {out_fmt}")
+    print(f"  [OK] Saved format comparison chart: {out_fmt}")
 
 
 def main():
     print("=" * 76)
-    print(" BƯỚC 10: PHÂN TÍCH KÍCH THƯỚC BỘ NHỚ TINYML")
+    print(" STEP 10: TINYML MODEL SIZE ANALYSIS")
     print("=" * 76)
 
     df_models = get_actual_model_files_data()
     plot_charts(df_models)
     plot_format_comparison()
-    print("\n[HOÀN TẤT] Bước 10 đã phân tích và lưu biểu đồ dung lượng thành công!")
+    print("\n[DONE] Step 10 exported model size charts.")
 
 
 if __name__ == "__main__":

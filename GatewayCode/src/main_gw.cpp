@@ -1,6 +1,6 @@
 /*
  * Multi-Channel LoRa Gateway on Raspberry Pi CM4 + 3x Ra-02 (SX1278)
- * Entry point điều phối các module RTOS, RF, Logger và Web API.
+ * Entry point coordinating RTOS, RF, logger, and web API modules.
  */
 
 #include <stdio.h>
@@ -29,8 +29,8 @@ int main(int argc, char* argv[]) {
 
     printf("=========================================================\n");
     printf("   LoRa Multi-Channel Gateway (Raspberry Pi CM4 + 3x Ra-02)\n");
-    printf("   Hệ điều hành: Webserver Nginx (Port 80) + POSIX RTOS\n");
-    printf("   Kênh: %.3f MHz | %.3f MHz | %.3f MHz\n", MODULE1_FREQ, MODULE2_FREQ, MODULE3_FREQ);
+    printf("   Stack: Nginx Web Server (Port 80) + POSIX Threads\n");
+    printf("   Channels: %.3f MHz | %.3f MHz | %.3f MHz\n", MODULE1_FREQ, MODULE2_FREQ, MODULE3_FREQ);
     printf("=========================================================\n\n");
 
     SX1278_WiringPi radio1(MODULE1_CS_PIN, MODULE1_RST_PIN, MODULE1_DIO0_PIN, MODULE1_FREQ);
@@ -63,7 +63,7 @@ int main(int argc, char* argv[]) {
 
     SafeQueue<LoRaPacket> packetQueue;
 
-    printf("[RTOS] Đang kích hoạt các Task thời gian thực...\n");
+    printf("[RTOS] Starting real-time threads...\n");
     std::thread tLogger(task_logger, &packetQueue, csvPath, txtPath);
     std::thread tRx1(task_lora_rx, 1, &radio1, &packetQueue);
     std::thread tRx2(task_lora_rx, 2, &radio2, &packetQueue);
@@ -77,8 +77,8 @@ int main(int argc, char* argv[]) {
     std::thread tCmd(task_console_controller);
     tCmd.detach();
 
-    printf("\n[RTOS] Toàn bộ hệ thống Gateway & Web Server đã sẵn sàng!\n");
-    printf("[WEB]  Truy cập giao diện quản trị tại: http://<IP_CM4>/ (Port 80)\n\n");
+    printf("\n[RTOS] Gateway and Web Server are ready!\n");
+    printf("[WEB]  Dashboard URL: http://<CM4_IP>/ (Port 80)\n\n");
 
     usleep(500000);
     broadcastCommand("CMD:PING:ALL");
@@ -90,6 +90,6 @@ int main(int argc, char* argv[]) {
     tLogger.join();
     webServer.stop();
 
-    printf("\n[SUCCESS] Gateway đã tắt an toàn. Tạm biệt!\n");
+    printf("\n[SUCCESS] Gateway stopped safely.\n");
     return 0;
 }

@@ -1,9 +1,7 @@
 #include "lorawan.h"
 #include <string.h>
 
-// ═══════════════════════════════════════════════════════════════════════════
-// BẢNG HẰNG SỐ AES-128 (FIPS-197)
-// ═══════════════════════════════════════════════════════════════════════════
+// AES-128 lookup tables (FIPS-197)
 static const uint8_t AES_SBOX[256] = {
     0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
     0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
@@ -113,9 +111,7 @@ void lorawan_aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t
     aes_add_round_key(out, roundKeys + 160);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
 // AES-128 CMAC MIC (RFC 4493 + LoRaWAN 1.0.x Section 4.4)
-// ═══════════════════════════════════════════════════════════════════════════
 static void cmac_left_shift_1(const uint8_t in[16], uint8_t out[16]) {
     uint8_t overflow = 0;
     for (int i = 15; i >= 0; i--) {
@@ -153,7 +149,7 @@ void lorawan_compute_mic(
     uint8_t k1[16], k2[16];
     cmac_generate_subkeys(nwkSKey, k1, k2);
 
-    // Khối B0 theo chuẩn LoRaWAN 1.0.x
+    // LoRaWAN 1.0.x B0 block
     uint8_t b0[16] = {
         0x49, 0x00, 0x00, 0x00, 0x00,
         dir,
@@ -172,11 +168,11 @@ void lorawan_compute_mic(
     uint8_t X[16] = {0};
     uint8_t Y[16];
 
-    // Xử lý khối đầu tiên B0
+    // Process initial B0 block
     for (int i = 0; i < 16; i++) Y[i] = X[i] ^ b0[i];
     lorawan_aes128_encrypt(nwkSKey, Y, X);
 
-    // Xử lý các khối tiếp theo của msg
+    // Process message blocks
     size_t nBlocks = (msgLen == 0) ? 1 : ((msgLen + 15) / 16);
     bool lastComplete = (msgLen > 0) && ((msgLen % 16) == 0);
 
@@ -206,9 +202,7 @@ void lorawan_compute_mic(
     memcpy(outMic, X, 4);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// MÃ HÓA / GIẢI MÃ FRMPAYLOAD (AES-128 CTR, LoRaWAN 1.0.x Section 4.3.3)
-// ═══════════════════════════════════════════════════════════════════════════
+// FRMPayload encryption/decryption (AES-128 CTR, LoRaWAN 1.0.x Section 4.3.3)
 void lorawan_crypt_payload(
     const uint8_t* in,
     uint8_t* out,
@@ -249,9 +243,7 @@ void lorawan_crypt_payload(
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// ÁNH XẠ NODE ID <-> DEVADDR
-// ═══════════════════════════════════════════════════════════════════════════
+// Node ID <-> DevAddr mapping
 uint32_t lorawan_node_to_devaddr(char nodeId) {
     switch (nodeId) {
         case 'A': return LORAWAN_DEVADDR_NODE_A;
@@ -271,9 +263,7 @@ char lorawan_devaddr_to_node(uint32_t devAddr) {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// ĐÓNG GÓI & GIẢI MÃ KHUNG LORAWAN PHYPAYLOAD
-// ═══════════════════════════════════════════════════════════════════════════
+// LoRaWAN PHYPayload encoding and decoding
 bool lorawan_encode_frame(
     uint8_t mtype,
     uint32_t devAddr,
@@ -359,7 +349,7 @@ bool lorawan_decode_frame(
     size_t msgLen = phyLen - 4; // MHDR + MACPayload
     if (1 + fhdrLen > msgLen) return false;
 
-    // Kiểm tra MIC (4 byte cuối)
+    // Verify trailing 4-byte MIC
     uint8_t expectedMic[4];
     lorawan_compute_mic(phy, msgLen, nwkSKey, devAddr, dir, (uint32_t)fcnt, expectedMic);
     memcpy(outFrame->mic, phy + msgLen, 4);

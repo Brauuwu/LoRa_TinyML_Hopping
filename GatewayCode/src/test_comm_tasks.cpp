@@ -15,7 +15,7 @@ void test_comm_task_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<TestPack
         printf("[RTOS] Task_RX_%d (%.3f MHz) -> SCHED_FIFO Priority 80\n",
                channelId, radio->getFrequency());
     } else {
-        printf("[INFO] Task_RX_%d (%.3f MHz) -> SCHED_OTHER (chạy 'sudo' để bật RT)\n",
+        printf("[INFO] Task_RX_%d (%.3f MHz) -> SCHED_OTHER (run with sudo for RT)\n",
                channelId, radio->getFrequency());
     }
 
@@ -74,7 +74,7 @@ void test_comm_task_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<TestPack
         }
         usleep(1000);
     }
-    printf("[RTOS] Task_RX_%d kết thúc.\n", channelId);
+    printf("[RTOS] Task_RX_%d stopped.\n", channelId);
 }
 
 void test_comm_task_logger(SafeQueue<TestPacket>* queue) {
@@ -135,11 +135,11 @@ void test_comm_task_logger(SafeQueue<TestPacket>* queue) {
                 double avgRssi = (double)rssiSum / totalOk;
                 float avgSnr = snrSum / totalOk;
                 printf("──────────────┼────┼───────────┼──────┼────────┼──────┼───────────┼────────\n");
-                printf(" [STATS] Tổng:%u/%d | CH1:%u CH2:%u CH3:%u | RSSI:%.1f | SNR:%.1f | CRC:%u\n",
+                printf(" [STATS] Total:%u/%d | CH1:%u CH2:%u CH3:%u | RSSI:%.1f | SNR:%.1f | CRC:%u\n",
                        totalOk, TARGET_TEST_PACKETS, chCount[0], chCount[1], chCount[2],
                        avgRssi, avgSnr, totalCrc);
                 if (totalOk % TARGET_TEST_PACKETS == 0) {
-                    printf(" >>> ĐÃ ĐẠT MỤC TIÊU TEST %d GÓI (Nhấn Ctrl+C để xem tổng kết) <<<\n", TARGET_TEST_PACKETS);
+                    printf(" >>> REACHED TARGET %d PACKETS (Press Ctrl+C for summary) <<<\n", TARGET_TEST_PACKETS);
                 }
                 printf("──────────────┼────┼───────────┼──────┼────────┼──────┼───────────┼────────\n");
             }
@@ -153,24 +153,24 @@ void test_comm_task_logger(SafeQueue<TestPacket>* queue) {
 
     printf("\n");
     printf("╔══════════════════════════════════════════════════════════╗\n");
-    printf("║            THỐNG KÊ KẾT QUẢ TEST TRUYỀN THÔNG         ║\n");
+    printf("║           COMMUNICATION TEST RESULT SUMMARY           ║\n");
     printf("╠══════════════════════════════════════════════════════════╣\n");
-    printf("║  Thời gian chạy     : %10.1f giây                  ║\n", elapsed);
-    printf("║  Tổng gói nhận      : %10u                        ║\n", totalOk);
-    printf("║  Lỗi CRC            : %10u                        ║\n", totalCrc);
+    printf("║  Elapsed time       : %10.1f s                     ║\n", elapsed);
+    printf("║  Packets received   : %10u                        ║\n", totalOk);
+    printf("║  CRC errors         : %10u                        ║\n", totalCrc);
     printf("╠──────────────────────────────────────────────────────────╣\n");
-    printf("║  Kênh 1 (%.3f MHz): %10u gói                     ║\n", MODULE1_FREQ, chCount[0]);
-    printf("║  Kênh 2 (%.3f MHz): %10u gói                     ║\n", MODULE2_FREQ, chCount[1]);
-    printf("║  Kênh 3 (%.3f MHz): %10u gói                     ║\n", MODULE3_FREQ, chCount[2]);
+    printf("║  CH1 (%.3f MHz)   : %10u pkts                    ║\n", MODULE1_FREQ, chCount[0]);
+    printf("║  CH2 (%.3f MHz)   : %10u pkts                    ║\n", MODULE2_FREQ, chCount[1]);
+    printf("║  CH3 (%.3f MHz)   : %10u pkts                    ║\n", MODULE3_FREQ, chCount[2]);
     if (totalOk > 0) {
         double avgRssi = (double)rssiSum / totalOk;
         float avgSnr = snrSum / totalOk;
         printf("╠──────────────────────────────────────────────────────────╣\n");
-        printf("║  RSSI trung bình   : %10.1f dBm                    ║\n", avgRssi);
+        printf("║  Average RSSI      : %10.1f dBm                    ║\n", avgRssi);
         printf("║  RSSI (min / max)  : %4d / %4d dBm                ║\n", rssiMin, rssiMax);
-        printf("║  SNR trung bình    : %10.1f dB                     ║\n", avgSnr);
+        printf("║  Average SNR       : %10.1f dB                     ║\n", avgSnr);
         printf("║  SNR  (min / max)  : %5.1f / %5.1f dB               ║\n", snrMin, snrMax);
-        printf("║  Throughput        : %10.2f gói/phút               ║\n",
+        printf("║  Throughput        : %10.2f pkts/min               ║\n",
                totalOk / (elapsed / 60.0));
     }
     printf("╚══════════════════════════════════════════════════════════╝\n");

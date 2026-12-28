@@ -53,7 +53,7 @@ bool LoRaNodeRadio::readDownlink(String& outPayload) {
   uint8_t rawBuf[256];
   int rxState = m_radio.readData(rawBuf, rawLen);
   if (rxState != RADIOLIB_ERR_NONE) {
-    Serial.printf("[RX LORA] Lỗi đọc gói tin (Code: %d)\n", rxState);
+    Serial.printf("[RX LORA] Read error (code: %d)\n", rxState);
     return false;
   }
   LoRaWANFrame lwFrame;
@@ -92,7 +92,7 @@ void LoRaNodeRadio::sendControlResponse(const String& ctrlMsg) {
   digitalWrite(LED_PIN, LOW);
   delay(10);
   m_radio.startReceive();
-  Serial.printf("[CTRL TX LoRaWAN] Đã gửi phản hồi: \"%s\"\n", ctrlMsg.c_str());
+  Serial.printf("[CTRL TX LoRaWAN] Sent reply: \"%s\"\n", ctrlMsg.c_str());
 }
 
 int LoRaNodeRadio::transmitDataPacket(const uint8_t* appPayload, size_t len, unsigned long& outAirTime) {

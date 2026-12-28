@@ -2,12 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 11_export_latex_tables.py
-Tự động chuyển đổi các bảng số liệu thực nghiệm CSV thành mã LaTeX Table (.tex)
-chuẩn luận văn tốt nghiệp (sử dụng gói booktabs).
+Convert experimental CSV summary tables into booktabs LaTeX tables (.tex).
 
-Cách chạy:
-  python 11_export_latex_tables.py
-  python 11_export_latex_tables.py [file_csv_tuy_y]
+Usage:
+  python 11_export_latex_tables.py [optional_csv_path]
 """
 
 import os
@@ -27,17 +25,17 @@ MODELS_DIR = os.path.join(os.path.dirname(__file__), "../models")
 os.makedirs(TABLES_DIR, exist_ok=True)
 
 
-def convert_csv_to_latex(csv_path, output_tex_path, caption="Bảng kết quả thực nghiệm", label="tab:results"):
+def convert_csv_to_latex(csv_path, output_tex_path, caption="Experimental results table", label="tab:results"):
     if not os.path.exists(csv_path):
         return False
 
     df = pd.read_csv(csv_path)
 
-    # Làm tròn số thực cho bảng đẹp hơn
+    # Round floats for cleaner display
     for col in df.select_dtypes(include=['float', 'float64']).columns:
         df[col] = df[col].round(2)
 
-    # Sinh bảng LaTeX dạng booktabs bằng thuần Python
+    # Emit booktabs LaTeX table
     cols = list(df.columns)
     col_align = "l" + "c" * (len(cols) - 1)
     header_str = " & ".join(str(c).replace("_", "\\_") for c in cols) + " \\\\"
@@ -56,7 +54,7 @@ def convert_csv_to_latex(csv_path, output_tex_path, caption="Bảng kết quả 
 \\bottomrule
 \\end{{tabular}}"""
 
-    full_latex = f"""% Bảng sinh tự động từ file: {os.path.basename(csv_path)}
+    full_latex = f"""% Auto-generated from: {os.path.basename(csv_path)}
 \\begin{{table}}[htbp]
 \\centering
 \\caption{{{caption}}}
@@ -68,13 +66,13 @@ def convert_csv_to_latex(csv_path, output_tex_path, caption="Bảng kết quả 
     with open(output_tex_path, "w", encoding="utf-8") as f:
         f.write(full_latex)
 
-    print(f" [OK] Đã xuất LaTeX: {os.path.basename(csv_path)} -> {os.path.basename(output_tex_path)}")
+    print(f" [OK] Exported LaTeX: {os.path.basename(csv_path)} -> {os.path.basename(output_tex_path)}")
     return True
 
 
 def main():
     print("=" * 72)
-    print(" BƯỚC 11: XUẤT CÁC BẢNG SỐ LIỆU THỰC NGHIỆM THÀNH MÃ LATEX TABLE (.TEX)")
+    print(" STEP 11: EXPORT CSV TABLES TO LATEX (.TEX)")
     print("=" * 72)
 
     if len(sys.argv) > 1:
@@ -85,7 +83,7 @@ def main():
         print("=" * 72)
         return
 
-    # Danh sách các bảng thống kê mặc định cần xuất
+    # Default tables to export
     bench_csv = os.path.join(MODELS_DIR, "models_benchmark_summary.csv")
     if not os.path.exists(bench_csv):
         bench_csv = os.path.join(MODELS_DIR, "benchmark_summary.csv")
@@ -93,17 +91,17 @@ def main():
     tables = [
         (os.path.join(READY_DIR, "pdr_summary.csv"),
          os.path.join(TABLES_DIR, "table_pdr_summary.tex"),
-         "Thống kê Tỉ lệ Truyền Thành công (PDR) và Chất lượng Kênh theo Node",
+         "Packet Delivery Ratio (PDR) and Link Quality per Node",
          "tab:pdr_summary"),
 
         (bench_csv,
          os.path.join(TABLES_DIR, "table_benchmark_models.tex"),
-         "So sánh Hiệu năng giữa 5 Kiến trúc Mạng Nơ-ron TinyML trên Hệ thống",
+         "Performance Comparison of 5 TinyML Neural Architectures",
          "tab:benchmark_models"),
 
         (os.path.join(READY_DIR, "comparison_metrics.csv"),
          os.path.join(TABLES_DIR, "table_hopping_comparison.tex"),
-         "Đối sánh Hiệu năng giữa Random Channel Hopping và TinyML Predictive Hopping",
+         "Comparison Between Random Hopping and TinyML Predictive Hopping",
          "tab:hopping_comparison")
     ]
 
@@ -113,20 +111,20 @@ def main():
             count += 1
 
     if count == 0:
-        # Nếu chưa chạy các bước trước, tạo bảng mẫu đối sánh Random vs TinyML
+        # Fallback sample table when prerequisite CSVs are absent
         sample_df = pd.DataFrame({
-            'Kịch bản': ['Random Hopping', 'TinyML Hopping'],
+            'Mode': ['Random Hopping', 'TinyML Hopping'],
             'PDR (%)': [74.5, 98.3],
             'RSSI (dBm)': [-90.4, -79.4],
             'SNR (dB)': [5.4, 8.7],
-            'Gói mất': [255, 17]
+            'Lost': [255, 17]
         })
         sample_csv = os.path.join(READY_DIR, "sample_comparison.csv")
         sample_df.to_csv(sample_csv, index=False)
         out_tex = os.path.join(TABLES_DIR, "table_hopping_comparison.tex")
-        convert_csv_to_latex(sample_csv, out_tex, "So sánh hiệu năng các cơ chế nhảy kênh", "tab:hopping_comparison")
+        convert_csv_to_latex(sample_csv, out_tex, "Channel hopping comparison summary", "tab:hopping_comparison")
 
-    print(f"\n[HOÀN THÀNH] Toàn bộ mã bảng LaTeX được lưu tại thư mục: {TABLES_DIR}")
+    print(f"\n[DONE] LaTeX tables saved to: {TABLES_DIR}")
     print("=" * 72)
 
 

@@ -2,23 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 03_generate_dataset.py
-Tạo các tập dữ liệu Machine Learning từ dữ liệu đã qua bổ sung gói mất (imputed):
-
-1. Tạo thư mục MLData/ (phân chia theo từng End-Node A, B, C và tách theo tần số):
-   - data/MLData/A/ : Chứa các file đo của Node A tách riêng theo từng kênh tần số
-   - data/MLData/B/ : Chứa các file đo của Node B tách riêng theo từng kênh tần số
-   - data/MLData/C/ : Chứa các file đo của Node C tách riêng theo từng kênh tần số
-   - Bổ sung các cờ kênh CH1, CH2, CH3 dựa trên tần số và chất lượng thu.
-
-2. Tạo thư mục MLdataready/ (tổng hợp theo từng kênh tần số):
-   - data/MLdataready/A/   : 433_175.csv, 433_375.csv, 433_575.csv (cho Node A)
-   - data/MLdataready/B/   : 433_175.csv, 433_375.csv, 433_575.csv (cho Node B)
-   - data/MLdataready/C/   : 433_175.csv, 433_375.csv, 433_575.csv (cho Node C)
-   - data/MLdataready/ABC/ : 433_175.csv, 433_375.csv, 433_575.csv (tổng hợp cả 3 Node)
-
-3. Tạo file dataset_ready.csv trong data/ready/:
-   - Cửa sổ trượt chuỗi thời gian (Sliding Window, ts = 10 bước)
-   - Vector 80 đặc trưng input, nhãn kênh tối ưu (target_channel)
+Build ML datasets from imputed CSV logs:
+  1. data/MLData/{A,B,C}/          - Per-node, per-channel files with CH1/CH2/CH3 availability flags.
+  2. data/MLdataready/{A,B,C,ABC}/ - Aggregated per-channel datasets.
+  3. data/ready/dataset_ready.csv  - Cross-channel sliding-window dataset (10 steps x 9 features = 90 inputs).
 """
 
 import os
@@ -39,7 +26,7 @@ MLDATA_DIR = os.path.join(SCRIPT_DIR, "../data/MLData")
 MLDATAREADY_DIR = os.path.join(SCRIPT_DIR, "../data/MLdataready")
 READY_DIR = os.path.join(SCRIPT_DIR, "../data/ready")
 
-# Khởi tạo các thư mục đầu ra
+# Create output directories
 for d in [MLDATA_DIR, MLDATAREADY_DIR, READY_DIR]:
     os.makedirs(d, exist_ok=True)
 
@@ -48,7 +35,7 @@ for node in ['A', 'B', 'C']:
     os.makedirs(os.path.join(MLDATAREADY_DIR, node), exist_ok=True)
 os.makedirs(os.path.join(MLDATAREADY_DIR, "ABC"), exist_ok=True)
 
-# Cấu hình tần số 3 kênh 433 MHz
+# 3-channel 433 MHz frequency configuration
 CHANNELS_433 = [("433_175", 433.175), ("433_375", 433.375), ("433_575", 433.575)]
 
 WINDOW_SIZE = 10
@@ -59,7 +46,7 @@ def detect_channel_config(df):
 
 
 def assign_channel_flags(df, channels_cfg):
-    """Gán 3 cờ kênh CH1, CH2, CH3 cho DataFrame"""
+    """Assign CH1, CH2, CH3 occupancy flags (0 = OK, 1 = occupied/lost)."""
     f1, f2, f3 = channels_cfg[0][1], channels_cfg[1][1], channels_cfg[2][1]
 
     def _get_flags(row):
@@ -75,15 +62,12 @@ def assign_channel_flags(df, channels_cfg):
 
 
 def generate_mldata_and_ready(files, channels_cfg):
-    """
-    1. Tạo MLData/{A, B, C}/
-    2. Tạo MLdataready/{A, B, C, ABC}/
-    """
+    """Generate MLData/{A,B,C}/ and MLdataready/{A,B,C,ABC}/."""
     headers = ['packet_ID', 'source', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
     all_rows = []
 
-    # BƯỚC 1: XỬ LÝ MLData THEO TỪNG NODE
-    print(" [1/3] Đang phân tách dữ liệu theo từng Node vào data/MLData/{A, B, C}...")
+    # Step 1: Split per node into MLData
+    print(" [1/3] Splitting per-node records into data/MLData/{A, B, C}...")
     for filename in files:
         in_path = os.path.join(INPUT_DIR, filename)
         stem = os.path.splitext(filename)[0]
@@ -101,7 +85,7 @@ def generate_mldata_and_ready(files, channels_cfg):
         df_flagged = assign_channel_flags(df, channels_cfg)
         all_rows.append(df_flagged)
 
-        # Phân tách theo từng Node và theo từng KÊNH TẦN SỐ
+        # Split by node and frequency channel
         for node in ['A', 'B', 'C']:
             node_sub = df_flagged[df_flagged['source'] == node]
             if node_sub.empty:
@@ -118,15 +102,15 @@ def generate_mldata_and_ready(files, channels_cfg):
 
     combined_df = pd.concat(all_rows, ignore_index=True)
 
-    # BƯỚC 2: TỔNG HỢP VÀO MLdataready THEO KÊNH TẦN SỐ
-    print(" [2/3] Đang nhóm theo kênh tần số vào data/MLdataready/{A, B, C, ABC}...")
+    # Step 2: Aggregate by frequency channel into MLdataready
+    print(" [2/3] Aggregating by channel into data/MLdataready/{A, B, C, ABC}...")
     ready_headers = ['packet_ID', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
     for ch_name, ch_freq in channels_cfg:
-        # Lọc dữ liệu thuộc kênh tần số này
+        # Select rows on this channel
         ch_mask = (abs(combined_df['frequency'] - ch_freq) < 0.1)
         ch_df = combined_df[ch_mask]
 
-        # 2a. Xuất cho từng Node
+        # Export per node
         for node in ['A', 'B', 'C']:
             node_ch = ch_df[ch_df['source'] == node]
             out_node_ch = os.path.join(MLDATAREADY_DIR, node, f"{ch_name}.csv")
@@ -135,37 +119,26 @@ def generate_mldata_and_ready(files, channels_cfg):
             else:
                 pd.DataFrame(columns=ready_headers).to_csv(out_node_ch, index=False)
 
-        # 2b. Xuất tổng hợp cho toàn mạng ABC
+        # Export combined ABC view
         out_abc = os.path.join(MLDATAREADY_DIR, "ABC", f"{ch_name}.csv")
         if not ch_df.empty:
             ch_df[ready_headers].to_csv(out_abc, index=False)
-            print(f"       + Kênh {ch_name} ({ch_freq} MHz): {len(ch_df)} dòng -> MLdataready/ABC/{ch_name}.csv")
+            print(f"       + Channel {ch_name} ({ch_freq} MHz): {len(ch_df)} rows -> MLdataready/ABC/{ch_name}.csv")
 
     return combined_df
 
 
 def build_sliding_window_dataset(files, target_dir, channels_cfg):
     """
-    BƯỚC 3: Xây dựng tập dữ liệu Chuỗi thời gian Ground-Truth Tối ưu Đa kênh (Cross-Channel Ground-Truth):
-    - Đồng bộ hoá theo (kịch bản, node phát, kích thước tải, packet_ID) trên cả 3 kênh.
-    - 9 đặc trưng chuỗi thời gian (10 bước x 9 đặc trưng = 90 chiều):
-        1. is_loss (1.0 nếu mất gói/va chạm, 0.0 nếu nhận tốt)
-        2. rssi (cường độ tín hiệu, -120 dBm nếu mất gói)
-        3. snr (tỷ số tín hiệu trên nhiễu, -20 dB nếu mất gói)
-        4. payload_size (30..242 byte)
-        5. rolling_loss_10 (tỷ lệ mất gói 10 bước gần nhất)
-        6. consecutive_losses (số gói mất liên tiếp)
-        7. delta_rssi (độ biến thiên RSSI so với gói trước)
-        8. delta_snr (độ biến thiên SNR so với gói trước)
-        9. current_channel (chỉ số kênh đang phát hiện tại của Node: 0, 1, 2)
-    - Gán nhãn mục tiêu thực tế (Ground-Truth Target Label at t+1):
-        + Nếu kênh hiện tại truyền tốt: target = cur_ch (duy trì kênh, tối thiểu hóa phụ phí)
-        + Nếu kênh hiện tại bị va chạm/mất gói: target = argmax_{c != cur_ch} (RSSI_c + SNR_c)
-          (nhảy sang kênh thay thế có phẩm chất đo lường thực tế tốt nhất tại bước tiếp theo)
+    Build cross-channel sliding-window dataset (10 steps x 9 features = 90 inputs).
+    Features per step: is_loss, rssi (-120 on loss), snr (-20 on loss), payload_size,
+      rolling_loss_10, consecutive_losses, delta_rssi, delta_snr, current_channel.
+    Target label at t+1: stay on cur_ch if received, else argmax_{c != cur_ch} (RSSI_c + SNR_c),
+      using -1000 score penalty for lost packets.
     """
-    print(" [3/3] Đang xây dựng tập đặc trưng cửa sổ trượt Ground-Truth Đa kênh (Cross-Channel Ground-Truth)...")
+    print(" [3/3] Building cross-channel sliding-window dataset...")
     
-    # Nhận dạng các kịch bản đo từ danh sách file
+    # Extract scenario names from file prefixes
     scenarios_set = set()
     for f in files:
         parts = os.path.splitext(f)[0].split('_')
@@ -254,39 +227,39 @@ def build_sliding_window_dataset(files, target_dir, channels_cfg):
     dataset_df = pd.DataFrame(samples)
     out_file = os.path.join(READY_DIR, "dataset_ready.csv")
     dataset_df.to_csv(out_file, index=False)
-    print(f"       + Đã lưu dataset_ready.csv: {len(dataset_df)} mẫu ({WINDOW_SIZE * 9} đặc trưng/mẫu: 10 bước x 9 đặc trưng)")
-    print(f"       + Phân bố nhãn Kênh: CH0={sum(dataset_df['target_channel']==0)}, CH1={sum(dataset_df['target_channel']==1)}, CH2={sum(dataset_df['target_channel']==2)}")
+    print(f"       + Saved dataset_ready.csv: {len(dataset_df)} samples ({WINDOW_SIZE * 9} features: 10x9)")
+    print(f"       + Target distribution: CH0={sum(dataset_df['target_channel']==0)}, CH1={sum(dataset_df['target_channel']==1)}, CH2={sum(dataset_df['target_channel']==2)}")
     stay_pct = (dataset_df['target_channel'] == dataset_df['current_channel']).mean() * 100
-    print(f"       + Tỷ lệ giữ nguyên kênh (Stay): {stay_pct:.1f}% | Nhảy kênh tránh va chạm (Hop): {100 - stay_pct:.1f}%")
+    print(f"       + Stay ratio: {stay_pct:.1f}% | Hop ratio: {100 - stay_pct:.1f}%")
     return dataset_df
 
 
 def main():
     print("=" * 74)
-    print(" BƯỚC 3: PHÂN CHIA VÀ TẠO TẬP DỮ LIỆU MACHINE LEARNING (MLData & MLdataready)")
+    print(" STEP 3: BUILD ML DATASETS (MLData, MLdataready, dataset_ready.csv)")
     print("=" * 74)
 
     target_dir = INPUT_DIR if (os.path.exists(INPUT_DIR) and os.listdir(INPUT_DIR)) else FORMATTED_DIR
     if not os.path.exists(target_dir):
-        print(f"[ERROR] Thư mục nguồn {target_dir} chưa tồn tại!")
+        print(f"[ERROR] Source directory {target_dir} does not exist.")
         return
 
     files = [f for f in sorted(os.listdir(target_dir)) if f.endswith(".csv")]
     if not files:
-        print(f"[INFO] Chưa có file CSV trong: {target_dir}")
-        print("       Vui lòng chạy 01_data_parser.py và 02_add_missed_packets.py trước!")
+        print(f"[INFO] No CSV files found in: {target_dir}")
+        print("       Run 01_data_parser.py and 02_add_missed_packets.py first.")
         return
 
-    # Xác định tần số
+    # Detect channel config
     sample_p = os.path.join(target_dir, files[0])
     sample_df = pd.read_csv(sample_p)
     channels_cfg = detect_channel_config(sample_df)
 
-    print(f" [+] Thư mục nguồn (Imputed)      : {target_dir} ({len(files)} file)")
-    print(f" [+] Cấu hình kênh nhận diện      : {[c[0] for c in channels_cfg]}")
-    print(f" [+] Thư mục phân chia theo Node  : {MLDATA_DIR}")
-    print(f" [+] Thư mục gom nhóm theo Kênh   : {MLDATAREADY_DIR}")
-    print(f" [+] Thư mục tập huấn luyện chung : {READY_DIR}")
+    print(f" [+] Source directory (imputed) : {target_dir} ({len(files)} files)")
+    print(f" [+] Channels                   : {[c[0] for c in channels_cfg]}")
+    print(f" [+] Per-node directory         : {MLDATA_DIR}")
+    print(f" [+] Per-channel directory      : {MLDATAREADY_DIR}")
+    print(f" [+] Training-ready directory   : {READY_DIR}")
     print("-" * 74)
 
     combined_df = generate_mldata_and_ready(files, channels_cfg)
@@ -294,7 +267,7 @@ def main():
         build_sliding_window_dataset(files, target_dir, channels_cfg)
 
     print("-" * 74)
-    print("[HOÀN THÀNH] Đã tạo thành công cấu trúc MLData và MLdataready!")
+    print("[DONE] Generated MLData, MLdataready, and dataset_ready.csv.")
     print("=" * 74)
 
 

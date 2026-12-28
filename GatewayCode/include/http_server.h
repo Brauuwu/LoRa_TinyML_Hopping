@@ -7,7 +7,7 @@
 #include <thread>
 #include <map>
 
-// Cấu trúc Request HTTP cơ bản
+// Basic HTTP request
 struct HttpRequest {
     std::string method;  // "GET", "POST", "OPTIONS"
     std::string path;    // "/api/status", "/api/node/trigger", ...
@@ -15,7 +15,7 @@ struct HttpRequest {
     std::map<std::string, std::string> headers;
 };
 
-// Cấu trúc Response HTTP
+// Basic HTTP response
 struct HttpResponse {
     int statusCode = 200;
     std::string contentType = "application/json";
@@ -27,7 +27,7 @@ public:
     HttpServer(int port = 8080);
     ~HttpServer();
 
-    // Thiết lập các hàm callback xử lý REST API
+    // REST API route handlers
     void setStatusHandler(std::function<std::string()> handler) { m_statusHandler = handler; }
     void setSessionHandler(std::function<bool(const std::string&, std::string&)> handler) { m_sessionHandler = handler; }
     void setTriggerHandler(std::function<bool(const std::string&, const std::string&, std::string&)> handler) { m_triggerHandler = handler; }

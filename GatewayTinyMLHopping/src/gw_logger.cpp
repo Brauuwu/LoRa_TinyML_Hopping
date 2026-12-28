@@ -11,7 +11,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
 
     FILE* csvFile = fopen(csvFilePath.c_str(), "w");
     if (!csvFile) {
-        fprintf(stderr, "[FATAL] Task_Logger không thể mở file CSV: %s\n", csvFilePath.c_str());
+        fprintf(stderr, "[FATAL] Task_Logger failed to open CSV file: %s\n", csvFilePath.c_str());
     } else {
         fprintf(csvFile, "time_slot,source,packet_ID,size_of_message,RSSI,SNR,frequency\n");
         fflush(csvFile);
@@ -19,10 +19,10 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
 
     FILE* txtFile = fopen(txtFilePath.c_str(), "w");
     if (!txtFile) {
-        fprintf(stderr, "[FATAL] Task_Logger không thể mở file TXT log: %s\n", txtFilePath.c_str());
+        fprintf(stderr, "[FATAL] Task_Logger failed to open TXT log file: %s\n", txtFilePath.c_str());
     }
 
-    printf("[RTOS] Task_Logger đã kích hoạt.\n");
+    printf("[RTOS] Task_Logger started.\n");
     printf("       CSV : %s\n", csvFilePath.c_str());
     printf("       TXT : %s\n\n", txtFilePath.c_str());
     printf(" Timestamp    | Ch (MHz) | Node | Pkt ID | Size | RSSI (dBm) | SNR (dB)\n");
@@ -70,7 +70,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
             }
 
             printf("\n=============================================================================\n");
-            printf("[SESSION] >>> ĐÃ ĐỔI PHIÊN ĐO ĐẠC MỚI: \"%s\" <<<\n", currentSession.c_str());
+            printf("[SESSION] >>> SWITCHED TO NEW SESSION: \"%s\" <<<\n", currentSession.c_str());
             printf("          CSV : %s\n", csvFilePath.c_str());
             printf("          TXT : %s\n", txtFilePath.c_str());
             printf("=============================================================================\n\n");
@@ -117,7 +117,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
 
             if (sessionPackets % SAMPLES_PER_BURST == 0) {
                 printf("--------------+----------+------+--------+------+------------+---------\n");
-                printf(" [STATS %d PKTS] Ghi nhận:%u | CH1:%u CH2:%u CH3:%u | A:%u B:%u C:%u | CRC:%u\n",
+                printf(" [STATS %d PKTS] Recorded:%u | CH1:%u CH2:%u CH3:%u | A:%u B:%u C:%u | CRC:%u\n",
                        SAMPLES_PER_BURST, sessionPackets, channelCounts[0], channelCounts[1], channelCounts[2],
                        nodeCounts[0], nodeCounts[1], nodeCounts[2], g_totalCrcErrors.load());
                 printf("--------------+----------+------+--------+------+------------+---------\n");
@@ -125,11 +125,11 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
 
             if (sessionPackets == 1000) {
                 printf("\n=============================================================================\n");
-                printf("[EVAL TARGET REACHED] >>> PHIÊN ĐÃ THU ĐỦ 1000 GÓI TIN ĐÁNH GIÁ HIỆU NĂNG! <<<\n");
+                printf("[EVAL TARGET REACHED] >>> SESSION REACHED 1000 EVALUATION PACKETS! <<<\n");
                 printf("=============================================================================\n\n");
                 char tStr[32];
                 getTimeStamp(tStr, sizeof(tStr));
-                addEventLog(tStr, "SYSTEM", "Phiên đo đã đạt mốc mục tiêu 1000 gói tin hoàn tất!");
+                addEventLog(tStr, "SYSTEM", "Evaluation session reached 1000 packets!");
             }
         }
     }
@@ -138,7 +138,7 @@ void task_logger(SafeQueue<LoRaPacket>* queue, std::string initialCsvPath, std::
     if (txtFile) fclose(txtFile);
 
     printf("=============================================================================\n");
-    printf("[RTOS] Đã đóng các file log an toàn: %s | %s\n", csvFilePath.c_str(), txtFilePath.c_str());
-    printf("[THỐNG KÊ KẾT THÚC] Tổng gói dữ liệu ghi nhận: %u\n", sessionPackets);
+    printf("[RTOS] Log files closed safely: %s | %s\n", csvFilePath.c_str(), txtFilePath.c_str());
+    printf("[SUMMARY] Total data packets recorded: %u\n", sessionPackets);
     printf("=============================================================================\n");
 }

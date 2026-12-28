@@ -44,11 +44,11 @@ void broadcastCommand(const std::string& cmd) {
                               LORAWAN_FPORT_CTRL, (const uint8_t*)cmd.c_str(), cmd.length(),
                               LORAWAN_DEFAULT_NWKSKEY, LORAWAN_DEFAULT_APPSKEY,
                               phyBuf, &phyLen)) {
-        printf("[DOWNLINK] Lỗi đóng gói LoRaWAN cho lệnh: %s\n", cmd.c_str());
+        printf("[DOWNLINK] LoRaWAN encode failed for command: %s\n", cmd.c_str());
         return;
     }
 
-    printf("\n[DOWNLINK] >>> ĐANG GỬI LỆNH LORAWAN (DevAddr=0x%08X, FCnt=%u): \"%s\" <<<\n",
+    printf("\n[DOWNLINK] >>> SENDING LORAWAN CMD (DevAddr=0x%08X, FCnt=%u): \"%s\" <<<\n",
            targetDevAddr, fcnt, cmd.c_str());
     char timeStr[32];
     getTimeStamp(timeStr, sizeof(timeStr));
@@ -61,7 +61,7 @@ void broadcastCommand(const std::string& cmd) {
         ok3 = g_radio3->sendPacket(phyBuf, phyLen, 250);
         usleep(25000);
     }
-    printf("[DOWNLINK] Trạng thái phát: CH1 (%.3f MHz): %s | CH2 (%.3f MHz): %s | CH3 (%.3f MHz): %s\n\n",
+    printf("[DOWNLINK] TX status: CH1 (%.3f MHz): %s | CH2 (%.3f MHz): %s | CH3 (%.3f MHz): %s\n\n",
            g_radio1->getFrequency(), ok1 ? "OK" : "TIMEOUT",
            g_radio2->getFrequency(), ok2 ? "OK" : "TIMEOUT",
            g_radio3->getFrequency(), ok3 ? "OK" : "TIMEOUT");
@@ -97,7 +97,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].state = stateStr;
         }
 
-        addEventLog(timeStr, "CTRL", "PONG từ Node " + std::string(1, nodeId) + " (" + stateStr + ")",
+        addEventLog(timeStr, "CTRL", "PONG from Node " + std::string(1, nodeId) + " (" + stateStr + ")",
                     nodeId, freq, rssi, snr);
         printf(" %-12s | %8.3f |   %c  | [CTRL PONG] RSSI:%d SNR:%.1f | Node State: %s\n",
                timeStr, freq, nodeId, rssi, snr, stateStr.c_str());
@@ -118,9 +118,9 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].snr = snr;
         }
 
-        addEventLog(timeStr, "OTA", "Xác nhận đổi tần số Node " + std::string(1, nodeId) + " -> " + text.substr(15) + " MHz OK",
+        addEventLog(timeStr, "OTA", "Confirmed frequency change Node " + std::string(1, nodeId) + " -> " + text.substr(15) + " MHz OK",
                     nodeId, freq, rssi, snr);
-        printf("\n[OTA SUCCESS] >>> Node [%c] đã xác nhận cấu hình tần số mới STABLE OK! <<<\n\n", nodeId);
+        printf("\n[OTA SUCCESS] >>> Node [%c] confirmed new frequency configuration! <<<\n\n", nodeId);
         return;
     }
 
@@ -143,7 +143,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             if (now - lastStartLog[idx] < 2) return;
             lastStartLog[idx] = now;
         }
-        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " xác nhận START", nodeId, freq, rssi, snr);
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " confirmed START", nodeId, freq, rssi, snr);
         return;
     }
 
@@ -162,7 +162,7 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             if (now - lastStopLog[idx] < 2) return;
             lastStopLog[idx] = now;
         }
-        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " xác nhận STOP / RESET", nodeId, freq, rssi, snr);
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " confirmed STOP / RESET", nodeId, freq, rssi, snr);
         return;
     }
 
@@ -180,8 +180,8 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].channelId = channelId;
             g_nodes[idx].cfgConfirmed = true;
         }
-        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " ĐÃ HOÀN THÀNH 1000 GÓI TIN", nodeId, freq, rssi, snr);
-        printf("\n[SESSION COMPLETE] >>> Node [%c] ĐÃ HOÀN THÀNH ĐỦ 1000 GÓI TIN! <<<\n\n", nodeId);
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " completed 1000 packets", nodeId, freq, rssi, snr);
+        printf("\n[SESSION COMPLETE] >>> Node [%c] completed 1000 packets! <<<\n\n", nodeId);
         return;
     }
 
@@ -195,10 +195,10 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].lastSeen = time(NULL);
             g_nodes[idx].payloadSize = (uint8_t)sizeVal;
         }
-        std::string szDesc = (sizeVal == 0) ? "Tự động (30-242B)" : (std::to_string(sizeVal) + " Bytes");
-        addEventLog(timeStr, "CTRL", "Xác nhận đổi kích thước Payload Node " + std::string(1, nodeId) + " -> " + szDesc + " OK",
+        std::string szDesc = (sizeVal == 0) ? "Auto (30-242B)" : (std::to_string(sizeVal) + " Bytes");
+        addEventLog(timeStr, "CTRL", "Confirmed payload size Node " + std::string(1, nodeId) + " -> " + szDesc + " OK",
                     nodeId, freq, rssi, snr);
-        printf("\n[PAYLOAD SIZE ACK] >>> Node [%c] đã xác nhận kích thước Payload: %s <<<\n\n", nodeId, szDesc.c_str());
+        printf("\n[PAYLOAD SIZE ACK] >>> Node [%c] confirmed payload size: %s <<<\n\n", nodeId, szDesc.c_str());
         return;
     }
 
@@ -212,8 +212,8 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
             g_nodes[idx].lastSeen = time(NULL);
             g_nodes[idx].hoppingMode = modeVal;
         }
-        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " xác nhận chuyển chế độ -> " + modeVal, nodeId, freq, rssi, snr);
-        printf("\n[MODE ACK] >>> Node [%c] đã chuyển sang chế độ: %s <<<\n\n", nodeId, modeVal.c_str());
+        addEventLog(timeStr, "CTRL", "Node " + std::string(1, nodeId) + " confirmed mode -> " + modeVal, nodeId, freq, rssi, snr);
+        printf("\n[MODE ACK] >>> Node [%c] switched to mode: %s <<<\n\n", nodeId, modeVal.c_str());
         return;
     }
 
@@ -223,10 +223,10 @@ void handleControlPacket(const char* payload, int len, int channelId, double fre
 void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* queue) {
     pthread_t thisThread = pthread_self();
     if (setRealtimePriority(thisThread, 80)) {
-        printf("[RTOS] Task_RX_%d (%.3f MHz) khởi tạo thành công với SCHED_FIFO (Priority 80)\n",
+        printf("[RTOS] Task_RX_%d (%.3f MHz) started with SCHED_FIFO (Priority 80)\n",
                channelId, radio->getFrequency());
     } else {
-        printf("[INFO] Task_RX_%d (%.3f MHz) khởi tạo dưới SCHED_OTHER (Chạy 'sudo' để bật RT Priority)\n",
+        printf("[INFO] Task_RX_%d (%.3f MHz) started with SCHED_OTHER (run with sudo for RT priority)\n",
                channelId, radio->getFrequency());
     }
 
@@ -341,7 +341,7 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
 
                 char lwInfo[64];
                 snprintf(lwInfo, sizeof(lwInfo), " [0x%08X FCnt=%u MIC=OK]", lwFrame.devAddr, lwFrame.fcnt);
-                addEventLog(pkt.timestamp, "DATA", "Nhận gói #" + std::to_string(pkt.packetId) + lwInfo,
+                addEventLog(pkt.timestamp, "DATA", "Received pkt #" + std::to_string(pkt.packetId) + lwInfo,
                             pkt.sourceNode, pkt.frequency, pkt.rssi, pkt.snr, pkt.payloadSize, pkt.packetId);
 
                 queue->push(pkt);
@@ -385,7 +385,7 @@ void task_lora_rx(int channelId, SX1278_WiringPi* radio, SafeQueue<LoRaPacket>* 
         usleep(1000);
     }
 
-    printf("[RTOS] Task_RX_%d kết thúc an toàn.\n", channelId);
+    printf("[RTOS] Task_RX_%d stopped safely.\n", channelId);
 }
 
 void task_node_monitor() {

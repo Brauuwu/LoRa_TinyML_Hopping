@@ -2,17 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 generate_mldata.py
-Script chuyên biệt tự động hóa toàn diện quá trình sinh thư mục MLData và MLdataready.
-Chức năng:
-  1. Quét toàn bộ file trong data/imputed/ (hoặc data/formattedCSV/).
-  2. Tách dữ liệu theo từng Node (A, B, C), gắn cờ kênh CH1, CH2, CH3
-     -> Lưu vào data/MLData/{A, B, C}/
-  3. Gom nhóm toàn bộ dữ liệu theo từng kênh tần số
-     -> Lưu vào data/MLdataready/{A, B, C, ABC}/{433_175.csv, 433_375.csv, 433_575.csv}.
-
-Cách chạy:
-  python generate_mldata.py
-  python generate_mldata.py [duong_dan_thu_muc_imputed]
+Generate per-node data/MLData/{A,B,C}/ and per-channel data/MLdataready/{A,B,C,ABC}/
+from imputed CSV files.
 """
 
 import os
@@ -32,7 +23,7 @@ FORMATTED_DIR = os.path.join(SCRIPT_DIR, "../data/formattedCSV")
 MLDATA_DIR = os.path.join(SCRIPT_DIR, "../data/MLData")
 MLDATAREADY_DIR = os.path.join(SCRIPT_DIR, "../data/MLdataready")
 
-# Tạo sẵn cấu trúc thư mục
+# Ensure output directories exist
 for node in ['A', 'B', 'C']:
     os.makedirs(os.path.join(MLDATA_DIR, node), exist_ok=True)
     os.makedirs(os.path.join(MLDATAREADY_DIR, node), exist_ok=True)
@@ -66,35 +57,35 @@ def generate_all(input_dir=None):
     )
 
     if not os.path.exists(target_dir):
-        print(f"[ERROR] Thư mục nguồn {target_dir} chưa tồn tại!")
+        print(f"[ERROR] Source directory {target_dir} does not exist.")
         return
 
     files = [f for f in sorted(os.listdir(target_dir)) if f.endswith(".csv")]
     if not files:
-        print(f"[INFO] Không tìm thấy file CSV nào trong {target_dir}")
-        print("       Vui lòng chạy 01_data_parser.py và 02_add_missed_packets.py trước!")
+        print(f"[INFO] No CSV files found in {target_dir}")
+        print("       Run 01_data_parser.py and 02_add_missed_packets.py first.")
         return
 
-    # Nhận diện tần số
+    # Channel configuration
     sample_p = os.path.join(target_dir, files[0])
     sample_df = pd.read_csv(sample_p)
     channels_cfg = detect_channel_config(sample_df)
 
     print("=" * 74)
-    print(" SCRIPT TỰ ĐỘNG SINH DỮ LIỆU: MLData & MLdataready")
+    print(" GENERATE MLData & MLdataready DATASETS")
     print("=" * 74)
-    print(f" [+] Thư mục nguồn (Input)  : {target_dir} ({len(files)} files)")
-    print(f" [+] Hệ thống kênh nhận diện: {[c[0] for c in channels_cfg]}")
-    print(f" [+] Thư mục MLData         : {MLDATA_DIR}")
-    print(f" [+] Thư mục MLdataready    : {MLDATAREADY_DIR}")
+    print(f" [+] Input directory  : {target_dir} ({len(files)} files)")
+    print(f" [+] Channels         : {[c[0] for c in channels_cfg]}")
+    print(f" [+] MLData directory : {MLDATA_DIR}")
+    print(f" [+] MLdataready dir  : {MLDATAREADY_DIR}")
     print("-" * 74)
 
     headers = ['packet_ID', 'source', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
     all_dfs = []
     file_counts = {'A': 0, 'B': 0, 'C': 0}
 
-    # BƯỚC 1: XUẤT RA MLData/{A, B, C}/
-    print(" [1/2] Đang tách dữ liệu theo Node và gắn cờ kênh vào MLData/{A, B, C}...")
+    # Step 1: Export MLData/{A,B,C}/
+    print(" [1/2] Splitting per-node records with channel flags into MLData/{A, B, C}...")
     for fname in files:
         fpath = os.path.join(target_dir, fname)
         stem = os.path.splitext(fname)[0]
@@ -112,7 +103,7 @@ def generate_all(input_dir=None):
         df_flagged = assign_channel_flags(df, channels_cfg)
         all_dfs.append(df_flagged)
 
-        # Phân tách theo từng Node và theo từng KÊNH TẦN SỐ
+        # Split by node and frequency
         for node in ['A', 'B', 'C']:
             node_data = df_flagged[df_flagged['source'] == node]
             if node_data.empty:
@@ -125,23 +116,23 @@ def generate_all(input_dir=None):
                     node_ch_data[headers].to_csv(out_path, index=False)
                     file_counts[node] += 1
 
-    print(f"       + Node A: {file_counts['A']} files trong data/MLData/A/")
-    print(f"       + Node B: {file_counts['B']} files trong data/MLData/B/")
-    print(f"       + Node C: {file_counts['C']} files trong data/MLData/C/")
+    print(f"       + Node A: {file_counts['A']} files in data/MLData/A/")
+    print(f"       + Node B: {file_counts['B']} files in data/MLData/B/")
+    print(f"       + Node C: {file_counts['C']} files in data/MLData/C/")
 
     if not all_dfs:
-        print("[ERROR] Không trích xuất được dòng dữ liệu nào.")
+        print("[ERROR] No rows extracted.")
         return
 
     combined = pd.concat(all_dfs, ignore_index=True)
 
-    # BƯỚC 2: XUẤT RA MLdataready/{A, B, C, ABC}/ THEO TỪNG KÊNH
-    print("\n [2/2] Đang gom nhóm theo kênh tần số vào MLdataready/{A, B, C, ABC}...")
+    # Step 2: Export MLdataready/{A,B,C,ABC}/
+    print("\n [2/2] Aggregating by channel into MLdataready/{A, B, C, ABC}...")
     ready_headers = ['packet_ID', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
     for ch_name, ch_freq in channels_cfg:
         ch_data = combined[abs(combined['frequency'] - ch_freq) < 0.1]
 
-        # Cho từng Node A, B, C
+        # Per node
         for node in ['A', 'B', 'C']:
             node_ch = ch_data[ch_data['source'] == node]
             out_node_file = os.path.join(MLDATAREADY_DIR, node, f"{ch_name}.csv")
@@ -150,14 +141,14 @@ def generate_all(input_dir=None):
             else:
                 pd.DataFrame(columns=ready_headers).to_csv(out_node_file, index=False)
 
-        # Cho toàn mạng ABC
+        # Combined ABC
         out_abc_file = os.path.join(MLDATAREADY_DIR, "ABC", f"{ch_name}.csv")
         if not ch_data.empty:
             ch_data[ready_headers].to_csv(out_abc_file, index=False)
-            print(f"       + Kênh {ch_name} ({ch_freq} MHz): {len(ch_data):,} dòng -> data/MLdataready/ABC/{ch_name}.csv")
+            print(f"       + Channel {ch_name} ({ch_freq} MHz): {len(ch_data):,} rows -> data/MLdataready/ABC/{ch_name}.csv")
 
     print("-" * 74)
-    print("[HOÀN THÀNH] Toàn bộ cấu trúc MLData và MLdataready đã được sinh thành công!")
+    print("[DONE] Generated MLData and MLdataready.")
     print("=" * 74)
 
 

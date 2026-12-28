@@ -17,7 +17,7 @@ void configureWebServer(HttpServer& webServer) {
 
     webServer.setSessionHandler([](const std::string& newName, std::string& msg) {
         if (newName.empty()) {
-            msg = "Tên phiên đo không được để trống";
+            msg = "Session name must not be empty";
             return false;
         }
         {
@@ -27,8 +27,8 @@ void configureWebServer(HttpServer& webServer) {
         g_sessionChanged.store(true);
         char timeStr[32];
         getTimeStamp(timeStr, sizeof(timeStr));
-        addEventLog(timeStr, "SYSTEM", "Đổi phiên đo thành: " + newName);
-        msg = "Đã cập nhật phiên đo thành công: " + newName;
+        addEventLog(timeStr, "SYSTEM", "Session changed to: " + newName);
+        msg = "Session updated: " + newName;
         return true;
     });
 
@@ -37,7 +37,7 @@ void configureWebServer(HttpServer& webServer) {
         if (action == "STOP" || action == "stop" || action == "RESET" || action == "reset") {
             cmd = "CMD:STOP:" + target;
             broadcastCommand(cmd);
-            msg = "Đã gửi lệnh DỪNG / RESET tới Node: " + target;
+            msg = "Sent STOP / RESET command to node: " + target;
             std::lock_guard<std::mutex> lock(g_nodesMutex);
             for (int i = 0; i < 3; i++) {
                 if (target == "ALL" || target.find(g_nodes[i].id) != std::string::npos) {
@@ -47,7 +47,7 @@ void configureWebServer(HttpServer& webServer) {
         } else {
             cmd = "CMD:START:" + target;
             broadcastCommand(cmd);
-            msg = "Đã gửi lệnh PHÁT DỮ LIỆU (START) tới Node: " + target;
+            msg = "Sent START command to node: " + target;
             std::lock_guard<std::mutex> lock(g_nodesMutex);
             for (int i = 0; i < 3; i++) {
                 if (target == "ALL" || target.find(g_nodes[i].id) != std::string::npos) {
@@ -74,7 +74,7 @@ void configureWebServer(HttpServer& webServer) {
         snprintf(cmdBuf, sizeof(cmdBuf), "CMD:CFG:%c:%.3f", node, freq);
         broadcastCommand(cmdBuf);
 
-        msg = "Đang gửi lệnh cấu hình tần số " + std::to_string(freq) + " MHz tới Node " + std::string(1, node) + ". Chờ xác nhận...";
+        msg = "Sending frequency config " + std::to_string(freq) + " MHz to Node " + std::string(1, node) + ". Waiting for ACK...";
         return true;
     });
 
@@ -89,8 +89,8 @@ void configureWebServer(HttpServer& webServer) {
         snprintf(cmdBuf, sizeof(cmdBuf), "CMD:SIZE:%c:%d", node, size);
         broadcastCommand(cmdBuf);
 
-        std::string szDesc = (size == 0) ? "Tự động (30-242B)" : (std::to_string(size) + " Bytes");
-        msg = "Đang gửi lệnh cấu hình Payload " + szDesc + " tới Node " + std::string(1, node) + ". Chờ xác nhận...";
+        std::string szDesc = (size == 0) ? "Auto (30-242B)" : (std::to_string(size) + " Bytes");
+        msg = "Sending payload size config " + szDesc + " to Node " + std::string(1, node) + ". Waiting for ACK...";
         return true;
     });
 
@@ -98,7 +98,7 @@ void configureWebServer(HttpServer& webServer) {
         std::string upperMode = mode;
         for (auto& c : upperMode) c = toupper(c);
         if (upperMode != "TINYML" && upperMode != "RANDOM" && upperMode != "FIXED") {
-            msg = "Chế độ không hợp lệ (chỉ hỗ trợ TINYML hoặc RANDOM)";
+            msg = "Invalid mode (supported: TINYML or RANDOM)";
             return false;
         }
         {
@@ -112,14 +112,14 @@ void configureWebServer(HttpServer& webServer) {
         }
         std::string cmd = "CMD:MODE:" + target + ":" + upperMode;
         broadcastCommand(cmd);
-        msg = "Đang gửi lệnh chuyển chế độ " + upperMode + " tới Node: " + target;
+        msg = "Sending mode switch " + upperMode + " to node: " + target;
         return true;
     });
 
     webServer.setPingHandler([](const std::string& target, std::string& msg) {
         std::string cmd = "CMD:PING:" + target;
         broadcastCommand(cmd);
-        msg = "Đã gửi yêu cầu Ping tới Node: " + target;
+        msg = "Sent PING request to node: " + target;
         return true;
     });
 }
@@ -127,13 +127,13 @@ void configureWebServer(HttpServer& webServer) {
 void task_console_controller() {
     usleep(1500000);
     printf("=============================================================================\n");
-    printf(" [HỆ THỐNG ĐIỀU KHIỂN GATEWAY - HỖ TRỢ ĐỒNG THỜI BÀN PHÍM & WEB]\n");
-    printf("   • Web Dashboard : http://<IP_CM4>/ (Port 80 qua Nginx) hoặc :8080\n");
-    printf("   • Nhấn [ENTER]  : Phát kích hoạt TẤT CẢ các Node (START:ALL)\n");
-    printf("   • Gõ 'start A'  : Phát kích hoạt riêng Node A\n");
-    printf("   • Gõ 'stop'     : Dừng / Reset toàn bộ các Node về chế độ chờ\n");
-    printf("   • Gõ 'ping'     : Kiểm tra trạng thái Online các Node\n");
-    printf("   • Gõ 'q'/'exit' : Dừng Gateway an toàn\n");
+    printf(" [GATEWAY CONTROLLER - CONSOLE & WEB DASHBOARD]\n");
+    printf("   - Web Dashboard : http://<CM4_IP>/ (Port 80 via Nginx) or :8080\n");
+    printf("   - [ENTER]       : Start all nodes (START:ALL)\n");
+    printf("   - 'start A'     : Start Node A only\n");
+    printf("   - 'stop'        : Stop / reset all nodes to WAIT\n");
+    printf("   - 'ping'        : Ping all nodes for online status\n");
+    printf("   - 'q'/'exit'    : Shut down gateway safely\n");
     printf("=============================================================================\n\n");
 
     std::string line;
@@ -143,7 +143,7 @@ void task_console_controller() {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
 
         if (line == "q" || line == "exit") {
-            printf("[INFO] Người dùng yêu cầu dừng Gateway...\n");
+            printf("[INFO] User requested gateway shutdown...\n");
             g_running.store(false);
             break;
         }
@@ -169,7 +169,7 @@ void task_console_controller() {
             } else if (!p2.empty() && !p1.empty()) {
                 broadcastCommand("CMD:SIZE:" + p1 + ":" + p2);
             } else {
-                printf("[CMD] Cú pháp: size <Node> <Bytes> hoặc size <Bytes> (0 = Auto)\n");
+                printf("[CMD] Usage: size <Node> <Bytes> or size <Bytes> (0 = Auto)\n");
             }
         } else {
             broadcastCommand(line);

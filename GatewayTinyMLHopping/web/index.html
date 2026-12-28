@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoRa 433 MHz RF Mission Control — Đánh Giá TinyML</title>
+  <title>LoRa 433 MHz RF Mission Control — TinyML Evaluation</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- ── Top RF Instrument Header ────────────────────────────────────────── -->
+  <!-- Top RF Header -->
   <header class="instrument-header">
     <div class="brand-cluster">
       <div class="rf-beacon" aria-hidden="true">
@@ -30,7 +30,7 @@
       </div>
     </div>
 
-    <div class="header-spectrum" title="Trạng thái hoạt động 3 kênh phần cứng 433 MHz">
+    <div class="header-spectrum" title="Operating status of 3x 433 MHz hardware channels">
       <div class="spec-pill" id="hdr-ch1"><span class="dot"></span>CH1 433.175</div>
       <div class="spec-pill" id="hdr-ch2"><span class="dot"></span>CH2 433.375</div>
       <div class="spec-pill" id="hdr-ch3"><span class="dot"></span>CH3 433.575</div>
@@ -53,24 +53,24 @@
   </header>
 
   <main class="workspace">
-    <!-- ── Top Mission Control & Telemetry Deck ──────────────────────────── -->
+    <!-- Mission Control & Telemetry Deck -->
     <section class="mission-deck">
       <!-- Left: Master Downlink Control & Session -->
       <div class="panel control-deck">
-        <h2 class="panel-title">Điều Khiển Downlink</h2>
+        <h2 class="panel-title">Downlink Control</h2>
 
         <div class="command-grid">
           <button id="btn-start-selected" class="btn btn-cyan" onclick="triggerSelectedNodes('START')">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-            Phát Đã Chọn
+            Start Selected
           </button>
           <button id="btn-start-all" class="btn btn-mint" onclick="triggerNode('ALL', 'START')">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-            Phát Tất Cả
+            Start All
           </button>
           <button id="btn-stop-all" class="btn btn-coral" onclick="triggerNode('ALL', 'STOP')">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg>
-            Dừng (STOP)
+            Stop (STOP)
           </button>
           <button id="btn-ping-all" class="btn btn-ghost" onclick="pingNodes('ALL')">
             <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
@@ -85,10 +85,10 @@
         </div>
 
         <div class="session-box">
-          <label for="session-name-input">Phiên Đánh Giá</label>
+          <label for="session-name-input">Evaluation Session</label>
           <div class="input-row">
-            <input type="text" id="session-name-input" placeholder="VD: Eval_TinyML_1000pkts" />
-            <button class="btn btn-outline-cyan btn-sm" onclick="applySessionName()">Lưu</button>
+            <input type="text" id="session-name-input" placeholder="e.g., Eval_TinyML_1000pkts" />
+            <button class="btn btn-outline-cyan btn-sm" onclick="applySessionName()">Save</button>
           </div>
           <div class="path-chips">
             <span>CSV: <code id="path-csv">csv/Eval_TinyML.csv</code></span>
@@ -99,20 +99,20 @@
 
       <!-- Right: KPI & 3-Channel Spectrum Distribution -->
       <div class="panel telemetry-deck">
-        <h2 class="panel-title">Thống Kê &amp; Kênh Phổ</h2>
+        <h2 class="panel-title">Statistics &amp; Channels</h2>
 
         <div class="kpi-trio">
           <div class="kpi-cell primary">
             <div class="kpi-num cyan" id="stat-total-packets">0</div>
-            <div class="kpi-lbl">Bản Tin Thu Được</div>
+            <div class="kpi-lbl">Packets Received</div>
           </div>
           <div class="kpi-cell">
             <div class="kpi-num amber" id="stat-avg-pdr">0.0%</div>
-            <div class="kpi-lbl">PDR Trung Bình</div>
+            <div class="kpi-lbl">Average PDR</div>
           </div>
           <div class="kpi-cell">
             <div class="kpi-num coral" id="stat-crc-errors">0</div>
-            <div class="kpi-lbl">Lỗi CRC</div>
+            <div class="kpi-lbl">CRC Errors</div>
           </div>
         </div>
 
@@ -120,26 +120,26 @@
           <div class="spec-row">
             <span class="ch-name">CH1 · 433.175</span>
             <div class="spec-track"><div class="spec-fill ch1" id="bar-ch1"></div></div>
-            <span class="ch-count" id="ch1-pkts">0 gói (0.0%)</span>
+            <span class="ch-count" id="ch1-pkts">0 pkts (0.0%)</span>
           </div>
           <div class="spec-row">
             <span class="ch-name">CH2 · 433.375</span>
             <div class="spec-track"><div class="spec-fill ch2" id="bar-ch2"></div></div>
-            <span class="ch-count" id="ch2-pkts">0 gói (0.0%)</span>
+            <span class="ch-count" id="ch2-pkts">0 pkts (0.0%)</span>
           </div>
           <div class="spec-row">
             <span class="ch-name">CH3 · 433.575</span>
             <div class="spec-track"><div class="spec-fill ch3" id="bar-ch3"></div></div>
-            <span class="ch-count" id="ch3-pkts">0 gói (0.0%)</span>
+            <span class="ch-count" id="ch3-pkts">0 pkts (0.0%)</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ── Real-Time RF Oscilloscope & Channel Hopping Timeline ──────────── -->
+    <!-- Real-Time RF Oscilloscope -->
     <section class="panel scope-panel">
       <div class="scope-header">
-        <h2 class="panel-title">Nhảy Kênh &amp; RSSI / SNR</h2>
+        <h2 class="panel-title">Channel Hopping &amp; RSSI / SNR</h2>
         <div class="scope-legend">
           <span class="legend-item"><span class="legend-swatch" style="background:var(--node-a)"></span>Node A</span>
           <span class="legend-item"><span class="legend-swatch" style="background:var(--node-b)"></span>Node B</span>
@@ -152,14 +152,14 @@
       </div>
     </section>
 
-    <!-- ── Bottom Split: End-Node Matrix (Left) + Live Console (Right) ──── -->
+    <!-- End-Node Matrix & Live Console -->
     <section class="bottom-deck">
       <div class="panel nodes-panel">
         <div class="nodes-header">
           <h2 class="panel-title">End-Node (0–1000)</h2>
           <label class="custom-chk">
             <input type="checkbox" id="chk-select-all-nodes" onchange="toggleSelectAllNodes(this.checked)">
-            <span>Chọn tất cả</span>
+            <span>Select all</span>
           </label>
         </div>
 
@@ -175,12 +175,12 @@
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
             </div>
-            <div class="node-state-pill" id="state-pill-A">CHỜ LỆNH</div>
+            <div class="node-state-pill" id="state-pill-A">WAIT</div>
           </div>
 
           <div class="node-metrics">
             <div class="metric-box">
-              <span class="m-label">Tần số</span>
+              <span class="m-label">Frequency</span>
               <span class="m-val" id="freq-A">433.175 MHz</span>
             </div>
             <div class="metric-box">
@@ -205,8 +205,8 @@
 
           <div class="ota-box">
             <div class="ota-top">
-              <span class="ota-title">Tần số OTA</span>
-              <span class="ota-badge stable" id="ota-badge-A">ỔN ĐỊNH ✓</span>
+              <span class="ota-title">OTA Frequency</span>
+              <span class="ota-badge stable" id="ota-badge-A">CONFIRMED</span>
             </div>
             <div class="ota-controls">
               <select id="select-freq-A" class="form-select">
@@ -214,18 +214,18 @@
                 <option value="433.375">CH2: 433.375 MHz</option>
                 <option value="433.575">CH3: 433.575 MHz</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('A')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('A')">Apply</button>
             </div>
           </div>
 
           <div class="payload-box">
             <div class="payload-top">
-              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-title">Payload Size</span>
               <span class="payload-badge stable" id="payload-badge-A">Auto</span>
             </div>
             <div class="payload-controls">
               <select id="select-payload-A" class="form-select">
-                <option value="0" selected>Tự động (30–242B)</option>
+                <option value="0" selected>Auto (30-242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
@@ -233,13 +233,13 @@
                 <option value="206">206 Bytes (Tier 5)</option>
                 <option value="242">242 Bytes (Tier 6)</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('A')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('A')">Apply</button>
             </div>
           </div>
 
           <div class="node-payload-box">
             <div class="payload-header">
-              <span>Chế độ Hopping:</span>
+              <span>Hopping Mode:</span>
               <span class="payload-badge stable" id="mode-badge-A">TinyML</span>
             </div>
             <div class="payload-controls">
@@ -247,13 +247,13 @@
                 <option value="TINYML" selected>TinyML Hopping</option>
                 <option value="RANDOM">Random Hopping</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('A')">Đổi Mode</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('A')">Set Mode</button>
             </div>
           </div>
 
           <div class="node-actions">
-            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('A', 'START')">▶ Phát A</button>
-            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('A', 'STOP')">⏹ Dừng A</button>
+            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('A', 'START')">▶ Start A</button>
+            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('A', 'STOP')">⏹ Stop A</button>
             <button class="btn btn-sm btn-ghost" onclick="pingNodes('A')">Ping</button>
           </div>
         </div>
@@ -269,12 +269,12 @@
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
             </div>
-            <div class="node-state-pill" id="state-pill-B">CHỜ LỆNH</div>
+            <div class="node-state-pill" id="state-pill-B">WAIT</div>
           </div>
 
           <div class="node-metrics">
             <div class="metric-box">
-              <span class="m-label">Tần số</span>
+              <span class="m-label">Frequency</span>
               <span class="m-val" id="freq-B">433.375 MHz</span>
             </div>
             <div class="metric-box">
@@ -299,8 +299,8 @@
 
           <div class="ota-box">
             <div class="ota-top">
-              <span class="ota-title">Tần số OTA</span>
-              <span class="ota-badge stable" id="ota-badge-B">ỔN ĐỊNH ✓</span>
+              <span class="ota-title">OTA Frequency</span>
+              <span class="ota-badge stable" id="ota-badge-B">CONFIRMED</span>
             </div>
             <div class="ota-controls">
               <select id="select-freq-B" class="form-select">
@@ -308,18 +308,18 @@
                 <option value="433.375" selected>CH2: 433.375 MHz</option>
                 <option value="433.575">CH3: 433.575 MHz</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('B')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('B')">Apply</button>
             </div>
           </div>
 
           <div class="payload-box">
             <div class="payload-top">
-              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-title">Payload Size</span>
               <span class="payload-badge stable" id="payload-badge-B">Auto</span>
             </div>
             <div class="payload-controls">
               <select id="select-payload-B" class="form-select">
-                <option value="0" selected>Tự động (30–242B)</option>
+                <option value="0" selected>Auto (30-242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
@@ -327,13 +327,13 @@
                 <option value="206">206 Bytes (Tier 5)</option>
                 <option value="242">242 Bytes (Tier 6)</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('B')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('B')">Apply</button>
             </div>
           </div>
 
           <div class="node-payload-box">
             <div class="payload-header">
-              <span>Chế độ Hopping:</span>
+              <span>Hopping Mode:</span>
               <span class="payload-badge stable" id="mode-badge-B">TinyML</span>
             </div>
             <div class="payload-controls">
@@ -341,13 +341,13 @@
                 <option value="TINYML" selected>TinyML Hopping</option>
                 <option value="RANDOM">Random Hopping</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('B')">Đổi Mode</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('B')">Set Mode</button>
             </div>
           </div>
 
           <div class="node-actions">
-            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('B', 'START')">▶ Phát B</button>
-            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('B', 'STOP')">⏹ Dừng B</button>
+            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('B', 'START')">▶ Start B</button>
+            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('B', 'STOP')">⏹ Stop B</button>
             <button class="btn btn-sm btn-ghost" onclick="pingNodes('B')">Ping</button>
           </div>
         </div>
@@ -363,12 +363,12 @@
                 <span class="node-dot"></span><span class="status-text">OFFLINE</span>
               </div>
             </div>
-            <div class="node-state-pill" id="state-pill-C">CHỜ LỆNH</div>
+            <div class="node-state-pill" id="state-pill-C">WAIT</div>
           </div>
 
           <div class="node-metrics">
             <div class="metric-box">
-              <span class="m-label">Tần số</span>
+              <span class="m-label">Frequency</span>
               <span class="m-val" id="freq-C">433.575 MHz</span>
             </div>
             <div class="metric-box">
@@ -393,8 +393,8 @@
 
           <div class="ota-box">
             <div class="ota-top">
-              <span class="ota-title">Tần số OTA</span>
-              <span class="ota-badge stable" id="ota-badge-C">ỔN ĐỊNH ✓</span>
+              <span class="ota-title">OTA Frequency</span>
+              <span class="ota-badge stable" id="ota-badge-C">CONFIRMED</span>
             </div>
             <div class="ota-controls">
               <select id="select-freq-C" class="form-select">
@@ -402,18 +402,18 @@
                 <option value="433.375">CH2: 433.375 MHz</option>
                 <option value="433.575" selected>CH3: 433.575 MHz</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('C')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyOtaConfig('C')">Apply</button>
             </div>
           </div>
 
           <div class="payload-box">
             <div class="payload-top">
-              <span class="payload-title">Kích thước Payload</span>
+              <span class="payload-title">Payload Size</span>
               <span class="payload-badge stable" id="payload-badge-C">Auto</span>
             </div>
             <div class="payload-controls">
               <select id="select-payload-C" class="form-select">
-                <option value="0" selected>Tự động (30–242B)</option>
+                <option value="0" selected>Auto (30-242B)</option>
                 <option value="30">30 Bytes (Tier 1)</option>
                 <option value="74">74 Bytes (Tier 2)</option>
                 <option value="118">118 Bytes (Tier 3)</option>
@@ -421,13 +421,13 @@
                 <option value="206">206 Bytes (Tier 5)</option>
                 <option value="242">242 Bytes (Tier 6)</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('C')">Áp Dụng</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyPayloadConfig('C')">Apply</button>
             </div>
           </div>
 
           <div class="node-payload-box">
             <div class="payload-header">
-              <span>Chế độ Hopping:</span>
+              <span>Hopping Mode:</span>
               <span class="payload-badge stable" id="mode-badge-C">TinyML</span>
             </div>
             <div class="payload-controls">
@@ -435,13 +435,13 @@
                 <option value="TINYML" selected>TinyML Hopping</option>
                 <option value="RANDOM">Random Hopping</option>
               </select>
-              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('C')">Đổi Mode</button>
+              <button class="btn btn-sm btn-outline-cyan" onclick="applyModeConfig('C')">Set Mode</button>
             </div>
           </div>
 
           <div class="node-actions">
-            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('C', 'START')">▶ Phát C</button>
-            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('C', 'STOP')">⏹ Dừng C</button>
+            <button class="btn btn-sm btn-outline-mint" onclick="triggerNode('C', 'START')">▶ Start C</button>
+            <button class="btn btn-sm btn-outline-coral" onclick="triggerNode('C', 'STOP')">⏹ Stop C</button>
             <button class="btn btn-sm btn-ghost" onclick="pingNodes('C')">Ping</button>
           </div>
         </div>
@@ -451,7 +451,7 @@
       <!-- Right: Live RF Packet & Event Console -->
       <div class="panel console-panel">
         <div class="console-header">
-          <h2 class="panel-title">Nhật Ký Sóng</h2>
+          <h2 class="panel-title">RF Event Log</h2>
           <div class="console-tools">
             <div class="filter-pills">
               <button class="filter-btn active" onclick="setLogFilter('ALL', this)">ALL</button>
@@ -461,20 +461,20 @@
             </div>
             <label class="custom-chk">
               <input type="checkbox" id="chk-autoscroll" checked>
-              <span>Tự cuộn</span>
+              <span>Auto-scroll</span>
             </label>
-            <button class="btn btn-ghost btn-sm" onclick="clearConsole()">Xóa</button>
+            <button class="btn btn-ghost btn-sm" onclick="clearConsole()">Clear</button>
           </div>
         </div>
         <div class="terminal-body" id="terminal-body">
-          <div class="log-line sys">[SYSTEM] Sẵn sàng đánh giá TinyML (ACK)...</div>
+          <div class="log-line sys">[SYSTEM] Ready for TinyML evaluation (ACK)...</div>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="instrument-footer">
-    <span>Đồ Án PTIT &bull; LoRaWAN TinyML</span>
+    <span>PTIT Thesis &bull; LoRaWAN TinyML</span>
     <span>TinyML Evaluation &bull; 3&times; SX1278</span>
   </footer>
 

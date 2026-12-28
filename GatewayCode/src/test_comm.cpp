@@ -1,6 +1,6 @@
 /*
  * LoRa Communication Test - Raspberry Pi CM4 (3-Channel RX)
- * Entry point điều phối nhận và thống kê 3 kênh song song.
+ * Entry point for parallel 3-channel RX and statistics.
  */
 
 #include <stdio.h>
@@ -34,7 +34,7 @@ int main() {
     }
 
     SafeQueue<TestPacket> packetQueue;
-    printf("[RTOS] Khởi tạo Task_Logger & 3x Task_RX (Ctrl+C để dừng)...\n");
+    printf("[RTOS] Starting Task_Logger & 3x Task_RX (Ctrl+C to stop)...\n");
 
     std::thread tLogger(test_comm_task_logger, &packetQueue);
     std::thread tRx1(test_comm_task_rx, 1, &radio1, &packetQueue);
@@ -46,6 +46,6 @@ int main() {
     tRx3.join();
     tLogger.join();
 
-    printf("[DONE] Test kết thúc an toàn.\n");
+    printf("[DONE] Test finished safely.\n");
     return 0;
 }

@@ -17,17 +17,17 @@ df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 df = df[df["source"].isin(["A", "B", "C"])].copy()
 
 node_labels = {
-    "A": "Nút A (10 m)",
-    "B": "Nút B (40 m)",
-    "C": "Nút C (60 m)",
+    "A": "Node A (10 m)",
+    "B": "Node B (40 m)",
+    "C": "Node C (60 m)",
 }
 palette = {
-    "Nút A (10 m)": "#0072B2",
-    "Nút B (40 m)": "#009E73",
-    "Nút C (60 m)": "#D55E00",
+    "Node A (10 m)": "#0072B2",
+    "Node B (40 m)": "#009E73",
+    "Node C (60 m)": "#D55E00",
 }
-df["Nút"] = df["source"].map(node_labels)
-hue_order = ["Nút A (10 m)", "Nút B (40 m)", "Nút C (60 m)"]
+df["Node"] = df["source"].map(node_labels)
+hue_order = ["Node A (10 m)", "Node B (40 m)", "Node C (60 m)"]
 
 sns.set_theme(style="whitegrid", context="notebook")
 plt.rcParams["font.family"] = "DejaVu Sans"
@@ -39,7 +39,7 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
     sns.kdeplot(
         data=df,
         x=col,
-        hue="Nút",
+        hue="Node",
         hue_order=hue_order,
         palette=palette,
         ax=ax,
@@ -56,25 +56,20 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
 
     ax.set_title(title, fontsize=15.0, fontweight="bold", pad=12)
     ax.set_xlabel(xlabel, fontsize=13.0, fontweight="bold")
-    ax.set_ylabel("Mật độ xác suất", fontsize=13.0, fontweight="bold")
+    ax.set_ylabel("Probability Density", fontsize=13.0, fontweight="bold")
     ax.tick_params(axis="both", labelsize=11.5)
     leg = ax.get_legend()
     if leg is not None:
-        leg.set_title("Nút", prop={"size": 11.5, "weight": "bold"})
+        leg.set_title("Node", prop={"size": 11.5, "weight": "bold"})
         for txt in leg.get_texts():
             txt.set_fontsize(11.5)
     ax.grid(False)
 
-    def _vn(v, dec):
-        s = f"{v:.{dec}f}".replace("-", "−").replace(".", ",")
-        return s
-
-    n_samples = f"{len(df):,}".replace(",", ".")
     stats_text = (
-        f"Số mẫu: {n_samples}\n"
-        f"Cực tiểu: {_vn(min_val, 1)}\n"
-        f"Trung bình: {_vn(mean_val, 2)}\n"
-        f"Cực đại: {_vn(max_val, 1)}"
+        f"Samples: {len(df):,}\n"
+        f"Min: {min_val:.1f}\n"
+        f"Mean: {mean_val:.2f}\n"
+        f"Max: {max_val:.1f}"
     )
     ax.text(
         0.02,
@@ -94,16 +89,16 @@ def plot_density(col, xlabel, title, out_name, bw_adjust=1.2):
 
 plot_density(
     col="RSSI",
-    xlabel="Chỉ số RSSI (dBm)",
-    title="Phân bố mật độ xác suất RSSI theo các nút",
+    xlabel="RSSI (dBm)",
+    title="RSSI Probability Density Distribution by Node",
     out_name="rssi_density_chart.png",
     bw_adjust=1.3,
 )
 
 plot_density(
     col="SNR",
-    xlabel="Tỷ số SNR (dB)",
-    title="Phân bố mật độ xác suất SNR theo các nút",
+    xlabel="SNR (dB)",
+    title="SNR Probability Density Distribution by Node",
     out_name="snr_density_chart.png",
     bw_adjust=1.3,
 )

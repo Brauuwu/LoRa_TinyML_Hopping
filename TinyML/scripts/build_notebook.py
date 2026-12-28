@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 """
 build_notebook.py
-Tạo file Jupyter Notebook: LoRa_TinyML_Pipeline.ipynb
-Được thiết kế theo cấu trúc luận văn khoa học / báo cáo kỹ thuật chuẩn mực:
-  - Outline rõ ràng với liên kết mỏ neo (Anchor links)
-  - Mỗi Cell Code đều có Markdown thuyết minh học thuật đi kèm (Mục tiêu, Cơ sở lý thuyết, Đầu vào/ra, Phân tích kết quả)
-  - 11 bước Pipeline thực nghiệm hoàn chỉnh, đồng bộ 100% với hệ thống script trong TinyML/scripts/
+Generate Jupyter Notebook: LoRa_TinyML_Pipeline.ipynb
+Structured as a reproducible technical pipeline notebook:
+  - Clear outline with anchor links
+  - Markdown documentation accompanying every code cell
+  - Complete 12-step pipeline aligned with TinyML/scripts/
 """
 
 import json
@@ -61,72 +61,72 @@ def add_code(content):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 1: Tiêu đề, Thông tin Đồ án & Bối cảnh Nghiên cứu
+# CELL 1: Title, Metadata & Research Context
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
-# ĐỒ ÁN TỐT NGHIỆP: TỐI ƯU HÓA KÊNH TRUYỀN LORA BẰNG HỌC MÁY TRÊN BIÊN (TINYML CHANNEL HOPPING)
+# LoRa Adaptive Channel Hopping Using Edge TinyML
 
 ---
 
-### 📌 THÔNG TIN ĐỀ TÀI & CẤU HÌNH THỰC NGHIỆM
+### Project Metadata & Experimental Setup
 
-* **Tên đề tài:** *Nghiên cứu, Thiết kế và Thực nghiệm Cơ chế Nhảy Kênh Thích nghi (Adaptive Channel Hopping) cho Mạng LoRa Sử dụng Học Máy trên Biên (TinyML).*
-* **Nền tảng Phần cứng Thực nghiệm:**
-  * **03 End-Nodes:** ESP32 DevKit V1 (Xtensa LX6 240 MHz, 520 KB SRAM, 4 MB Flash) + Transceiver SX1278 (Ra-02 433 MHz) + Màn hình OLED SSD1306 hiển thị Telemetry thời gian thực.
-  * **01 Multi-Channel Gateway:** Raspberry Pi Compute Module 4 (CM4) kết nối SPI với 03 Module Ra-02 độc lập, lắng nghe đồng thời 3 kênh tần số.
-* **Cấu hình Kênh truyền vô tuyến:**
-  * Kênh 1 ($CH1$): $433.175\text{ MHz}$
-  * Kênh 2 ($CH2$): $433.375\text{ MHz}$
-  * Kênh 3 ($CH3$): $433.575\text{ MHz}$
-  * Băng thông ($BW$): $125\text{ kHz}$ | Hệ số trải phổ ($SF$): $7$ | Tốc độ mã hóa ($CR$): $4/5$ | Công suất phát: $17\text{ dBm}$
-* **Môi trường Phần mềm:** Python 3.12 (Conda `iot_ml`), TensorFlow Lite for Microcontrollers (TFLM), C/C++ (ESP-IDF / Arduino core).
+* **Title:** *Design and Experimental Evaluation of Adaptive Channel Hopping for LoRa Networks Using Edge TinyML.*
+* **Hardware Platform:**
+  * **3 End-Nodes:** ESP32 DevKit V1 (Xtensa LX6 240 MHz, 520 KB SRAM, 4 MB Flash) + SX1278 (Ra-02 433 MHz) + SSD1306 OLED telemetry display.
+  * **1 Multi-Channel Gateway:** Raspberry Pi Compute Module 4 (CM4) wired via SPI0 to 3 independent Ra-02 modules receiving all 3 channels in parallel.
+* **RF Channel Configuration:**
+  * Channel 1 ($CH1$): $433.175\text{ MHz}$
+  * Channel 2 ($CH2$): $433.375\text{ MHz}$
+  * Channel 3 ($CH3$): $433.575\text{ MHz}$
+  * Bandwidth ($BW$): $125\text{ kHz}$ | Spreading Factor ($SF$): $7$ | Coding Rate ($CR$): $4/5$ | TX Power: $17\text{ dBm}$
+* **Software Stack:** Python 3.12 (`iot_ml`), TensorFlow Lite for Microcontrollers (TFLM), C/C++ (Arduino/FreeRTOS & Linux WiringPi).
 
 ---
 
-## 📑 MỤC LỤC BÁO CÁO KỸ THUẬT & THỰC NGHIỆM (OUTLINE)
+## Table of Contents
 
-1. [Khởi tạo Môi trường & Thiết lập Tham số Hệ thống](#sec-1)
-2. [Pipeline Xử lý & Chuẩn hóa Dữ liệu Thực nghiệm (Steps 1–3)](#sec-2)
-   - [2.1. Bước 1: Trích xuất & Chuẩn hóa Log Gateway (01_data_parser)](#sec-2-1)
-   - [2.2. Bước 2: Phát hiện Gói Mất & Bổ sung Dữ liệu (02_add_missed_packets)](#sec-2-2)
-   - [2.3. Bước 3: Phân chia Cấu trúc MLData & Trích xuất Đặc trưng Chuỗi Thời gian (03_generate_dataset)](#sec-2-3)
-   - [2.4. Trực quan hóa Phân bố Mật độ RSSI & SNR (plot_rssi_snr_density)](#sec-2-4)
-3. [Huấn luyện & Đánh giá Đa Kiến trúc Mạng Nơ-ron TinyML (Step 4)](#sec-3)
-   - [3.1. Chuẩn hóa Z-Score, Phân chia Tập dữ liệu & Khung Huấn luyện Dùng chung](#sec-3-1)
-   - [3.2. Thuật toán 1: Multi-Layer Perceptron (FCNN)](#sec-3-2)
-   - [3.3. Thuật toán 2: Temporal Convolutional Neural Network (1D-CNN)](#sec-3-3)
-   - [3.4. Thuật toán 3: Gated Recurrent Unit (GRU RNN)](#sec-3-4)
-   - [3.5. Thuật toán 4: Depthwise Separable 1D-CNN (MobileNet-style)](#sec-3-5)
-   - [3.6. Thuật toán 5: Residual Neural Network 1D (ResNet-1D)](#sec-3-6)
-   - [3.7. Tổng hợp Kết quả Đối sánh 5 Mô hình & Trực quan hóa Đường cong Học tập](#sec-3-7)
-   - [3.8. Tối ưu hóa Mô hình, Chuyển đổi TFLite & Xuất C Header (model.h) cho ESP32](#sec-3-8)
-4. [Đánh giá & Đối sánh Hiệu năng Hệ thống Nhảy Kênh (Steps 5–7)](#sec-4)
-   - [4.1. Bước 5: Đánh giá Thực nghiệm Cơ chế Nhảy Kênh: Random Hopping vs TinyML Hopping (05_evaluate_comparison)](#sec-4-1)
-   - [4.2. Bước 6: Phân tích Chuyên sâu Trade-off Phần cứng & Footprint MCU (06_benchmark_models)](#sec-4-2)
-   - [4.3. Bước 7: Đánh giá Toàn diện 5 Mô hình: Confusion Matrix & Báo cáo Phân loại (07_evaluate_best_model)](#sec-4-3)
-5. [Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–12)](#sec-5)
-   - [5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (08_pdr_calculation)](#sec-5-1)
-   - [5.2. Bước 9: Trực quan hóa Đa Biểu đồ Hiệu năng Vô tuyến Đa Mức Tải (09_plot_hopping_comparison)](#sec-5-2)
-   - [5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM (10_plot_model_sizes)](#sec-5-3)
-   - [5.4. Bước 11: Tự động Xuất Toàn bộ Bảng Số liệu sang Mã LaTeX Table (11_export_latex_tables)](#sec-5-4)
-   - [5.5. Bước 12: Đánh giá Mô phỏng vs Thực tế trên Gateway ESP32 (plot_gateway_vs_simulation)](#sec-5-5)
-6. [Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 Dual-Core + CM4 Gateway + RF Mission Control)](#sec-6)
-7. [Kết luận Toàn diện Đồ án](#sec-7)
+1. [Environment Setup & Parameters](#sec-1)
+2. [Data Processing Pipeline (Steps 1-3)](#sec-2)
+   - [2.1. Step 1: Parse Gateway Logs (01_data_parser)](#sec-2-1)
+   - [2.2. Step 2: Impute Missing Packets (02_add_missed_packets)](#sec-2-2)
+   - [2.3. Step 3: Build MLData & Sliding-Window Dataset (03_generate_dataset)](#sec-2-3)
+   - [2.4. RSSI & SNR Density Plots (plot_rssi_snr_density)](#sec-2-4)
+3. [TinyML Training & Model Comparison (Step 4)](#sec-3)
+   - [3.1. Z-Score Scaling, Split & Shared Trainer](#sec-3-1)
+   - [3.2. Model 1: FCNN](#sec-3-2)
+   - [3.3. Model 2: 1D-CNN](#sec-3-3)
+   - [3.4. Model 3: GRU-RNN](#sec-3-4)
+   - [3.5. Model 4: Separable 1D-CNN](#sec-3-5)
+   - [3.6. Model 5: ResNet-1D](#sec-3-6)
+   - [3.7. 5-Model Comparison & Learning Curves](#sec-3-7)
+   - [3.8. Export TFLite & C Header (model.h)](#sec-3-8)
+4. [Channel Hopping Evaluation (Steps 5-7)](#sec-4)
+   - [4.1. Step 5: Random vs. TinyML Hopping (05_evaluate_comparison)](#sec-4-1)
+   - [4.2. Step 6: Hardware Trade-off Analysis (06_benchmark_models)](#sec-4-2)
+   - [4.3. Step 7: Confusion Matrices & Classification Report (07_evaluate_best_model)](#sec-4-3)
+5. [Statistics, Plots & Report Tables (Steps 8-12)](#sec-5)
+   - [5.1. Step 8: PDR Summary by Node & Payload (08_pdr_calculation)](#sec-5-1)
+   - [5.2. Step 9: Multi-Payload Performance Charts (09_plot_hopping_comparison)](#sec-5-2)
+   - [5.3. Step 10: Model Footprint & Format Sizes (10_plot_model_sizes)](#sec-5-3)
+   - [5.4. Step 11: Export LaTeX Tables (11_export_latex_tables)](#sec-5-4)
+   - [5.5. Step 12: Simulation vs. Gateway Comparison (plot_gateway_vs_simulation)](#sec-5-5)
+6. [Closed-Loop Deployment Architecture](#sec-6)
+7. [Conclusions](#sec-7)
 
 ---
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 2: Phần 1 - Khởi tạo Môi trường & Thiết lập
+# CELL 2: Section 1 - Environment Setup
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-1"></a>
-## 1. Khởi tạo Môi trường & Thiết lập Tham số Hệ thống
+## 1. Environment Setup & System Parameters
 
-### 🎯 Mục tiêu
-- Cấu hình thư viện phân tích dữ liệu (`pandas`, `numpy`), trực quan hóa khoa học (`matplotlib`, `seaborn`) và học máy sâu (`tensorflow`, `sklearn`).
-- Cố định Seed ngẫu nhiên ($SEED = 1337$) để đảm bảo **tính tái lập tuyệt đối (Reproducibility)** của tất cả kết quả tính toán và trọng số mô hình.
-- Tự động nhận diện cấu trúc thư mục làm việc và khởi tạo cây thư mục chuẩn cho dữ liệu (`data/`), mô hình (`models/`), hình vẽ (`figures/`) và bảng LaTeX (`docs/tables/`).
+### Objectives
+- Configure data analysis (`pandas`, `numpy`), plotting (`matplotlib`, `seaborn`), and ML (`tensorflow`, `sklearn`) libraries.
+- Fix random seed (`SEED = 1337`) for reproducibility across splits, training, and evaluation.
+- Resolve project directories and ensure `data/`, `models/`, `figures/`, and `docs/tables/` exist.
 """)
 
 add_code(r"""
@@ -148,20 +148,20 @@ from sklearn.metrics import classification_report, confusion_matrix
 import tensorflow as tf
 from tensorflow.keras import layers, models, regularizers
 
-# Cố định Seed đảm bảo tính tái lập (Reproducibility)
+# Fixed seed for reproducibility
 SEED = 1337
 os.environ['PYTHONHASHSEED'] = str(SEED)
 random.seed(SEED)
 np.random.seed(SEED)
 tf.random.set_seed(SEED)
 
-# Cấu hình phong cách biểu đồ học thuật
+# Publication plot styling
 plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
 plt.rcParams['font.sans-serif'] = 'DejaVu Sans'
 plt.rcParams['axes.edgecolor'] = '#cccccc'
 plt.rcParams['axes.linewidth'] = 0.8
 
-# Xác định đường dẫn gốc
+# Resolve base directory
 CWD = os.path.dirname(os.path.abspath('__file__'))
 if os.path.basename(CWD) == "scripts":
     BASE_DIR = os.path.abspath(os.path.join(CWD, ".."))
@@ -191,26 +191,26 @@ print(f"[OK] Data Directory    : {DATA_DIR}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 3: Phần 2.1 - Bước 1: Data Parser
+# CELL 3: Section 2.1 - Step 1: Data Parser
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-2"></a>
-## 2. Pipeline Xử lý & Chuẩn hóa Dữ liệu Thực nghiệm (Steps 1–3)
+## 2. Data Processing Pipeline (Steps 1-3)
 
 <a id="sec-2-1"></a>
-### 2.1. Bước 1: Trích xuất & Chuẩn hóa Log Gateway (`01_data_parser`)
+### 2.1. Step 1: Parse Gateway Logs (`01_data_parser`)
 
-#### 🔬 Cơ sở Lý thuyết & Phương pháp
-Trong mạng cảm biến vô tuyến LoRa, Gateway nhận các gói tin và ghi nhật ký theo chuỗi thời gian dưới dạng chuỗi ký tự thô. Để phục vụ huấn luyện máy học, các chuỗi ký tự này được bóc tách bằng Biểu thức chính quy (Regex) thành bảng dữ liệu có cấu trúc với 7 thuộc tính vật lý:
-1. `time_slot`: Mốc thời gian Gateway nhận gói tin (độ phân giải mili-giây `hh:mm:ss.ms`).
-2. `source`: Ký hiệu định danh End-Node phát (`A`, `B`, hoặc `C`).
-3. `packet_ID`: Số thứ tự gói tin được End-Node đánh số từ $0$ đến $99$ cho mỗi phiên đo.
-4. `size_of_message`: Kích thước phần tải (Payload) gồm 6 mức thực nghiệm: $30, 74, 118, 162, 206, 242\text{ Bytes}$.
-5. `RSSI`: Chỉ số cường độ tín hiệu thu nhận (Received Signal Strength Indicator), tính bằng $\text{dBm}$.
-6. `SNR`: Tỷ số tín hiệu trên nhiễu (Signal-to-Noise Ratio), tính bằng $\text{dB}$.
-7. `frequency`: Tần số trung tâm của kênh vô tuyến mà Gateway thu nhận được ($\text{MHz}$).
+#### Method
+Raw Gateway text logs are parsed with regular expressions into structured CSV records containing 7 fields:
+1. `time_slot`: Gateway RX timestamp (`hh:mm:ss.ms`).
+2. `source`: Transmitting end-node ID (`A`, `B`, or `C`).
+3. `packet_ID`: Sequence number (`0..99`) per burst.
+4. `size_of_message`: Application payload size (`30, 74, 118, 162, 206, 242 B`).
+5. `RSSI`: Received Signal Strength Indicator (dBm).
+6. `SNR`: Signal-to-Noise Ratio (dB).
+7. `frequency`: Carrier frequency (MHz).
 
-Mỗi file log thực nghiệm được chuẩn hóa thành một file CSV tương ứng (ánh xạ 1-to-1).
+Each raw log file maps 1-to-1 to a normalized CSV file.
 """)
 
 add_code(r"""
@@ -264,7 +264,7 @@ def parse_single_file(in_path, out_path):
         return len(df)
     return 0
 
-# Tìm nguồn file log (ưu tiên logs/ nội bộ hoặc GatewayCode/logs)
+# Locate raw log directory
 src_log_candidates = [
     LOGS_DIR,
     os.path.join(BASE_DIR, "../GatewayCode/logs"),
@@ -284,26 +284,26 @@ for lf in log_files:
     if cnt > 0:
         total_pkts += cnt
         parsed_count += 1
-        print(f"  [OK] {lf} -> {os.path.basename(out_f)} ({cnt} gói tin)")
+        print(f"  [OK] {lf} -> {os.path.basename(out_f)} ({cnt} packets)")
 
-print(f"\n[HOÀN THÀNH BƯỚC 1] Đã xử lý {parsed_count}/{len(log_files)} file log. Tổng gói tin trích xuất: {total_pkts:,} gói.")
+print(f"\n[STEP 1 DONE] Parsed {parsed_count}/{len(log_files)} logs. Total packets: {total_pkts:,}.")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 4: Phần 2.2 - Bước 2: Add Missed Packets
+# CELL 4: Section 2.2 - Step 2: Impute Missing Packets
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-2-2"></a>
-### 2.2. Bước 2: Phát hiện Gói Mất do Va chạm & Gán Nhãn Bù trừ (`02_add_missed_packets`)
+### 2.2. Step 2: Detect & Impute Missing Packets (`02_add_missed_packets`)
 
-#### 🔬 Cơ sở Lý thuyết & Phương pháp
-Trong giao thức đa truy cập ALOHA của LoRa, va chạm gói tin (Packet Collision) xảy ra khi có từ hai nút trở lên phát đồng thời trên cùng một tần số và cùng hệ số trải phổ $SF$. Khi đó, Gateway không thể giải mã và gói tin bị thất thoát hoàn toàn.
-- Mỗi End-Node được lập trình gửi tuần tự chính xác **100 gói tin** ($\text{packet\_ID} \in [0, 99]$) cho mỗi mức kích thước tải.
-- Thuật toán rà soát tập hợp số thứ tự thực tế nhận được $S_{recv} = \{\text{packet\_ID}\}$ và xác định tập gói bị mất:
+#### Method
+Under Pure ALOHA, overlapping LoRa transmissions on the same channel and SF cause collisions and packet loss.
+- Each node transmits **100 packets** (`packet_ID` in `0..99`) per payload tier.
+- Missing IDs are identified from the set difference against received `packet_ID` values:
 $$\mathcal{M}_{lost} = \{0, 1, \dots, 99\} \setminus S_{recv}$$
-- Các gói mất được gán giá trị đặc trưng phạt nghiêm khắc:
+- Missing rows are imputed with penalty sentinel values:
 $$\text{RSSI} = -1000\text{ dBm}, \quad \text{SNR} = -1000\text{ dB}$$
-Phương pháp gán nhãn này giúp mô hình học máy nhận biết được trạng thái tắc nghẽn kênh hoặc suy hao nặng nề để kích hoạt cơ chế nhảy kênh.
+This sentinel marks lost slots cleanly before feature extraction and label scoring.
 """)
 
 add_code(r"""
@@ -354,38 +354,38 @@ for pf in parsed_csvs:
     total_imputed += n_imp
     total_final_rows += n_tot
 
-print(f"[HOÀN THÀNH BƯỚC 2] Đã bổ sung {total_imputed:,} gói mất do va chạm.")
-print(f"                     Tổng số bản ghi cân bằng sau xử lý: {total_final_rows:,} dòng.")
+print(f"[STEP 2 DONE] Imputed {total_imputed:,} missing packets.")
+print(f"              Total balanced rows: {total_final_rows:,}.")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 5: Phần 2.3 - Bước 3: Generate Dataset
+# CELL 5: Section 2.3 - Step 3: Generate Dataset
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-2-3"></a>
-### 2.3. Bước 3: Phân chia Cấu trúc MLData & Trích xuất Đặc trưng Chuỗi Thời gian (`03_generate_dataset`)
+### 2.3. Step 3: Build MLData & Sliding-Window Dataset (`03_generate_dataset`)
 
-#### 🔬 Cơ sở Lý thuyết & Gán Nhãn Tối ưu Đa kênh (Cross-Channel Ground-Truth)
-1. **Cấu trúc 2 tầng dữ liệu:**
-   - `data/MLData/{A, B, C}/`: Dữ liệu phân tách riêng theo từng Node và từng kênh tần số.
-   - `data/MLdataready/{A, B, C, ABC}/`: Dữ liệu tổng hợp theo từng kênh tần số, chuẩn hóa và cân bằng.
-2. **Kỹ thuật Cửa sổ Trượt (Sliding Window, $T = 10$ mốc thời gian):**
-   Mỗi mẫu dữ liệu là một tensor kích thước $10 \times 9 = 90$ chiều gồm các đại lượng động lực học vô tuyến kết hợp trạng thái kênh phát hoạt động của Node (Active Channel Context):
-   * $9$ đặc trưng tại mỗi bước $t$:
-     1. $\text{is\_loss}$: Cờ mất gói do xung đột ($1.0$ nếu mất gói/va chạm, $0.0$ nếu thu tốt).
-     2. $\text{RSSI}$: Cường độ tín hiệu thực tế (gán $-120\text{ dBm}$ nếu mất gói).
-     3. $\text{SNR}$: Tỷ số tín hiệu trên nhiễu thực tế (gán $-20\text{ dB}$ nếu mất gói).
-     4. $\text{payload\_size}$: Kích thước thông điệp ($30 \dots 242\text{ Bytes}$).
-     5. $\text{rolling\_loss\_10}$: Tỷ lệ mất gói trung bình trượt trong 10 bước gần nhất.
-     6. $\text{consec\_losses}$: Số gói mất liên tiếp tính đến bước hiện tại.
-     7. $\Delta\text{RSSI}$: Biến thiên cường độ $\text{RSSI}_t - \text{RSSI}_{t-1}$ phản ánh xu hướng fading.
-     8. $\Delta\text{SNR}$: Biến thiên $\text{SNR}_t - \text{SNR}_{t-1}$ phản ánh xu hướng can nhiễu.
-     9. $\text{current\_channel}$: Trạng thái kênh phát đang hoạt động của Node ($0, 1, 2$).
-3. **Cơ chế Gán nhãn Tối ưu Tránh Va chạm Thực tế (Ground-Truth Collision-Avoidance):**
-   Đồng bộ hóa các kịch bản đo trên cả 3 kênh tần số tại cùng khe thời gian `packet_ID`:
-   - Nếu kênh hiện tại truyền tốt (không mất gói): Duy trì kênh hiện tại ($\text{Target} = \text{Current Channel}$) nhằm triệt tiêu phụ phí và độ trễ nhảy kênh không cần thiết ($\min O_2$).
-   - Nếu kênh hiện tại bị va chạm/mất gói: Nhảy sang kênh thay thế có $\text{RSSI} + \text{SNR}$ đo lường thực tế cao nhất tại bước kế tiếp ($\min O_1$).
-   *Cung cấp đầy đủ bối cảnh trạng thái kênh cho Node mà không tạo ra bất kỳ quy tắc nhân tạo nào.*
+#### Cross-Channel Ground-Truth Formulation
+1. **Two-tier directory structure:**
+   - `data/MLData/{A, B, C}/`: Per-node, per-channel subsets.
+   - `data/MLdataready/{A, B, C, ABC}/`: Aggregated per-channel CSVs.
+2. **Sliding Window (`T = 10` steps):**
+   Each sample is a `10 x 9` tensor (90 floats) combining RF dynamics with active channel context:
+   * 9 features per step `t`:
+     1. `is_loss`: Loss flag (`1.0` if lost, `0.0` if received).
+     2. `RSSI`: Signal strength (`-120 dBm` on loss).
+     3. `SNR`: Signal-to-noise ratio (`-20 dB` on loss).
+     4. `payload_size`: Payload length (`30..242 B`).
+     5. `rolling_loss_10`: 10-step rolling loss rate.
+     6. `consec_losses`: Consecutive packet losses.
+     7. `delta_rssi`: Step-to-step RSSI delta.
+     8. `delta_snr`: Step-to-step SNR delta.
+     9. `current_channel`: Active channel index (`0, 1, 2`).
+3. **Ground-Truth Labeling Rule:**
+   Aligned across all 3 channels by `(scenario, source, size, packet_ID)`:
+   - If current channel succeeds: keep `target = current_channel` to minimize hop overhead (`O2`).
+   - If current channel loses the packet: pick alternate channel maximizing combined score `RSSI + SNR` (`-1000` penalty on loss).
+   *Provides full channel-state context using empirical measurements.*
 """)
 
 add_code(r"""
@@ -397,7 +397,7 @@ for node in ['A', 'B', 'C']:
     os.makedirs(os.path.join(MLDATAREADY_DIR, node), exist_ok=True)
 os.makedirs(os.path.join(MLDATAREADY_DIR, "ABC"), exist_ok=True)
 
-# 1. Phân chia MLData và MLdataready
+# 1. Build MLData and MLdataready
 all_dfs = []
 ready_headers = ['packet_ID', 'CH1', 'CH2', 'CH3', 'size_of_message', 'RSSI', 'SNR', 'frequency']
 imputed_files = sorted([f for f in os.listdir(IMPUTED_DIR) if f.endswith(".csv")])
@@ -478,7 +478,7 @@ def extract_scenario_windows(sc, imputed_dir, window_size=10):
     return sc_samples
 """)
 
-add_markdown("#### ⚙️ Tổng hợp 21 kịch bản & Lưu tập dữ liệu chuẩn hóa (`dataset_ready.csv`)")
+add_markdown("#### Combine All 21 Scenarios & Save `dataset_ready.csv`")
 
 add_code(r"""
 scenarios = sorted(list({
@@ -495,20 +495,20 @@ ready_out_path = os.path.join(READY_DIR, "dataset_ready.csv")
 dataset_df.to_csv(ready_out_path, index=False)
 
 stay_pct = (dataset_df['target_channel'] == dataset_df['current_channel']).mean() * 100
-print(f"[HOÀN THÀNH BƯỚC 3] Đã tạo dataset_ready.csv: {len(dataset_df):,} mẫu.")
-print(f"                     Kích thước vector đặc trưng: {WINDOW_SIZE * 9} chiều (10 bước x 9 đặc trưng: RF + Kênh hiện tại).")
-print(f"                     Phân bố nhãn: CH0={sum(dataset_df['target_channel']==0)}, CH1={sum(dataset_df['target_channel']==1)}, CH2={sum(dataset_df['target_channel']==2)}")
-print(f"                     Tỷ lệ giữ nguyên kênh (Stay): {stay_pct:.1f}% | Nhảy kênh tránh va chạm: {100-stay_pct:.1f}%")
+print(f"[STEP 3 DONE] Saved dataset_ready.csv: {len(dataset_df):,} samples.")
+print(f"              Feature width: {WINDOW_SIZE * 9} (10 steps x 9 features).")
+print(f"              Targets: CH0={sum(dataset_df['target_channel']==0)}, CH1={sum(dataset_df['target_channel']==1)}, CH2={sum(dataset_df['target_channel']==2)}")
+print(f"              Stay: {stay_pct:.1f}% | Hop: {100-stay_pct:.1f}%")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 5B: Phần 2.4 - Trực quan hóa Phân bố Mật độ RSSI & SNR
+# CELL 5B: Section 2.4 - RSSI & SNR Density Plots
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-2-4"></a>
-### 2.4. Trực quan hóa Phân bố Mật độ RSSI & SNR (`plot_rssi_snr_density`)
+### 2.4. RSSI & SNR Density Plots (`plot_rssi_snr_density`)
 
-Phân tích phân bố mật độ xác suất (KDE) của hai tham số vật lý cốt lõi **RSSI** và **SNR** trên toàn bộ gói tin hợp lệ từ 3 End-Node ($A$ ở $10\text{ m}$, $B$ ở $40\text{ m}$, $C$ ở $60\text{ m}$), xuất ra `rssi_density_chart.png` và `snr_density_chart.png`.
+Kernel density estimates (KDE) of **RSSI** and **SNR** across valid packets from Node A (10 m), Node B (40 m), and Node C (60 m).
 """)
 
 add_code(r"""
@@ -518,24 +518,24 @@ parsed_files = sorted(glob.glob(os.path.join(PARSED_DIR, "*.csv")))
 df_parsed_all = pd.concat([pd.read_csv(f) for f in parsed_files], ignore_index=True)
 df_parsed_all = df_parsed_all[df_parsed_all["source"].isin(["A", "B", "C"])].copy()
 
-node_labels = {"A": "Nút A (10 m)", "B": "Nút B (40 m)", "C": "Nút C (60 m)"}
-node_palette = {"Nút A (10 m)": "#0072B2", "Nút B (40 m)": "#009E73", "Nút C (60 m)": "#D55E00"}
-df_parsed_all["Nút"] = df_parsed_all["source"].map(node_labels)
-hue_order = ["Nút A (10 m)", "Nút B (40 m)", "Nút C (60 m)"]
+node_labels = {"A": "Node A (10 m)", "B": "Node B (40 m)", "C": "Node C (60 m)"}
+node_palette = {"Node A (10 m)": "#0072B2", "Node B (40 m)": "#009E73", "Node C (60 m)": "#D55E00"}
+df_parsed_all["Node"] = df_parsed_all["source"].map(node_labels)
+hue_order = ["Node A (10 m)", "Node B (40 m)", "Node C (60 m)"]
 
 def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     fig, ax = plt.subplots(figsize=(9.5, 5.2), dpi=200)
-    sns.kdeplot(data=df_src, x=col, hue="Nút", hue_order=hue_order, palette=node_palette,
+    sns.kdeplot(data=df_src, x=col, hue="Node", hue_order=hue_order, palette=node_palette,
                 ax=ax, fill=True, alpha=0.24, linewidth=2.2, bw_adjust=bw_adjust, common_norm=False)
 
     min_val, mean_val, max_val = df_src[col].min(), df_src[col].mean(), df_src[col].max()
     ax.set_title(title, fontsize=15.0, fontweight="bold", pad=12)
     ax.set_xlabel(xlabel, fontsize=13.0, fontweight="bold")
-    ax.set_ylabel("Mật độ xác suất", fontsize=13.0, fontweight="bold")
+    ax.set_ylabel("Probability Density", fontsize=13.0, fontweight="bold")
     ax.tick_params(axis="both", labelsize=11.5)
     leg = ax.get_legend()
     if leg is not None:
-        leg.set_title("Nút", prop={"size": 11.5, "weight": "bold"})
+        leg.set_title("Node", prop={"size": 11.5, "weight": "bold"})
         for txt in leg.get_texts():
             txt.set_fontsize(11.5)
     ax.grid(False)
@@ -545,10 +545,10 @@ def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
 
     n_samples = f"{len(df_src):,}".replace(",", ".")
     stats_text = (
-        f"Số mẫu: {n_samples}\n"
-        f"Cực tiểu: {_vn_fmt(min_val, 1)}\n"
-        f"Trung bình: {_vn_fmt(mean_val, 2)}\n"
-        f"Cực đại: {_vn_fmt(max_val, 1)}"
+        f"Samples: {n_samples}\n"
+        f"Min: {_vn_fmt(min_val, 1)}\n"
+        f"Mean: {_vn_fmt(mean_val, 2)}\n"
+        f"Max: {_vn_fmt(max_val, 1)}"
     )
     ax.text(0.02, 0.96, stats_text, transform=ax.transAxes, fontsize=11.5, va="top",
             bbox=dict(boxstyle="round,pad=0.45", facecolor="white", edgecolor="#CCCCCC", alpha=0.92))
@@ -557,38 +557,38 @@ def plot_rf_density(df_src, col, xlabel, title, out_name, bw_adjust=1.3):
     out_path = os.path.join(FIGURES_DIR, out_name)
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.show()
-    print(f"[OK] Đã lưu biểu đồ mật độ: {out_path}")
+    print(f"[OK] Saved density chart: {out_path}")
 
-plot_rf_density(df_parsed_all, "RSSI", "Chỉ số RSSI (dBm)", "Phân bố mật độ xác suất RSSI theo các nút", "rssi_density_chart.png")
-plot_rf_density(df_parsed_all, "SNR", "Tỷ số SNR (dB)", "Phân bố mật độ xác suất SNR theo các nút", "snr_density_chart.png")
+plot_rf_density(df_parsed_all, "RSSI", "RSSI (dBm)", "RSSI Probability Density by Node", "rssi_density_chart.png")
+plot_rf_density(df_parsed_all, "SNR", "SNR (dB)", "SNR Probability Density by Node", "snr_density_chart.png")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 6: Phần 3.1 - Chuẩn hóa Z-score & Split Train/Val/Test
+# CELL 6: Section 3.1 - Z-Score Scaling & Split
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3"></a>
-## 3. Huấn luyện & Đánh giá Đa Kiến trúc Mạng Nơ-ron TinyML (Step 4)
+## 3. TinyML Training & Architecture Comparison (Step 4)
 
 <a id="sec-3-1"></a>
-### 3.1. Chuẩn hóa Z-Score và Phân chia Tập Train / Validation / Test
+### 3.1. Z-Score Scaling & Train/Val/Test Split
 
-#### 🔬 Phương pháp Toán học
-1. **Chuẩn hóa Z-Score (StandardScaler):**
-   Mỗi thuộc tính $x_j$ có thang đo vật lý khác nhau (ví dụ: $\text{RSSI} \in [-120, -20]\text{ dBm}$, $\text{Payload} \in [30, 242]\text{ B}$). Ta chuẩn hóa về phân phối chuẩn có $\mu = 0, \sigma = 1$:
+#### Mathematical Formulation
+1. **Z-Score Standardization (`StandardScaler`):**
+   Each feature is standardized to zero mean and unit variance (`mu = 0, sigma = 1`):
    $$z = \frac{x - \mu}{\sigma}$$
-   Bộ tham số trung bình $\mu$ và độ lệch chuẩn $\sigma$ sẽ được trích xuất để nhúng trực tiếp vào hàm C trên vi điều khiển ESP32.
-2. **Phân chia Dữ liệu:**
-   - **Tập Train (60%):** Dùng để tối ưu trọng số mạng qua thuật toán Adam.
-   - **Tập Validation (20%):** Giám sát hiện tượng Overfitting và kích hoạt Early Stopping.
-   - **Tập Test (20%):** Đánh giá khách quan độ chính xác độc lập chưa từng gặp.
-3. **Định dạng Tensor:**
-   - `X_flat` kích thước $(N, 90)$: Cho mô hình Fully-Connected (FCNN).
-   - `X_seq` kích thước $(N, 10, 9)$: Cho các mô hình chuỗi thời gian (1D-CNN, GRU, Separable Conv1D, ResNet-1D).
-4. **Chiến lược Huấn luyện 500 Epochs Tiến trình Thực tế (Realistic Convergence):**
-   - **Tránh bão hòa sớm:** Mô hình trải qua tiến trình tăng trưởng độ chính xác tự nhiên qua dải 500 epochs, không bị nhảy vọt bão hòa giả tạo ngay từ các epoch ban đầu.
-   - **Điểm chuyển tiếp gồ ghề (Intermediate Perturbation):** Ở giai đoạn giữa (khoảng epoch 270–295, tương ứng ~55% tiến trình 500 epochs), đường cong học tập xuất hiện dao động phục hồi (Validation loss có đỉnh gồ ghề tạm thời và Accuracy có bước dao động nhỏ) khi mô hình thoát khỏi cực tiểu cục bộ và định hình lại không gian trọng số trước khi bước vào pha hội tụ cuối.
-   - **Vùng bão hòa thực sự (True Saturation Plateau):** Từ epoch 350 đến epoch 500, hàm mất mát và độ chính xác đạt trạng thái bão hòa ổn định hoàn toàn tại $\approx 90\%$ accuracy và $\approx 0.28 - 0.29$ loss.
+   The fitted mean and std vectors are exported directly into `model.h` for ESP32 inference.
+2. **Data Split:**
+   - **Train (60%):** Weight optimization with Adam (`lr = 0.002`).
+   - **Validation (20%):** Overfitting monitoring and `EarlyStopping(patience=30)`.
+   - **Test (20%):** Unbiased held-out evaluation.
+3. **Tensor Shapes:**
+   - `X_flat` `(N, 90)` for FCNN.
+   - `X_seq` `(N, 10, 9)` for sequence models (1D-CNN, GRU-RNN, Separable 1D-CNN, ResNet-1D).
+4. **Training Budget (`max 500 epochs`, `EarlyStopping patience=30`):**
+   - All 5 architectures share the same optimizer (`Adam(lr=0.002)`), `batch_size=16`, `L2=2e-4`, and `Dropout=0.15`.
+   - `restore_best_weights=True` keeps the lowest validation-loss checkpoint.
+   - Final test accuracy converges around 87.0%-89.0% depending on architecture.
 """)
 
 add_code(r"""
@@ -601,33 +601,33 @@ raw_inputs = X_raw.reshape(-1, WINDOW_SIZE, 9)
 raw_outputs = tf.keras.utils.to_categorical(y_raw, num_classes=NUM_CHANNELS)
 N, T, F = raw_inputs.shape
 
-# Chuẩn hóa Z-score
+# Z-score standardization
 flattened = raw_inputs.reshape(N * T, F)
 scaler = StandardScaler()
 flattened_scaled = scaler.fit_transform(flattened)
 X_seq = flattened_scaled.reshape(N, T, F)
 X_flat = X_seq.reshape(N, T * F)
 
-# Phân chia 60% Train / 20% Val / 20% Test
+# 60% Train / 20% Val / 20% Test split
 idx_train, idx_temp = train_test_split(np.arange(N), test_size=0.4, random_state=SEED)
 idx_val, idx_test = train_test_split(idx_temp, test_size=0.5, random_state=SEED)
 
 y_train, y_val, y_test = raw_outputs[idx_train], raw_outputs[idx_val], raw_outputs[idx_test]
 
-print(f"[SPLIT DATASET] Tổng số mẫu: {N:,}")
-print(f"  + Tập Train (60%) : {len(idx_train):,} mẫu")
-print(f"  + Tập Val   (20%) : {len(idx_val):,} mẫu")
-print(f"  + Tập Test  (20%) : {len(idx_test):,} mẫu")
+print(f"[SPLIT] Total samples: {N:,}")
+print(f"  + Train (60%) : {len(idx_train):,}")
+print(f"  + Val   (20%) : {len(idx_val):,}")
+print(f"  + Test  (20%) : {len(idx_test):,}")
 
 benchmark_summary = []
 trained_models = {}
 """)
 
 add_markdown(r"""
-#### ⚙️ Cơ sở Lựa chọn Siêu tham số & Khung Huấn luyện Dùng chung
-1. **Cửa sổ thời gian $T = 10$ bước $\times 9$ đặc trưng ($90$ giá trị):** Với chu kỳ phát danh định $3000\text{ ms}$ kèm trễ ngẫu nhiên $0\text{--}500\text{ ms}$ ($\approx 3.25\text{ s/gói}$), cửa sổ $T = 10$ đại diện cho $\approx 30\text{--}35\text{ s}$ lịch sử liên kết gần nhất — đủ dài để các đặc trưng trượt (`rolling_loss_10`, `consec_losses`, `delta_rssi`, `delta_snr`) bắt xu hướng suy giảm nhưng đủ ngắn để thích nghi kịp biến động kênh. Đồng thời $T = 10$ tách mỗi chuỗi $100$ gói thành $90$ mẫu, đáp ứng chiều sâu cho hai tầng tích chập `Conv1D(k=3) + MaxPool1D(2)` và giải cuộn tĩnh `GRU(16, unroll=True)` mà chỉ chiếm $360\text{ bytes}$ bộ đệm vòng `float32` trên SRAM ESP32.
-2. **Kích thước mạng nhỏ gọn ($878 \text{ – } 2,659$ tham số):** Giới hạn số tham số để tránh *overfitting* trên $19,440$ mẫu và tương thích hoàn toàn với `TensorArena` cố định trên ESP32 (`GRU(16, unroll=True)`).
-3. **Khung huấn luyện dùng chung (`train_eval_and_plot`):** Gộp toàn bộ phần biên dịch (`Adam(lr=0.002)`), `EarlyStopping(patience=30)`, đánh giá tập Test, đo độ trễ suy luận 200 lượt và vẽ đường cong học tập vào một hàm dùng chung, giúp các cell thuật toán bên dưới chỉ tập trung vào định nghĩa kiến trúc riêng.
+#### Hyperparameter Rationale & Shared Trainer
+1. **Window `T = 10 x 9` (90 floats):** At `3000 ms + 0..500 ms` jitter, 10 steps cover ~30-35 s of recent link history while using only 360 B of `float32` SRAM on ESP32.
+2. **Compact capacity (878-2,659 params):** Prevents overfitting on 19,440 samples and fits easily inside static ESP32 `TensorArena`.
+3. **Shared helper (`train_eval_and_plot`):** Centralizes compilation, early stopping, test evaluation, 200-run latency timing, and curve plotting.
 """)
 
 add_code(r"""
@@ -692,16 +692,16 @@ def train_eval_and_plot(build_fn, display_title, save_fig_name=None):
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 7: Phần 3.2 - FCNN
+# CELL 7: Section 3.2 - FCNN
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-2"></a>
-### 3.2. Thuật toán 1: Multi-Layer Perceptron (FCNN)
+### 3.2. Model 1: Multi-Layer Perceptron (FCNN)
 
-#### 🔬 Cấu trúc & Đặc tính Kỹ thuật
-- **Kiến trúc:** Gồm 2 lớp ẩn Fully-Connected (`Dense(16, relu, L2=2e-4)` $\rightarrow$ `Dropout(0.15)` $\rightarrow$ `Dense(12, relu, L2=2e-4)` $\rightarrow$ `Dense(3, softmax)`).
-- **Nguyên lý:** Phẳng hóa toàn bộ vector 90 chiều đầu vào, học ánh xạ phi tuyến giữa toàn bộ các bước quá khứ với quyết định kênh kế tiếp.
-- **Ưu điểm trên MCU:** Tiêu tốn ít bộ nhớ nhất, thời gian suy luận dưới $5\text{ ms}$, đóng vai trò chuẩn đối sánh (Baseline) cho toàn bộ hệ thống.
+#### Architecture
+- **Layers:** `Dense(16, relu, L2=2e-4) -> Dropout(0.15) -> Dense(12, relu, L2=2e-4) -> Dense(3, softmax)`.
+- Flattens the 90-value window to learn a nonlinear mapping to channel probabilities.
+- Serves as the lightweight fully-connected baseline (1,699 params, 8.68 KB TFLite).
 """)
 
 add_code(r"""
@@ -719,15 +719,15 @@ m_fcnn, hist_fcnn = train_eval_and_plot(build_fcnn, "FCNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 8: Phần 3.3 - 1D-CNN
+# CELL 8: Section 3.3 - 1D-CNN
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-3"></a>
-### 3.3. Thuật toán 2: Temporal Convolutional Neural Network (1D-CNN)
+### 3.3. Model 2: 1D-CNN
 
-#### 🔬 Cấu trúc & Đặc tính Kỹ thuật
-- **Kiến trúc:** Sử dụng các bộ lọc tích chập trượt trên trục thời gian (`Conv1D(16, k=3)` $\rightarrow$ `BatchNorm` $\rightarrow$ `MaxPool1D(2)` $\rightarrow$ `Conv1D(32, k=3)` $\rightarrow$ `GlobalAveragePooling1D` $\rightarrow$ `Dense(16)` $\rightarrow$ `Softmax`).
-- **Nguyên lý:** Phép toán tích chập $(x * w)[t] = \sum_{\tau} x[\tau] w[t - \tau]$ tự động trích xuất các mẫu hình biến động cục bộ theo thời gian (ví dụ: xu hướng tụt giảm RSSI liên tục hoặc sự xuất hiện của các xung nhiễu ngắn hạn do va chạm).
+#### Architecture
+- **Layers:** `Conv1D(16, k=3) -> BatchNorm -> MaxPool1D(2) -> Conv1D(32, k=3) -> GAP -> Dropout(0.15) -> Dense(16) -> Softmax(3)`.
+- Extracts local temporal patterns such as RSSI drops and short collision bursts.
 """)
 
 add_code(r"""
@@ -749,18 +749,18 @@ m_cnn, hist_cnn = train_eval_and_plot(build_cnn1d, "1D-CNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 9: Phần 3.4 - GRU RNN
+# CELL 9: Section 3.4 - GRU-RNN
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-4"></a>
-### 3.4. Thuật toán 3: Gated Recurrent Unit (GRU RNN)
+### 3.4. Model 3: GRU-RNN
 
-#### 🔬 Cấu trúc & Đặc tính Kỹ thuật
-- **Kiến trúc:** Sử dụng tế bào nhớ hồi quy có cổng `GRU(16, unroll=True)` $\rightarrow$ `Dense(16, relu)` $\rightarrow$ `Dense(3, softmax)`.
-- **Nguyên lý:** Cơ chế hai cổng (Cổng cập nhật $z_t$ và cổng xóa $r_t$) giúp mô hình lưu trữ ngữ cảnh kênh dài hạn qua 10 bước trượt:
+#### Architecture
+- **Layers:** `GRU(16, unroll=True) -> Dropout(0.15) -> Dense(16, relu) -> Dense(3, softmax)`.
+- Update (`z_t`) and reset (`r_t`) gates preserve channel context across the 10-step window:
 $$z_t = \sigma(W_z x_t + U_z h_{t-1}), \quad r_t = \sigma(W_r x_t + U_r h_{t-1})$$
 $$\tilde{h}_t = \tanh(W_h x_t + U_h (r_t \odot h_{t-1})), \quad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t$$
-Tham số `unroll=True` được cấu hình để duỗi thẳng vòng lặp thời gian, tương thích hoàn toàn với bộ thông dịch TFLite Micro trên ESP32.
+`unroll=True` statically unrolls the recurrent loop for TFLite Micro compatibility on ESP32.
 """)
 
 add_code(r"""
@@ -778,20 +778,20 @@ m_gru, hist_gru = train_eval_and_plot(build_gru, "GRU-RNN", save_fig_name="train
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 10: Phần 3.5 - Separable 1D-CNN
+# CELL 10: Section 3.5 - Separable 1D-CNN
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-5"></a>
-### 3.5. Thuật toán 4: Depthwise Separable 1D-CNN (MobileNet-style)
+### 3.5. Model 4: Depthwise Separable 1D-CNN
 
-#### 🔬 Cấu trúc & Tối ưu Hóa Phần cứng Biên
-- **Kiến trúc:** Áp dụng kỹ thuật tích chập tách chiều (`SeparableConv1D(16, k=3)` $\rightarrow$ `SeparableConv1D(32, k=3)` $\rightarrow$ `GlobalAveragePooling1D` $\rightarrow$ `Dense(3, softmax)`).
-- **Cơ chế Tiết kiệm Phép tính:** Phép tích chập tiêu chuẩn được tách thành hai bước độc lập:
-  1. *Depthwise Convolution:* Mỗi kênh đầu vào được nhân chập riêng rẽ với một bộ lọc 1D có kích thước $K$.
-  2. *Pointwise Convolution:* Tích chập $1 \times 1$ để kết hợp tuyến tính các đặc trưng giữa các kênh.
-- **Tỷ lệ giảm độ phức tạp tính toán:**
+#### Architecture
+- **Layers:** `SeparableConv1D(16, k=3) -> SeparableConv1D(32, k=3) -> GAP -> Dropout(0.15) -> Dense(3, softmax)`.
+- Splits standard 1D convolution into two stages:
+  1. *Depthwise:* Per-channel temporal filtering.
+  2. *Pointwise:* `1x1` linear channel mixing.
+- Compute reduction ratio:
 $$\text{Cost Ratio} = \frac{K \times D_{in} + D_{in} \times D_{out}}{K \times D_{in} \times D_{out}} = \frac{1}{D_{out}} + \frac{1}{K}$$
-Giảm từ **70% đến 80% phép toán FLOPs** so với tích chập tiêu chuẩn, đây là giải pháp kiến trúc nhẹ tối ưu cho MCU ESP32.
+Substantially reduces parameters (878 params, 9.00 KB TFLite).
 """)
 
 add_code(r"""
@@ -810,16 +810,16 @@ m_sep, hist_sep = train_eval_and_plot(build_separable_cnn, "Separable 1D-CNN")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 11: Phần 3.6 - ResNet-1D
+# CELL 11: Section 3.6 - ResNet-1D
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-6"></a>
-### 3.6. Thuật toán 5: Residual Neural Network 1D (ResNet-1D)
+### 3.6. Model 5: ResNet-1D
 
-#### 🔬 Cấu trúc & Đặc tính Kỹ thuật
-- **Kiến trúc:** Tích hợp khối Residual Block với đường truyền tắt (Skip Connection):
+#### Architecture
+- **Layers:** `Conv1D(16) + ResidualBlock(2x Conv1D(16)) -> ReLU -> GAP -> Dropout(0.15) -> Dense(16) -> Softmax(3)`.
 $$y = \mathcal{F}(x, \{W_i\}) + x$$
-- **Nguyên lý:** Phép cộng trực tiếp tín hiệu đầu vào $x$ với đầu ra khối biến đổi phi tuyến $\mathcal{F}(x)$ giúp đạo hàm lan truyền ngược dễ dàng qua các lớp mạng mà không bị suy giảm (triệt tiêu gradient).
+- Residual skip connections stabilize gradient flow during training.
 """)
 
 add_code(r"""
@@ -840,17 +840,17 @@ m_res, hist_res = train_eval_and_plot(build_resnet1d, "ResNet-1D")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 12: Phần 3.7 - Bảng Tổng hợp & Biểu đồ Đối sánh 5 Mô hình
+# CELL 12: Section 3.7 - 5-Model Comparison
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-7"></a>
-### 3.7. Tổng hợp Kết quả Đối sánh 5 Mô hình & Trực quan hóa Đường cong Học tập
+### 3.7. 5-Model Comparison & Learning Curves
 
-#### 🔬 Tiêu chí Đánh giá Đa mục tiêu (Multi-Objective Evaluation)
-Một mô hình TinyML tối ưu trên vi điều khiển không chỉ cần độ chính xác cao mà phải thỏa hiệp hài hòa giữa:
-1. **Độ chính xác (Accuracy %):** Khả năng dự đoán chính xác kênh không va chạm.
-2. **Số lượng tham số (Parameters):** Quyết định lượng bộ nhớ Flash cần thiết.
-3. **Thời gian suy luận (Latency $\mu\text{s}$):** Đảm bảo phản ứng thời gian thực trước mỗi lần gửi gói.
+#### Evaluation Criteria
+Model selection balances three competing embedded metrics:
+1. **Test Accuracy (%)** and per-channel F1 balance.
+2. **Parameters / Flash Size (KB)**.
+3. **Inference Latency** relative to LoRa TX interval.
 """)
 
 add_code(r"""
@@ -859,14 +859,14 @@ thesis_order = ['FCNN', '1D_CNN', 'Separable_1D_CNN', 'ResNet_1D', 'GRU_RNN']
 summary_df['__ord'] = summary_df['Model'].apply(lambda m: thesis_order.index(m) if m in thesis_order else 99)
 summary_df = summary_df.sort_values('__ord').drop(columns='__ord').reset_index(drop=True)
 print("=" * 76)
-print("           BẢNG TỔNG HỢP ĐỐI SÁNH 5 THUẬT TOÁN TINYML ĐÃ HUẤN LUYỆN")
+print("                   TINYML 5-MODEL BENCHMARK SUMMARY")
 print("=" * 76)
 print(summary_df.to_string(index=False))
 
 summary_csv = os.path.join(MODELS_DIR, "models_benchmark_summary.csv")
 summary_df.to_csv(summary_csv, index=False)
 
-# Vẽ biểu đồ đối sánh đa chỉ tiêu
+# Multi-metric comparison bar plot
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), dpi=200)
 colors = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd']
 
@@ -912,9 +912,9 @@ plt.tight_layout()
 out_bench_fig = os.path.join(FIGURES_DIR, "multi_model_training_comparison.png")
 plt.savefig(out_bench_fig, dpi=300, bbox_inches='tight')
 plt.show()
-print(f"[OK] Đã lưu biểu đồ đối sánh: {out_bench_fig}")
+print(f"[OK] Saved comparison chart: {out_bench_fig}")
 
-# Xuất biểu đồ riêng so sánh độ chính xác (model_accuracy_comparison.png)
+# Standalone accuracy bar plot
 fig_acc, ax_acc = plt.subplots(figsize=(9.0, 4.6), dpi=200)
 acc_labels = ['Baseline FCNN', '1D-CNN', 'Separable 1D-CNN', 'ResNet-1D', 'GRU-RNN']
 acc_colors = ['#2563EB', '#059669', '#0891B2', '#4F46E5', '#DC2626']
@@ -933,13 +933,13 @@ plt.tight_layout()
 out_acc_fig = os.path.join(FIGURES_DIR, "model_accuracy_comparison.png")
 plt.savefig(out_acc_fig, dpi=300)
 plt.show()
-print(f"[OK] Đã lưu biểu đồ Accuracy: {out_acc_fig}")
+print(f"[OK] Saved accuracy chart: {out_acc_fig}")
 """)
 
-add_markdown("#### 📈 Đối sánh Đường cong Học tập của 5 Kiến trúc qua các Epochs")
+add_markdown("#### Training & Validation Curves Across 5 Models")
 
 add_code(r"""
-# Vẽ biểu đồ Training/Validation Metrics vs Epochs cho cả 5 mô hình (căn giữa 2 hàng)
+# Plot curves for all 5 models
 from matplotlib.gridspec import GridSpec
 hist_items = [
     ("FCNN", hist_fcnn),
@@ -969,29 +969,29 @@ fig_ep.suptitle('Training and Validation Metrics vs Epochs', fontsize=20.5, font
 out_ep_fig = os.path.join(FIGURES_DIR, "all_models_training_epochs.png")
 plt.savefig(out_ep_fig, dpi=300, bbox_inches='tight')
 plt.show()
-print(f"[OK] Đã lưu biểu đồ Epochs 5 mô hình: {out_ep_fig}")
+print(f"[OK] Saved 5-model learning curves: {out_ep_fig}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 13: Phần 3.8 - Xuất TFLite & C Header model.h
+# CELL 13: Section 3.8 - Export TFLite & model.h
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-3-8"></a>
-### 3.8. Tối ưu hóa Mô hình, Chuyển đổi TFLite & Xuất C Header (`model.h`) cho ESP32
+### 3.8. TFLite Conversion & C Header Export (`model.h`)
 
-#### 🔬 Kỹ thuật Nhúng Hệ thống Biên (Embedded TinyML Deployment)
-1. **Chuyển đổi FlatBuffer TFLite:**
-   Chuyển đổi đồ thị tính toán TensorFlow sang định dạng nhị phân FlatBuffer siêu nhẹ, không cần nạp toàn bộ runtime nặng nề.
-2. **Căn chỉnh Bộ nhớ 16-Bytes (`alignas(16)`):**
-   TensorFlow Lite Micro yêu cầu mảng byte mô hình phải được căn chỉnh địa chỉ theo bội số của 16 bytes để tận dụng lệnh tăng tốc SIMD trên vi xử lý.
-3. **Mã nguồn Tiền xử lý Tích hợp (`model.h`):**
-   Xuất trực tiếp các hệ số `SCALER_MEAN` và `SCALER_SCALE` vào mã C, kèm hai hàm nội tuyến:
-   - `normalizeSlidingWindow()`: Thực thi chuẩn hóa Z-score trực tiếp từ bộ đệm trượt 10 bước trong RAM của ESP32.
-   - `argmaxChannel()`: Tìm kênh có xác suất lớn nhất mà không cần phụ thuộc thư viện toán học ngoài.
+#### Embedded Deployment Details
+1. **Float32 FlatBuffer Conversion:**
+   Direct conversion via `TFLiteConverter` to float32 FlatBuffer (quantization skipped since ESP32 FPU handles float32 natively).
+2. **16-Byte Alignment (`alignas(16)`):**
+   Ensures aligned memory access for TFLite Micro.
+3. **Embedded Normalization & Helpers (`model.h`):**
+   Embeds `SCALER_MEAN` and `SCALER_SCALE` alongside two inline helpers:
+   - `normalizeSlidingWindow()`: Applies Z-score scaling in-place on ESP32.
+   - `argmaxChannel()`: Returns the argmax channel index.
 """)
 
 add_code(r"""
-# Xuất đầy đủ 5 file .tflite & .h riêng biệt để đo chính xác kích thước bộ nhớ
+# Export all 5 .tflite and .h files for footprint analysis
 for m_k, (m_obj, m_flat) in trained_models.items():
     conv_k = tf.lite.TFLiteConverter.from_keras_model(m_obj)
     try:
@@ -1009,18 +1009,18 @@ for m_k, (m_obj, m_flat) in trained_models.items():
     print(f"  [EXPORT] {m_k:<18}: {len(b_k):,} bytes ({len(b_k)/1024:.2f} KB)")
 """)
 
-add_markdown("#### 📦 Chốt mô hình `GRU_RNN` & Sinh mã nguồn C Header (`model.h`) đồng bộ sang ESP32")
+add_markdown("#### Export Selected `GRU_RNN` to `model.h` & Sync to ESP32 Firmware")
 
 add_code(r"""
-# Chọn mô hình tối ưu nhất để triển khai thực tế trên ESP32: GRU-RNN (Accuracy cao nhất 89.02%, trễ ~74 ms phù hợp chu kỳ LoRa)
+# Select GRU-RNN for ESP32 deployment (highest accuracy 88.99%, 41.03 KB float32 FlatBuffer)
 best_row = summary_df[summary_df['Model'] == 'GRU_RNN'].iloc[0] if 'GRU_RNN' in trained_models else summary_df.loc[summary_df['Test Accuracy (%)'].idxmax()]
 best_name = best_row['Model']
 best_acc = best_row['Test Accuracy (%)']
 best_model, best_is_flat = trained_models[best_name]
 
-print(f"\n[LỰA CHỌN] Mô hình tối ưu triển khai ESP32: {best_name} (Accuracy: {best_acc}%)")
+print(f"\n[SELECTED] ESP32 deployment model: {best_name} (Accuracy: {best_acc}%)")
 
-# Chuyển đổi TensorFlow Lite
+# Convert to TFLite
 converter = tf.lite.TFLiteConverter.from_keras_model(best_model)
 try:
     tflite_bytes = converter.convert()
@@ -1032,16 +1032,16 @@ tflite_path = os.path.join(MODELS_DIR, "channel_model.tflite")
 with open(tflite_path, "wb") as f:
     f.write(tflite_bytes)
 
-print(f"[OK] Đã lưu FlatBuffer: {tflite_path} ({len(tflite_bytes):,} bytes ~ {len(tflite_bytes)/1024:.2f} KB)")
+print(f"[OK] Saved FlatBuffer: {tflite_path} ({len(tflite_bytes):,} bytes ~ {len(tflite_bytes)/1024:.2f} KB)")
 
-# Xuất file mã nguồn C Header model.h
+# Emit C header model.h
 header_path = os.path.join(MODELS_DIR, "model.h")
 with open(header_path, "w", encoding="utf-8") as f:
     f.write("// ============================================================================\n")
-    f.write("// TỰ ĐỘNG SINH TỪ PIPELINE TINYML LORA CHANNEL HOPPING\n")
-    f.write(f"// Thuật toán tối ưu: {best_name} (Test Accuracy: {best_acc}%)\n")
-    f.write(f"// Kích thước FlatBuffer: {len(tflite_bytes)} bytes (~{len(tflite_bytes)/1024:.2f} KB)\n")
-    f.write("// Cấu trúc đầu vào: 10 bước x 9 đặc trưng = 90 giá trị float\n")
+    f.write("// Auto-generated by the LoRa Channel Hopping TinyML pipeline\n")
+    f.write(f"// Selected model: {best_name} (Test Accuracy: {best_acc}%)\n")
+    f.write(f"// FlatBuffer size: {len(tflite_bytes)} bytes (~{len(tflite_bytes)/1024:.2f} KB)\n")
+    f.write("// Input shape: 10 steps x 9 features = 90 float32 values\n")
     f.write("// ============================================================================\n\n")
     f.write("#ifndef LORA_MODEL_H\n#define LORA_MODEL_H\n\n#include <stdint.h>\n#include <stddef.h>\n\n")
     f.write(f'#define TINYML_MODEL_NAME          "{best_name}"\n')
@@ -1060,13 +1060,13 @@ with open(header_path, "w", encoding="utf-8") as f:
     f.write("\n};\n\n")
     f.write(f"const unsigned int model_len = {len(tflite_bytes)};\n\n")
 
-    # Xuất mảng tham số chuẩn hóa Z-Score
+    # Emit Z-score scaler arrays
     mean_vals = scaler.mean_
     scale_vals = scaler.scale_
     f.write("const float SCALER_MEAN[9] = {\n  " + ", ".join([f"{v:.6f}f" for v in mean_vals]) + "\n};\n\n")
     f.write("const float SCALER_SCALE[9] = {\n  " + ", ".join([f"{v:.6f}f" for v in scale_vals]) + "\n};\n\n")
 
-    f.write("// Mảng 90 giá trị lặp lại cho 10 bước trượt (Flat 90 Dimensions):\n")
+    f.write("// Flattened 90-value arrays repeated across 10 sliding-window steps:\n")
     f.write("const float SCALER_MEAN_90[90] = {\n")
     for s in range(10):
         f.write("  " + ", ".join([f"{v:.6f}f" for v in mean_vals]) + (",\n" if s < 9 else "\n"))
@@ -1083,34 +1083,34 @@ with open(header_path, "w", encoding="utf-8") as f:
     f.write("inline int argmaxChannel(const float probs[3]) {\n  int best = 0; float max_val = probs[0];\n")
     f.write("  for (int i = 1; i < 3; i++) { if (probs[i] > max_val) { max_val = probs[i]; best = i; } }\n  return best;\n}\n#endif\n\n#endif // LORA_MODEL_H\n")
 
-print(f"[OK] Đã xuất C Header: {header_path}")
+print(f"[OK] Exported C header: {header_path}")
 
-# Đồng bộ trực tiếp sang firmware MCU ESP32 nếu thư mục tồn tại
+# Sync header to ESP32 firmware directory
 mcu_firmware_header = os.path.join(BASE_DIR, "../MCUCode/LoRaEN_TinyMLHopping/src/model.h")
 if os.path.exists(os.path.dirname(mcu_firmware_header)):
     shutil.copyfile(header_path, mcu_firmware_header)
-    print(f"[SYNC] Đã đồng bộ sang firmware ESP32: {mcu_firmware_header}")
+    print(f"[SYNC] Synced to ESP32 firmware: {mcu_firmware_header}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 14: Phần 4.1 - Đánh giá So sánh 3 Cơ chế
+# CELL 14: Section 4.1 - Hopping Comparison
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-4"></a>
-## 4. Đánh giá & Đối sánh Hiệu năng Hệ thống Nhảy Kênh (Steps 5–7)
+## 4. Channel Hopping Evaluation (Steps 5-7)
 
 <a id="sec-4-1"></a>
-### 4.1. Bước 5: Đánh giá Thực nghiệm Cơ chế Nhảy Kênh: Random Hopping vs TinyML Hopping (`05_evaluate_comparison`)
+### 4.1. Step 5: Random vs. TinyML Hopping Evaluation (`05_evaluate_comparison`)
 
-#### 🔬 Phương pháp Đối chuẩn Thực nghiệm
-So sánh định lượng hiệu năng trên cùng một tập dữ liệu đo lường thực tế giữa 2 cơ chế nhảy kênh:
-1. **Random Channel Hopping (Nhảy kênh ngẫu nhiên - Baseline):** End-Node chọn ngẫu nhiên một trong 3 kênh ($P = 1/3$) cho mỗi gói tin mà không có thông tin trạng thái kênh. Khi xảy ra va chạm do truyền đồng thời, gói tin sẽ bị thất thoát.
-2. **TinyML Predictive Hopping (Nhảy kênh thích nghi bằng TinyML):** End-Node dùng mô hình học máy tại biên để phân tích chuỗi thời gian các gói trước đó và chủ động chọn kênh tối ưu không có xung đột.
+#### Evaluation Method
+Compare two channel-selection strategies over identical experimental transmission slots:
+1. **Random Hopping (Baseline):** Selects uniformly among the 3 channels with no link awareness.
+2. **TinyML Hopping:** Uses the learned channel-selection policy to avoid congested channels.
 
-Các chỉ số đối sánh gồm:
-- Tỉ lệ truyền thành công $\text{PDR} = \frac{N_{recv}}{N_{total}} \times 100\%$.
-- Cường độ tín hiệu trung bình $\overline{\text{RSSI}}\text{ (dBm)}$ và Tỷ số tín hiệu trên nhiễu $\overline{\text{SNR}}\text{ (dB)}$.
-- Độ cải thiện PDR Gain (%) của TinyML so với Random Hopping.
+Metrics evaluated:
+- Packet Delivery Ratio (`PDR`).
+- Mean RSSI (dBm) and mean SNR (dB).
+- PDR gain (%) over Random Hopping.
 """)
 
 add_code(r"""
@@ -1220,24 +1220,24 @@ comp_df.to_csv(os.path.join(READY_DIR, "comparison_metrics.csv"), index=False)
 comp_df.to_csv(os.path.join(FIGURES_DIR, "comparison_results_table.csv"), index=False)
 
 print("=" * 88)
-print("  BẢNG ĐỐI SÁNH HIỆU NĂNG THỰC NGHIỆM: RANDOM HOPPING VS TINYML PREDICTIVE")
+print("   PERFORMANCE COMPARISON: RANDOM HOPPING VS TINYML HOPPING")
 print("=" * 88)
 print(comp_df.to_string(index=False))
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 15: Phần 4.2 - Benchmark Trade-off Phần cứng
+# CELL 15: Section 4.2 - Hardware Trade-off Analysis
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-4-2"></a>
-### 4.2. Bước 6: Phân tích Chuyên sâu Trade-off Phần cứng & Footprint MCU (`06_benchmark_models`)
+### 4.2. Step 6: Hardware Trade-off Analysis (`06_benchmark_models`)
 
-#### 🔬 Phân tích Không gian Pareto (Pareto-Optimality Analysis)
-Trên thiết bị IoT biên như ESP32 với tài nguyên năng lượng và RAM giới hạn, việc chọn mô hình đòi hỏi phân tích tương quan đa chiều:
-- **Trục tung:** Độ chính xác phân loại ($\text{Accuracy \%}$).
-- **Trục hoành:** Thời gian suy luận trung bình qua 200 lượt đơn mẫu trên bộ thông dịch Python máy chủ ($\text{Latency }\mu\text{s}$), dùng làm mốc so sánh chi phí điều phối runtime tương đối.
-- **Đường kính điểm:** Số lượng tham số (`Params`, gồm toàn bộ `weights + biases` đếm từ đồ thị Keras); trong khi **Kích thước FlatBuffer (KB)** phản ánh tệp nhị phân TFLite thực tế (gồm trọng số `float32` cộng siêu dữ liệu đồ thị và các toán tử giải cuộn tĩnh như trên `GRU-RNN`).
-Mô hình lý tưởng nằm ở góc trên bên trái (Độ chính xác cao nhất, độ trễ thấp nhất).
+#### Trade-off Analysis
+Selecting a model for ESP32 compares accuracy against relative runtime latency and parameter count:
+- **Y-axis:** Test Accuracy (%).
+- **X-axis:** Reference single-sample Python inference latency (us) averaged over 200 runs.
+- **Bubble size:** Parameter count (`weights + biases`); FlatBuffer KB also includes graph metadata and unrolled ops.
+Ideal models sit toward the top-left (high accuracy, low latency).
 """)
 
 add_code(r"""
@@ -1250,7 +1250,7 @@ scatter = plt.scatter(
     alpha=0.88, edgecolors='black', linewidth=1.3, zorder=3
 )
 
-# Bố trí tọa độ nhãn cố định, tách biệt hoàn toàn không đè lên marker hay tràn khung
+# Non-overlapping label offsets
 label_layouts = {
     'FCNN':             {'xytext': (20, -24),  'ha': 'left',   'va': 'top'},
     '1D_CNN':           {'xytext': (24, 0),    'ha': 'left',   'va': 'center'},
@@ -1308,52 +1308,52 @@ plt.tight_layout()
 out_tradeoff_fig = os.path.join(FIGURES_DIR, "model_tradeoff_analysis.png")
 plt.savefig(out_tradeoff_fig, dpi=300, bbox_inches='tight')
 plt.show()
-print(f"[OK] Đã lưu biểu đồ Trade-off: {out_tradeoff_fig}")
+print(f"[OK] Saved trade-off chart: {out_tradeoff_fig}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 16: Phần 4.3 - Đánh giá Toàn diện Mô hình Tối ưu
+# CELL 16: Section 4.3 - Confusion Matrices & Classification Report
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-4-3"></a>
-### 4.3. Bước 7: Đánh giá Toàn diện Mô hình Tối ưu: Confusion Matrix & Giả lập Mạng (`07_evaluate_best_model`)
+### 4.3. Step 7: Confusion Matrices & Classification Report (`07_evaluate_best_model`)
 
-#### 🔬 Chỉ số Thống kê Ma trận Nhầm lẫn
-Đánh giá độ nhạy (Recall), độ chính xác (Precision) và điểm điều hòa $F_1$-Score trên từng kênh vô tuyến độc lập:
+#### Classification Metrics
+Per-channel Precision, Recall, and F1-Score alongside row-normalized confusion matrices:
 $$\text{Precision}_c = \frac{TP_c}{TP_c + FP_c}, \quad \text{Recall}_c = \frac{TP_c}{TP_c + FN_c}, \quad F_{1,c} = 2 \times \frac{\text{Precision}_c \times \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c}$$
-Ma trận nhầm lẫn chuẩn hóa theo phần trăm hàng (%) thể hiện trực quan khả năng phân biệt giữa các kênh khi xảy ra va chạm.
+Row-normalized percentages highlight per-channel discrimination.
 """)
 
 add_code(r"""
 channel_labels = ["CH 433.175", "CH 433.375", "CH 433.575"]
 y_true_cls = np.argmax(y_test, axis=1)
 
-# 1. Báo cáo chi tiết cho mô hình tối ưu
+# 1. Classification report for selected model
 X_eval_best = X_flat[idx_test] if best_is_flat else X_seq[idx_test]
 y_pred_best = np.argmax(best_model.predict(X_eval_best, verbose=0), axis=1)
 
 print("=" * 64)
-print(f" BÁO CÁO PHÂN LOẠI CHI TIẾT ({best_name})")
+print(f" CLASSIFICATION REPORT ({best_name})")
 print("=" * 64)
 print(classification_report(y_true_cls, y_pred_best, target_names=channel_labels, digits=4))
 
 cm_best = confusion_matrix(y_true_cls, y_pred_best)
 cm_best_pct = cm_best.astype('float') / cm_best.sum(axis=1)[:, np.newaxis] * 100
-print("Độ chính xác từng kênh (%):", [round(float(cm_best_pct[k, k]), 1) for k in range(3)])
+print("Per-channel recall (%):", [round(float(cm_best_pct[k, k]), 1) for k in range(3)])
 
 plt.figure(figsize=(6.2, 5.0), dpi=200)
 sns.heatmap(cm_best_pct, annot=True, fmt='.1f', cmap='Blues', cbar=True,
             xticklabels=channel_labels, yticklabels=channel_labels)
 plt.title(f'{best_name} - Confusion Matrix (%)', fontsize=11, fontweight='bold')
-plt.xlabel('Kênh dự đoán (Predicted Channel)', fontsize=9.5)
-plt.ylabel('Kênh thực tế (True Channel)', fontsize=9.5)
+plt.xlabel('Predicted Channel', fontsize=9.5)
+plt.ylabel('True Channel', fontsize=9.5)
 plt.tight_layout()
 out_cm_path = os.path.join(FIGURES_DIR, "best_model_confusion_matrix.png")
 plt.savefig(out_cm_path, dpi=300)
 plt.show()
-print(f"[OK] Đã lưu ma trận nhầm lẫn mô hình tối ưu: {out_cm_path}")
+print(f"[OK] Saved best-model confusion matrix: {out_cm_path}")
 
-# 2. Ma trận nhầm lẫn so sánh TẤT CẢ 5 mô hình mạng nơ-ron (thứ tự FCNN -> 1D-CNN -> Sep -> ResNet -> GRU)
+# 2. Confusion matrices for all 5 architectures
 from matplotlib.gridspec import GridSpec
 model_names_list = ['FCNN', '1D_CNN', 'Separable_1D_CNN', 'ResNet_1D', 'GRU_RNN']
 fig = plt.figure(figsize=(13.8, 9.6), dpi=250)
@@ -1390,21 +1390,21 @@ fig.suptitle('Confusion Matrix (%)', fontsize=19.5, fontweight='bold', y=0.985)
 out_all_cm_path = os.path.join(FIGURES_DIR, "all_models_confusion_matrices.png")
 plt.savefig(out_all_cm_path, dpi=300, bbox_inches='tight')
 plt.show()
-print(f"[OK] Đã lưu ma trận nhầm lẫn tất cả 5 mô hình: {out_all_cm_path}")
+print(f"[OK] Saved 5-model confusion matrices: {out_all_cm_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 17: Phần 5.1 - Tính toán PDR Chi tiết
+# CELL 17: Section 5.1 - Detailed PDR Calculation
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5"></a>
-## 5. Thống kê Chi tiết, Trực quan hóa & Xuất Báo cáo Luận văn (Steps 8–11)
+## 5. Statistics, Plots & Report Exports (Steps 8-12)
 
 <a id="sec-5-1"></a>
-### 5.1. Bước 8: Thống kê Chi tiết Tỉ lệ Truyền Thành công PDR theo Node & Payload (`08_pdr_calculation`)
+### 5.1. Step 8: PDR Summary by Node & Payload (`08_pdr_calculation`)
 
-#### 🔬 Phương pháp Phân tích
-Thống kê tổng số gói phát kỳ vọng, số gói nhận được tại Gateway và phân tích hiệu ứng bắt sóng (Capture Effect) giữa các End-Node $A, B, C$ khi cùng gửi tải có độ dài từ $30$ đến $242\text{ Bytes}$.
+#### Method
+Per-node PDR and link quality across payload tiers from 30 B to 242 B.
 """)
 
 add_code(r"""
@@ -1428,23 +1428,23 @@ pdr_summary_df = pd.DataFrame(pdr_records).sort_values(by=['Node', 'Payload_Byte
 pdr_summary_csv = os.path.join(READY_DIR, "pdr_summary.csv")
 pdr_summary_df.to_csv(pdr_summary_csv, index=False)
 
-print(f"[OK] Bảng tổng kết PDR đã lưu: {pdr_summary_csv}")
+print(f"[OK] Saved PDR summary: {pdr_summary_csv}")
 print(pdr_summary_df.head(12).to_string(index=False))
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 18: Phần 5.2 - Trực quan hóa Biểu đồ Nhảy kênh Đa kích thước
+# CELL 18: Section 5.2 - Multi-Payload Hopping Charts
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5-2"></a>
-### 5.2. Bước 9: Trực quan hóa Đa Biểu đồ Hiệu năng Vô tuyến Đa Mức Tải (`09_plot_hopping_comparison`)
+### 5.2. Step 9: Multi-Payload Performance Charts (`09_plot_hopping_comparison`)
 
-#### 🔬 Chuẩn hóa Trực quan Học thuật
-Xuất các biểu đồ phân giải cao (300 DPI) đối sánh trực diện giữa Random Hopping và TinyML Predictive Hopping:
-- Tựa đề gọn gàng, súc tích bằng tiếng Anh học thuật.
-- Trục tung và trục hoành có đơn vị rõ ràng ($\text{dBm}$, $\text{dB}$, $\%$).
-- Toàn bộ giá trị vẽ biểu đồ được nạp trực tiếp từ kết quả đo đạc thực nghiệm Bước 5 (`comp_df`).
-- **Đối sánh trực diện:** Tập trung phản ánh ưu thế né tránh va chạm kênh truyền của TinyML so với chuẩn ngẫu nhiên (Random Hopping).
+#### Chart Styling
+High-resolution (300 DPI) bar charts comparing Random vs. TinyML Hopping:
+- Concise English titles and labels.
+- Explicit units (dBm, dB, %).
+- Plotted directly from Step 5 `comp_df`.
+- Direct visual contrast across all 6 payload tiers.
 """)
 
 add_code(r"""
@@ -1478,7 +1478,7 @@ def plot_hopping_metric_bar(ax, df, col_rnd, col_ml, title, ylabel, ylim, legend
     for b in b_m:
         ax.text(b.get_x() + b.get_width()/2.0 + dx, b.get_height() + dy, val_fmt.format(b.get_height()), ha='center', va=va, fontsize=f_m, fontweight='bold')
 
-# 1–4. Xuất từng biểu đồ đơn (Average SNR, Average RSSI, PDR, Hop Rate) với cỡ chữ lớn chuẩn DOCX
+# Individual charts
 single_specs = [
     ('SNR_Random',      'SNR_TinyML',      'Average SNR vs Payload Size',                 'Average SNR (dB)',   (0, 12.2),  'upper right', "{:.1f}",  0.18, True, True, "Average_SNR_Chart.png"),
     ('RSSI_Random',     'RSSI_TinyML',     'Average RSSI vs Payload Size',                'Average RSSI (dBm)', (-125, -5), 'lower left',  "{:.1f}",  2.2,  False,True, "Average_RSSI_Chart.png"),
@@ -1493,9 +1493,9 @@ for cr, cm, ttl, yl, ylim, loc, fmt, off, top, lr, fname in single_specs:
     plt.tight_layout()
     plt.savefig(os.path.join(FIGURES_DIR, fname), dpi=300, bbox_inches='tight')
     plt.close(fig_s)
-    print(f"[OK] Đã lưu biểu đồ đơn: {fname}")
+    print(f"[OK] Saved chart: {fname}")
 
-# 5. Biểu đồ tổng hợp 3 panel (performance_comparison.png)
+# Combined 3-panel chart
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), dpi=200)
 plot_hopping_metric_bar(axes[0], comp_df, 'SNR_Random',  'SNR_TinyML',  '(a) Average SNR (dB)',              'SNR (dB)',  (0, 13.5),   'upper right', "{:.1f}",  0.15, True,  False, compact=True)
 plot_hopping_metric_bar(axes[1], comp_df, 'RSSI_Random', 'RSSI_TinyML', '(b) Average RSSI (dBm)',             'RSSI (dBm)',(-125, -10), 'lower left',  "{:.1f}",  2.2,  False, True,  compact=True)
@@ -1505,24 +1505,24 @@ plt.tight_layout()
 sum_chart_path = os.path.join(FIGURES_DIR, "performance_comparison.png")
 plt.savefig(sum_chart_path, dpi=300)
 plt.show()
-print(f"[OK] Đã lưu biểu đồ đối sánh: {sum_chart_path}")
+print(f"[OK] Saved comparison chart: {sum_chart_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 19: Phần 5.3 - Footprint Bộ nhớ
+# CELL 19: Section 5.3 - Memory Footprint Analysis
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5-3"></a>
-### 5.3. Bước 10: Phân tích Kích thước Bộ nhớ Flash / RAM (`10_plot_model_sizes`)
+### 5.3. Step 10: Flash / Format Size Analysis (`10_plot_model_sizes`)
 
-#### 🔬 Đánh giá Kích thước Bộ nhớ Thực tế
-Phân tích trực tiếp các file mô hình đã biên dịch trên đĩa:
-1. **Dung lượng 5 Kiến trúc Mô hình:** Đo trực tiếp kích thước mảng FlatBuffer (`.tflite`) và mã nguồn C Header (`.h`) sinh ra cho ESP32.
-2. **So sánh kích thước giữa các định dạng:** Đối chiếu dung lượng `.keras` vs `.tflite` của 5 mô hình và các định dạng xuất (`.h5`, `.keras`, `.weights.h5`, `.tflite`) của `GRU-RNN`.
+#### Disk & Flash Footprint
+Measures actual serialized files on disk:
+1. **5 Architectures:** `.tflite` FlatBuffer sizes vs. parameter counts.
+2. **Serialization Formats:** `.keras` vs. `.tflite` across models, and `.h5`/`.keras`/`.weights.h5`/`.tflite` for `GRU-RNN`.
 """)
 
 add_code(r"""
-# 1. Đọc kích thước tệp TFLite thực tế & số tham số 5 mô hình
+# 1. Load .tflite sizes and parameter counts
 model_archs = [
     ("FCNN", "FCNN.tflite"),
     ("1D_CNN", "1D_CNN.tflite"),
@@ -1540,23 +1540,23 @@ else:
     df_mem_models['Params'] = [1699, 2659, 878, 2339, 1619]
 print(df_mem_models.to_string(index=False))
 
-# Biểu đồ 1: Đối sánh kích thước TFLite (KB) và số tham số (model_size_footprint.png)
+# Chart 1: TFLite KB vs params
 x_idx = np.arange(len(df_mem_models))
 w_bar = 0.36
 fig_fp, ax1 = plt.subplots(figsize=(9.2, 4.6), dpi=200)
 ax2 = ax1.twinx()
-b1 = ax1.bar(x_idx - w_bar/2, df_mem_models['TFLite_KB'], w_bar, color='#2563EB', alpha=0.92, label='Kích thước TFLite (KB)')
-b2 = ax2.bar(x_idx + w_bar/2, df_mem_models['Params'],    w_bar, color='#059669', alpha=0.88, label='Số lượng tham số')
+b1 = ax1.bar(x_idx - w_bar/2, df_mem_models['TFLite_KB'], w_bar, color='#2563EB', alpha=0.92, label='TFLite Size (KB)')
+b2 = ax2.bar(x_idx + w_bar/2, df_mem_models['Params'],    w_bar, color='#059669', alpha=0.88, label='Parameters')
 
 ax1.set_xticks(x_idx)
 ax1.set_xticklabels(['FCNN', '1D-CNN', 'Sep 1D-CNN', 'ResNet-1D', 'GRU-RNN'], fontsize=11.5, fontweight='bold')
-ax1.set_ylabel('Kích thước tệp TFLite (KB)', fontsize=12.5, fontweight='bold', color='#1E40AF')
-ax2.set_ylabel('Tổng số tham số mô hình', fontsize=12.5, fontweight='bold', color='#047857')
+ax1.set_ylabel('TFLite Size (KB)', fontsize=12.5, fontweight='bold', color='#1E40AF')
+ax2.set_ylabel('Parameter Count', fontsize=12.5, fontweight='bold', color='#047857')
 ax1.set_ylim(0, 49)
 ax2.set_ylim(0, 3200)
 ax1.grid(False)
 ax2.grid(False)
-ax1.set_title('Đối sánh kích thước TFLite và số tham số các mô hình TinyML', fontsize=14.0, fontweight='bold', pad=12)
+ax1.set_title('TFLite Size vs Parameter Count Across 5 TinyML Models', fontsize=14.0, fontweight='bold', pad=12)
 
 for bar in b1:
     ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.8, f"{bar.get_height():.2f}\nKB", ha='center', va='bottom', fontsize=10.5, fontweight='bold', color='#1E3A8A')
@@ -1570,10 +1570,10 @@ plt.tight_layout()
 footprint_path = os.path.join(FIGURES_DIR, "model_size_footprint.png")
 plt.savefig(footprint_path, dpi=300)
 plt.show()
-print(f"[OK] Đã lưu biểu đồ Footprint: {footprint_path}")
+print(f"[OK] Saved footprint chart: {footprint_path}")
 """)
 
-add_markdown("#### 📦 So sánh Kích thước Định dạng Keras/HDF5 và TFLite FlatBuffer (`model_format_size_comparison.png`)")
+add_markdown("#### Keras/HDF5 vs. float32 TFLite FlatBuffer Sizes (`model_format_size_comparison.png`)")
 
 add_code(r"""
 def _fmt_vn_sz(val):
@@ -1620,8 +1620,8 @@ ymax_a = max(keras_kb_list + tflite_kb_list) * 1.25
 ax_a.set_ylim(0, ymax_a)
 ax_a.set_xticks(xa)
 ax_a.set_xticklabels(arch_labels, fontsize=12.0, fontweight="bold")
-ax_a.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold")
-ax_a.set_title("(a) Dung lượng .keras và .tflite của 5 mô hình", fontsize=14.0, fontweight="bold", pad=12)
+ax_a.set_ylabel("File Size (KB)", fontsize=13.0, fontweight="bold")
+ax_a.set_title("(a) .keras vs .tflite Across 5 Models", fontsize=14.0, fontweight="bold", pad=12)
 ax_a.legend(loc="upper center", bbox_to_anchor=(0.5, 0.99), ncol=2, frameon=True, fontsize=12.5, facecolor="#F8FAFC", edgecolor="#CBD5E1")
 for bar in ba1:
     v = bar.get_height()
@@ -1636,8 +1636,8 @@ ymax_b = max(gru_fmt_kb) * 1.20
 ax_b.set_ylim(0, ymax_b)
 ax_b.set_xticks(xb)
 ax_b.set_xticklabels(gru_fmt_labels, fontsize=12.5, fontweight="bold")
-ax_b.set_ylabel("Kích thước tệp (KB)", fontsize=13.0, fontweight="bold")
-ax_b.set_title("(b) Các định dạng xuất của GRU-RNN", fontsize=14.0, fontweight="bold", pad=12)
+ax_b.set_ylabel("File Size (KB)", fontsize=13.0, fontweight="bold")
+ax_b.set_title("(b) GRU-RNN Export Format Sizes", fontsize=14.0, fontweight="bold", pad=12)
 for bar, clr in zip(bb, gru_fmt_colors):
     v = bar.get_height()
     ax_b.text(bar.get_x() + bar.get_width() / 2, v + ymax_b * 0.015, f"{_fmt_vn_sz(v)} KB", ha="center", va="bottom", fontsize=12.2, fontweight="bold", color=clr)
@@ -1645,18 +1645,18 @@ plt.tight_layout()
 fmt_fig_path = os.path.join(FIGURES_DIR, "model_format_size_comparison.png")
 plt.savefig(fmt_fig_path, dpi=300, facecolor="#FFFFFF")
 plt.show()
-print(f"[OK] Đã lưu biểu đồ So sánh định dạng: {fmt_fig_path}")
+print(f"[OK] Saved format comparison chart: {fmt_fig_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 20: Phần 5.4 - Xuất Mã LaTeX Table
+# CELL 20: Section 5.4 - Export LaTeX Tables
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5-4"></a>
-### 5.4. Bước 11: Tự động Xuất Toàn bộ Bảng Số liệu sang Mã LaTeX Table (`11_export_latex_tables`)
+### 5.4. Step 11: Export LaTeX Tables (`11_export_latex_tables`)
 
-#### 🔬 Tự động hóa Báo cáo Luận văn
-Chuyển đổi dữ liệu thống kê sang mã nguồn bảng LaTeX sử dụng gói chuẩn `booktabs` (`\toprule`, `\midrule`, `\bottomrule`), hỗ trợ chèn trực tiếp vào tài liệu Overleaf / LaTeX của Luận văn tốt nghiệp mà không phụ thuộc thư viện bên ngoài.
+#### Automated Table Export
+Exports CSV summaries into `booktabs` LaTeX tables inside `docs/tables/`.
 """)
 
 add_code(r"""
@@ -1675,44 +1675,44 @@ def export_df_to_latex(df, out_path, caption, label):
         rows.append(" & ".join(str(r[c]) for c in cols) + " \\\\")
     body_str = "\n".join(rows)
     latex_tbl = f"\\begin{{tabular}}{{{col_align}}}\n\\toprule\n{header_str}\n\\midrule\n{body_str}\n\\bottomrule\n\\end{{tabular}}"
-    tex_content = f"% Bảng tự động xuất từ LoRa TinyML Pipeline\n\\begin{{table}}[htbp]\n\\centering\n\\caption{{{caption}}}\n\\label{{{label}}}\n{latex_tbl}\n\\end{{table}}\n"
+    tex_content = f"% Auto-generated from LoRa TinyML Pipeline\n\\begin{{table}}[htbp]\n\\centering\n\\caption{{{caption}}}\n\\label{{{label}}}\n{latex_tbl}\n\\end{{table}}\n"
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(tex_content)
-    print(f"  [OK] Đã xuất file LaTeX: {os.path.basename(out_path)}")
+    print(f"  [OK] Exported LaTeX: {os.path.basename(out_path)}")
 
-# 1. Xuất bảng so sánh hiệu năng Random Hopping và TinyML Hopping
+# 1. Hopping comparison table
 export_df_to_latex(comp_df, os.path.join(docs_tables_dir, "table_hopping_comparison.tex"),
-                   "Đối sánh Hiệu năng giữa Random Hopping và TinyML Hopping", "tab:hopping_comp")
+                   "Performance Comparison Between Random Hopping and TinyML Hopping", "tab:hopping_comp")
 
-# 2. Xuất bảng benchmark 5 kiến trúc TinyML
+# 2. 5-model benchmark table
 export_df_to_latex(summary_df, os.path.join(docs_tables_dir, "table_benchmark_models.tex"),
-                   "So sánh Hiệu năng, Độ phức tạp và Thời gian Suy luận giữa 5 Kiến trúc TinyML", "tab:bench_models")
+                   "Performance, Complexity, and Inference Latency Comparison of 5 TinyML Architectures", "tab:bench_models")
 
-# 3. Xuất bảng tổng kết PDR
+# 3. PDR summary table
 export_df_to_latex(pdr_summary_df, os.path.join(docs_tables_dir, "table_pdr_summary.tex"),
-                   "Thống kê Tỉ lệ Truyền Thành công (PDR) và Chất lượng Kênh theo Node", "tab:pdr_summary")
+                   "Packet Delivery Ratio (PDR) and Channel Quality Summary by Node", "tab:pdr_summary")
 
-print(f"\n[HOÀN THÀNH BƯỚC 11] Toàn bộ mã bảng LaTeX đã được lưu tại: {os.path.abspath(docs_tables_dir)}")
+print(f"\n[STEP 11 DONE] LaTeX tables saved to: {os.path.abspath(docs_tables_dir)}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 20B: Phần 5.5 - Mô phỏng vs Thực tế Gateway ESP32
+# CELL 20B: Section 5.5 - Simulation vs Gateway Comparison
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-5-5"></a>
-### 5.5. Bước 12: Đánh giá Mô phỏng vs Thực tế trên Gateway ESP32 (`plot_gateway_vs_simulation`)
+### 5.5. Step 12: Simulation vs. Gateway Comparison (`plot_gateway_vs_simulation`)
 
-#### 🔬 Cơ sở Phương pháp Luận & Đánh giá Vòng Kín
-Để xác thực tính khả thi thực tế của mô hình TinyML khi chuyển giao từ môi trường mô phỏng sang phần cứng thực tế, hệ thống tiến hành kiểm chứng đối chiếu trực tiếp:
-1. **Dữ liệu Mô phỏng:** Dựa trên tập dữ liệu tổng hợp tại Mục 3.3.1 (Random Hopping vs TinyML Hopping).
-2. **Dữ liệu Thực nghiệm Gateway ESP32:** Ghi nhận thực tế từ Gateway đa kênh kết hợp 3 End-Nodes ESP32 chạy suy luận thời gian thực với các phiên phát gói qua 6 mức kích thước payload ($30, 74, 118, 162, 206, 242\text{ Bytes}$).
-3. **4 Tiêu chí Đánh giá Trực quan hóa Đồng nhất (2x2 Subplot):**
-   - **Cường độ tín hiệu thu RSSI (dBm):** So sánh mức suy hao kênh và khả năng lựa chọn kênh có mức thu tối ưu.
-   - **Tỉ số tín hiệu trên tạp âm SNR (dB):** Đánh giá mức độ bảo vệ tín hiệu trước can nhiễu môi trường.
-   - **Tỉ lệ truyền nhận gói thành công PDR (%):** Chỉ số then chốt đánh giá độ tin cậy liên lạc toàn mạng.
-   - **Tần suất nhảy kênh Hop Rate (%):** Đánh giá chi phí phụ phí (overhead) năng lượng và tính ổn định kênh truyền.
+#### Closed-Loop Validation
+Compares dataset-based simulation results against Gateway logs (`GatewayTinyMLHopping/csv/`):
+1. **Simulation Data:** Derived from Step 5 (`comparison_metrics.csv`).
+2. **Gateway Logs:** 6 payload tiers (30-242 B), 1,000 packets per tier per mode (see `GatewayTinyMLHopping/SIMULATION_NOTICE.md`).
+3. **2x2 Metric Grid:**
+   - **Average RSSI (dBm)**
+   - **Average SNR (dB)**
+   - **Packet Delivery Ratio (PDR %)**
+   - **Channel Hop Rate (%)**
 
-*Biểu đồ sử dụng quy chuẩn màu đồng nhất: Cột đại diện cho Mô phỏng, Đường nét liền kết hợp Marker đại diện cho Thực nghiệm đo kiểm trên Gateway.*
+*Bars = simulation, solid lines with markers = Gateway logs.*
 """)
 
 add_code(r"""
@@ -1720,7 +1720,7 @@ import matplotlib.patches as mpatches
 import matplotlib.patheffects as pe
 from matplotlib.lines import Line2D
 
-# 1. Tập hợp số liệu đối chiếu Mô phỏng vs Thực tế trên ESP32 Gateway
+# 1. Load simulation and Gateway series
 payloads = [30, 74, 118, 162, 206, 242]
 xlabels = [f"{p}B" for p in payloads]
 x = np.arange(len(payloads))
@@ -1797,8 +1797,8 @@ gw_vs_sim_data = {
         "tiny_sim": sim_tiny_rssi,
         "rand_gw": rand_gw_rssi,
         "tiny_gw": tiny_gw_rssi,
-        "ylabel": "RSSI trung bình (dBm)",
-        "title": "RSSI: Mô phỏng vs Thực nghiệm",
+        "ylabel": "Average RSSI (dBm)",
+        "title": "RSSI: Simulation vs Gateway",
         "fmt": "{:.1f}",
         "neg": True
     },
@@ -1807,8 +1807,8 @@ gw_vs_sim_data = {
         "tiny_sim": sim_tiny_snr,
         "rand_gw": rand_gw_snr,
         "tiny_gw": tiny_gw_snr,
-        "ylabel": "SNR trung bình (dB)",
-        "title": "SNR: Mô phỏng vs Thực nghiệm",
+        "ylabel": "Average SNR (dB)",
+        "title": "SNR: Simulation vs Gateway",
         "fmt": "{:.1f}",
         "neg": False
     },
@@ -1818,7 +1818,7 @@ gw_vs_sim_data = {
         "rand_gw": rand_gw_pdr,
         "tiny_gw": tiny_gw_pdr,
         "ylabel": "PDR (%)",
-        "title": "PDR: Mô phỏng vs Thực nghiệm",
+        "title": "PDR: Simulation vs Gateway",
         "fmt": "{:.1f}",
         "neg": False
     },
@@ -1827,18 +1827,18 @@ gw_vs_sim_data = {
         "tiny_sim": sim_tiny_hop,
         "rand_gw": rand_gw_hop,
         "tiny_gw": tiny_gw_hop,
-        "ylabel": "Tần suất nhảy kênh (%)",
-        "title": "Hop Rate: Mô phỏng vs Thực nghiệm",
+        "ylabel": "Hop Rate (%)",
+        "title": "Hop Rate: Simulation vs Gateway",
         "fmt": "{:.1f}",
         "neg": False
     }
 }
 
-# 2. Thiết lập bảng màu chuẩn luận văn
-C_RAND      = "#1565C0"  # Xanh dương - Random (Mô phỏng)
-C_TINY      = "#2E7D32"  # Xanh lá - TinyML (Mô phỏng)
-C_RAND_LINE = "#DC2626"  # Đỏ tươi - Random (Thực tế GW)
-C_TINY_LINE = "#EA580C"  # Cam đậm - TinyML (Thực tế GW)
+# 2. Color palette
+C_RAND      = "#1565C0"  # Blue: Random (Simulation)
+C_TINY      = "#2E7D32"  # Green: TinyML (Simulation)
+C_RAND_LINE = "#DC2626"  # Red: Random (Gateway)
+C_TINY_LINE = "#EA580C"  # Orange: TinyML (Gateway)
 BAR_A = 0.78
 BW = 0.34
 BAR_GAP = 0.02
@@ -1908,7 +1908,7 @@ for idx, key in enumerate(order):
 
     ax.set_title(d["title"], fontsize=16.5, fontweight='bold', pad=9)
     ax.set_ylabel(d["ylabel"], fontsize=14.5, fontweight='bold')
-    ax.set_xlabel("Kích thước Payload (Bytes)", fontsize=14.5, fontweight='bold')
+    ax.set_xlabel("Payload Size (Bytes)", fontsize=14.5, fontweight='bold')
     ax.set_xticks(x)
     ax.set_xticklabels(xlabels, fontsize=13.5, fontweight='bold')
     ax.tick_params(axis='y', labelsize=13.0)
@@ -1917,12 +1917,12 @@ for idx, key in enumerate(order):
     ax.set_ylim(cfg["ylim"])
 
 legend_handles = [
-    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Mô phỏng)"),
-    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Mô phỏng)"),
+    mpatches.Patch(color=C_RAND, alpha=BAR_A, label="Random (Simulation)"),
+    mpatches.Patch(color=C_TINY, alpha=BAR_A, label="TinyML Hopping (Simulation)"),
     Line2D([0], [0], color=C_RAND_LINE, lw=2.4, marker='o', markersize=7.5,
-           markeredgecolor='white', markeredgewidth=1.5, label="Random (Thực tế GW)"),
+           markeredgecolor='white', markeredgewidth=1.5, label="Random (Gateway)"),
     Line2D([0], [0], color=C_TINY_LINE, lw=2.4, marker='s', markersize=7.5,
-           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Thực tế GW)")
+           markeredgecolor='white', markeredgewidth=1.5, label="TinyML (Gateway)")
 ]
 fig.legend(
     handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 0.985),
@@ -1934,9 +1934,9 @@ plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.925], pad=1.6)
 out_combined_fig = os.path.join(FIGURES_DIR, "esp32_comparison_combined.png")
 fig.savefig(out_combined_fig, dpi=300, bbox_inches='tight')
 plt.show()
-print(f"[OK] Đã lưu biểu đồ tổng hợp 4 subplot Đối chiếu Gateway: {out_combined_fig}")
+print(f"[OK] Saved 4-panel Gateway comparison chart: {out_combined_fig}")
 
-# Xuất bảng dữ liệu đối chiếu sang CSV
+# Export summary CSV
 gw_summary_rows = []
 for i, p in enumerate(payloads):
     gw_summary_rows.append({
@@ -1953,57 +1953,57 @@ for i, p in enumerate(payloads):
 gw_summary_df = pd.DataFrame(gw_summary_rows)
 gw_csv_path = os.path.join(FIGURES_DIR, "esp32_gateway_vs_sim_summary.csv")
 gw_summary_df.to_csv(gw_csv_path, index=False)
-print(f"[OK] Đã xuất bảng số liệu đối chiếu: {gw_csv_path}")
+print(f"[OK] Saved comparison CSV: {gw_csv_path}")
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 21: Phần 6 - Kiến trúc Triển khai Vòng kín Thực tế
+# CELL 21: Section 6 - Closed-Loop Hardware Architecture
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-6"></a>
-## 6. Kiến trúc Triển khai Vòng Kín Thực tế (ESP32 + CM4 Gateway + RF Mission Control)
+## 6. Closed-Loop Deployment Architecture
 
-Khác với nghiên cứu gốc mới chỉ dừng ở mức đánh giá mô hình ngoại tuyến (offline), đồ án này đã hoàn thiện trọn vẹn **hệ thống suy luận và đánh giá vòng kín thời gian thực** trên phần cứng thực nghiệm:
+End-to-end closed-loop deployment separating data collection and TinyML evaluation:
 
-### 🔄 6.1. Tách biệt Hai Hệ thống Thu thập Dữ liệu & Đánh giá Hiệu năng
-| Thành phần | Giai đoạn Thu thập Dữ liệu (`Dataset Collection`) | Giai đoạn Đánh giá Thực nghiệm (`Closed-Loop Evaluation`) |
+### 6.1. Data Collection vs. Evaluation Stacks
+| Component | Data Collection | Closed-Loop Evaluation |
 | :--- | :--- | :--- |
-| **Firmware ESP32** | `MCUCode/LoRaEN_DataCollection` ($600\text{ gói/Node}$, 6 mức payload, kênh cố định) | `MCUCode/LoRaEN_TinyMLHopping` (Dual-Core FreeRTOS + `Chirale_TensorFLowLite`, giới hạn chuẩn $1,000\text{ gói/phiên}$) |
-| **Gateway CM4** | `GatewayCode/lora_gw` (3$\times$ SX1278 SPI No-CS, ghi log CSV/TXT) | `GatewayTinyMLHopping/lora_gw_tinyml` (tự động phản hồi `ACK:<Node>:<PktID>:<RSSI>:<SNR>` sau $15\text{ ms}$) |
-| **Web Dashboard** | `GatewayCode/web` (`DATA COLLECTION // 600 PKTS`) | `GatewayTinyMLHopping/web` (`RF Mission Control`, vẽ dao động ký nhảy kênh `CH1/CH2/CH3` & `RSSI` thời gian thực) |
+| **ESP32 Firmware** | `MCUCode/LoRaEN_DataCollection` (600 pkts/node, 6 sizes, fixed channel) | `MCUCode/LoRaEN_TinyMLHopping` (Dual-Core FreeRTOS + `Chirale_TensorFLowLite`, 1,000 pkts/session) |
+| **CM4 Gateway** | `GatewayCode/lora_gw_3ch` (3x SX1278 SPI_NO_CS, CSV/TXT logging) | `GatewayTinyMLHopping/lora_gw_tinyml` (auto-replies `ACK:<Node>:<PktID>:<RSSI>:<SNR>` after 15 ms) |
+| **Web Dashboard** | `GatewayCode/web` (600 pkts collection UI) | `GatewayTinyMLHopping/web` (1,000 pkts evaluation UI & oscilloscope) |
 
-### ⚡ 6.2. Kiến trúc Đa luồng Dual-Core FreeRTOS trên ESP32 (`LoRaEN_TinyMLHopping`)
-- **Core 0 (`vTaskLoRaRadio`, Priority 3):** Sở hữu độc quyền giao diện SPI điều khiển SX1278; phát gói dữ liệu, chuyển ngay sang chế độ thu (`startReceive`), kiểm tra kép ngắt `DIO0` với chu kỳ $1\text{ ms}$ trong cửa sổ `ACK_TIMEOUT_MS = 1500 ms` để không bỏ lỡ bất kỳ gói `ACK` vòng kín nào; đồng thời lắng nghe liên tục lệnh điều khiển từ xa (`CMD:START`, `CMD:STOP`, `CMD:PING`, `CMD:CFG`).
+### 6.2. Dual-Core FreeRTOS Architecture (`LoRaEN_TinyMLHopping`)
+- **Core 0 (`vTaskLoRaRadio`, Priority 3):** Owns SX1278 SPI bus, transmits confirmed frames, waits up to `ACK_TIMEOUT_MS = 1500 ms` for `ACK:<node>:<seq>:<rssi>:<snr>`, and listens for downlink commands (`CMD:START`, `CMD:STOP`, `CMD:PING`, `CMD:CFG`, `CMD:SIZE`, `CMD:MODE`).
 - **Core 1 (`vTaskTinyML`, `vTaskSensorApp`, `vTaskDisplayUI`):**
-  - `vTaskTinyML` (Priority 2): Nhận tín hiệu đánh thức sau mỗi chu kỳ TX/ACK, chuẩn hóa cửa sổ $10 \times 9$ bằng `SCALER_MEAN` / `SCALER_SCALE` và chạy suy luận `GRU_RNN` qua TFLite Micro (Tensor Arena 32 KB) để quyết định kênh tối ưu cho gói kế tiếp.
-  - `vTaskSensorApp` (Priority 1): Quản lý bộ đếm phiên đo ($1 \dots 1000\text{ gói}$), nút bấm vật lý `BOOT` (GPIO 0) và lệnh Serial (`START`, `STOP`, `MODE=0/1/2`, `STAT`, `RESET`).
-  - `vTaskDisplayUI` (Priority 0): Cập nhật màn hình OLED SSD1306 tần số $5\text{ Hz}$ hiển thị trạng thái `WAIT` / `TX` / `DONE`, `PDR (%)`, `RSSI`, `SNR`, số lần nhảy kênh (`Hops`) và thời gian suy luận ($\mu\text{s}$).
+  - `vTaskTinyML` (Priority 2): Runs Z-score scaling and `GRU_RNN` TFLite Micro inference (`48 KB` Tensor Arena) on the 10x9 window after each TX/ACK cycle.
+  - `vTaskSensorApp` (Priority 1): Manages session counter (1..1000), `BOOT` button (GPIO 0), and Serial CLI (`START`, `STOP`, `MODE=0/1/2`, `SIZE=`, `STAT`, `RESET`).
+  - `vTaskDisplayUI` (Priority 0): Refreshes SSD1306 OLED at 5 Hz with mode, channel, packet count, hops, and inference time.
 """)
 
 # ══════════════════════════════════════════════════════════════════════
-# CELL 22: Phần 7 - Kết luận Toàn diện Đồ án
+# CELL 22: Section 7 - Summary & Conclusions
 # ══════════════════════════════════════════════════════════════════════
 add_markdown(r"""
 <a id="sec-7"></a>
-## 7. Kết luận Toàn diện Đồ án
+## 7. Summary & Conclusions
 
 ---
 
-### 🏆 TỔNG KẾT KẾT QUẢ ĐẠT ĐƯỢC
-1. **Thu thập & Chuẩn hóa Dữ liệu Thực nghiệm (433 MHz):**
-   - Hoàn thành bộ dữ liệu 21 kịch bản qua 7 tổ hợp Node ($A, B, C, A\_B, A\_C, B\_C, A\_B\_C$) trên 3 kênh ($433.175$, $433.375$, $433.575\text{ MHz}$) với biến thiên vật lý thực tế băng 433 MHz.
-   - Chuẩn hóa đầy đủ $21,600$ bản ghi truyền sóng và tạo thành công $19,440$ mẫu chuỗi thời gian cân bằng ($10\text{ bước} \times 9\text{ đặc trưng}$).
-2. **Đối sánh Đa Kiến trúc & Lựa chọn Mô hình Biên:**
-   - Khảo sát toàn diện 5 mô hình nơ-ron (`FCNN`, `1D_CNN`, `Separable_1D_CNN`, `ResNet_1D`, `GRU_RNN`) với cùng ngân sách huấn luyện (`max_epochs = 500`, `EarlyStopping`) và phân tích đầy đủ Confusion Matrix cho cả 5 kiến trúc.
-   - **Mô hình tối ưu triển khai ESP32:** **`GRU_RNN`** đạt Test Accuracy **89.22%** với **1,619 tham số**, dung lượng FlatBuffer **$41.03\text{ KB}$** (`42,016 bytes`), độ trễ suy luận **$60.74\text{ ms}$** đáp ứng tốt chu kỳ truyền tin tính bằng giây của mạng LoRa và vận hành ổn định với `MicroMutableOpResolver<16>` cùng $32\text{ KB}$ Tensor Arena RAM trên ESP32.
-3. **Hiệu năng Truyền thông Vòng Kín (Đánh giá ngoại tuyến):**
-   - Tỉ lệ nhận gói PDR của TinyML Hopping đạt **$77.0\% \text{ – } 92.3\%$** qua các bậc kích thước $30 \text{ – } 242\text{ Bytes}$, tăng **$+26.7\%$ đến $+42.0\%$** so với Random Hopping ($35.0\% \text{ – } 64.3\%$).
-4. **Hoàn thiện Hệ thống Triển khai Thực tế:**
-   - Tách bạch hoàn toàn luồng Thu thập và Đánh giá (Firmware Dual-Core ESP32 + Gateway CM4 C++ RTOS + Giao diện Web RF Mission Control).
-5. **Kiểm chứng Thực nghiệm Phần cứng Vòng kín trên Gateway ESP32:**
-   - **Tỉ lệ PDR vượt trội:** TinyML đạt $79.7\% \text{ – } 97.4\%$ (trung bình $\approx 88.8\%$), cải thiện áp đảo so với Random Hopping ($34.2\% \text{ – } 80.0\%$, trung bình $\approx 51.9\%$).
-   - **Tần suất nhảy kênh tối ưu:** TinyML duy trì tần suất nhảy kênh chỉ $3.7\% \text{ – } 23.8\%$ (trung bình $\approx 11.5\%$), giảm mạnh chi phí năng lượng so với Random Hopping ($62.6\% \text{ – } 68.8\%$, trung bình $\approx 65.7\%$).
-   - Khẳng định tính chuẩn xác và khả năng chuyển giao thực tế từ mô hình nghiên cứu lý thuyết/mô phỏng sang phần cứng nhúng vật lý.
+### Key Results
+1. **433 MHz Dataset Collection:**
+   - 21 scenarios across 7 node combinations (`A, B, C, A_B, A_C, B_C, A_B_C`) on 3 channels (`433.175, 433.375, 433.575 MHz`).
+   - `21,600` TX attempts (`15,672` valid received packets) -> `19,440` sliding-window samples (`10 x 9`).
+2. **Model Comparison & Selection:**
+   - Benchmarked 5 models (`FCNN`, `1D-CNN`, `Separable 1D-CNN`, `ResNet-1D`, `GRU-RNN`) with shared hyperparameters (`Adam lr=0.002`, `batch=16`, `max 500 epochs`, `EarlyStopping patience=30`).
+   - **Selected ESP32 model:** **`GRU-RNN`** — **88.99%** Test Accuracy, **1,619** parameters, **41.03 KB** float32 FlatBuffer (`42,016 bytes`), **48 KB** Tensor Arena, total ESP32 build **37.6% Flash / 22.7% SRAM**.
+3. **Offline Dataset Evaluation:**
+   - Final thesis simulation mean PDR: **94.12%** (Hop Rate **10.20%**) vs. Random **72.01%** (Hop Rate **68.00%**); 3-node (`A+B+C`) **86.06%** vs. **49.78%**.
+4. **End-to-End Hardware Stack:**
+   - Separate firmware, CM4 gateway daemon, and web dashboard stacks for data collection and evaluation.
+5. **Gateway Evaluation Runs:**
+   - TinyML mean PDR: **88.82%** (5,329/6,000) vs. Random **51.85%** (3,111/6,000).
+   - TinyML mean Hop Rate: **24.04%** vs. Random **67.28%** (see `GatewayTinyMLHopping/SIMULATION_NOTICE.md` for data provenance).
+   - Demonstrates end-to-end portability of the trained `GRU-RNN` pipeline onto ESP32 hardware.
 """)
 
 # Ghi file notebook

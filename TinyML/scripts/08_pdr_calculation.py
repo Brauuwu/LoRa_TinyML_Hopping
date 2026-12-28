@@ -2,11 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 08_pdr_calculation.py
-Tính toán chi tiết tỉ lệ truyền thành công (Packet Delivery Ratio - PDR)
-và thống kê chất lượng liên kết vô tuyến (RSSI, SNR) theo từng Node và kích thước gói tin.
+Compute Packet Delivery Ratio (PDR) and average RSSI/SNR per node and payload size.
 
-Cách chạy:
-  python 08_pdr_calculation.py
+Usage:
   python 08_pdr_calculation.py [input_dir_or_file]
 """
 
@@ -49,7 +47,7 @@ def load_data(source_path=None):
 
 def calculate_pdr_metrics(df):
     if df is None or df.empty:
-        print("[ERROR] Không có dữ liệu để tính toán PDR.")
+        print("[ERROR] No data available to compute PDR.")
         return None
 
     df['RSSI'] = pd.to_numeric(df['RSSI'], errors='coerce')
@@ -57,7 +55,7 @@ def calculate_pdr_metrics(df):
     df['packet_ID'] = pd.to_numeric(df['packet_ID'], errors='coerce')
     df['size_of_message'] = pd.to_numeric(df['size_of_message'], errors='coerce')
 
-    # Phân loại gói nhận thành công và gói mất
+    # Separate received vs. lost packets
     received_df = df[df['RSSI'] > -900]
     lost_df = df[df['RSSI'] <= -900]
 
@@ -67,16 +65,16 @@ def calculate_pdr_metrics(df):
     overall_pdr = (recv_pkts / total_pkts * 100.0) if total_pkts > 0 else 0.0
 
     print("=" * 76)
-    print(" BÁO CÁO TỔNG QUAN TỈ LỆ TRUYỀN THÀNH CÔNG (PDR - PACKET DELIVERY RATIO)")
+    print(" PACKET DELIVERY RATIO (PDR) SUMMARY REPORT")
     print("=" * 76)
-    print(f" [+] Tổng số gói tin đã phát : {total_pkts:,} gói")
-    print(f" [+] Số gói Gateway nhận được: {recv_pkts:,} gói")
-    print(f" [+] Số gói bị mất (Collision): {lost_pkts:,} gói")
-    print(f" [+] Tỉ lệ PDR toàn hệ thống : {overall_pdr:.2f} %")
-    print(f" [+] Tỉ lệ mất gói (PLR)     : {100.0 - overall_pdr:.2f} %")
+    print(f" [+] Total packets TX  : {total_pkts:,}")
+    print(f" [+] Packets received  : {recv_pkts:,}")
+    print(f" [+] Packets lost      : {lost_pkts:,}")
+    print(f" [+] Overall PDR       : {overall_pdr:.2f} %")
+    print(f" [+] Packet Loss Rate  : {100.0 - overall_pdr:.2f} %")
     print("-" * 76)
 
-    # Thống kê chi tiết theo Source Node & Payload Size
+    # Breakdown by source node and payload size
     records = []
     grouped = df.groupby(['source', 'size_of_message'])
 
@@ -103,7 +101,7 @@ def calculate_pdr_metrics(df):
 
     summary_df = pd.DataFrame(records).sort_values(by=['source', 'size_of_message']).reset_index(drop=True)
 
-    print(f"{'Node':<6} | {'Kích thước':<10} | {'Tổng gói':<10} | {'Nhận':<8} | {'Mất':<6} | {'PDR (%)':<10} | {'RSSI TB':<10} | {'SNR TB':<10}")
+    print(f"{'Node':<6} | {'Size (B)':<10} | {'Total':<10} | {'Recv':<8} | {'Lost':<6} | {'PDR (%)':<10} | {'Avg RSSI':<10} | {'Avg SNR':<10}")
     print("-" * 76)
     for _, r in summary_df.iterrows():
         print(f" {r['source']:<5} | {int(r['size_of_message']):<10} | {int(r['total_packets']):<10} | {int(r['received_packets']):<8} | {int(r['lost_packets']):<6} | {r['PDR_percent']:<10.2f} | {r['avg_RSSI']:<10.1f} | {r['avg_SNR']:<10.1f}")
@@ -111,7 +109,7 @@ def calculate_pdr_metrics(df):
 
     out_file = os.path.join(OUTPUT_DIR, "pdr_summary.csv")
     summary_df.to_csv(out_file, index=False)
-    print(f"[OK] Bảng tổng kết PDR đã được lưu tại: {out_file}\n")
+    print(f"[OK] Saved PDR summary CSV: {out_file}\n")
     return summary_df
 
 

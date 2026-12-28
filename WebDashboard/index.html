@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -38,7 +38,7 @@
     </div>
 
     <!-- Active 3-Channel Spectrum Quick Bar -->
-    <div class="spectrum-bar" title="3 Kênh tần số thử nghiệm LoRa 433 MHz">
+    <div class="spectrum-bar" title="3 Experimental LoRa 433 MHz channels">
       <div class="channel-pill active" id="pill-ch1" data-freq="433.175">
         <span class="ch-id">CH1</span>
         <span class="ch-freq">433.175 MHz</span>
@@ -169,13 +169,13 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="text" id="log-search-input" placeholder="Lọc Node, ID, Payload..." />
+              <input type="text" id="log-search-input" placeholder="Filter Node, ID, Payload..." />
             </div>
             <label class="toggle-label">
               <input type="checkbox" id="chk-autoscroll" checked />
               <span>Auto-scroll</span>
             </label>
-            <button id="btn-export-log" class="btn btn-sm btn-ghost" title="Xuất dữ liệu log sang file CSV">
+            <button id="btn-export-log" class="btn btn-sm btn-ghost" title="Export packet log to CSV">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
               </svg>
@@ -203,16 +203,16 @@
           <div id="log-empty">
             <div class="empty-state">
               <div class="radar-pulse"></div>
-              <p>Chưa có gói tin nào. Kết nối Serial để bắt đầu thu nhận dữ liệu vô tuyến.</p>
+              <p>No packets yet. Connect Serial to begin receiving RF frames.</p>
             </div>
           </div>
         </div>
 
-        <button id="btn-scroll-bottom" class="scroll-bottom-btn hidden" title="Cuộn xuống tin mới nhất">
+        <button id="btn-scroll-bottom" class="scroll-bottom-btn hidden" title="Scroll to latest packet">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M12 5v14M19 12l-7 7-7-7"/>
           </svg>
-          Tin mới nhất
+          Latest
         </button>
       </div>
 
@@ -222,7 +222,7 @@
         <div class="card config-card" id="gateway-panel">
           <div class="card-header">
             <h2>The Things Stack & Network</h2>
-            <button id="btn-read-gw" class="btn btn-sm btn-outline" title="Làm mới thông tin Gateway" disabled>
+            <button id="btn-read-gw" class="btn btn-sm btn-outline" title="Refresh gateway info" disabled>
               Refresh
             </button>
           </div>
@@ -230,7 +230,7 @@
             <!-- Gateway EUI Banner -->
             <div class="eui-banner">
               <div>
-                <div class="eui-caption">GATEWAY EUI (ĐĂNG KÝ TTS)</div>
+                <div class="eui-caption">GATEWAY EUI (TTS REGISTRATION)</div>
                 <div class="eui-text" id="val-gw-eui">----------------</div>
               </div>
               <button type="button" id="btn-copy-eui" class="btn btn-sm btn-copy" title="Copy Gateway EUI">
@@ -246,19 +246,19 @@
               <div class="gw-status-row"><span>WiFi Status:</span> <strong id="lbl-gw-status">Disconnected</strong></div>
               <div class="gw-status-row"><span>Gateway IP:</span> <strong id="lbl-gw-ip">—</strong></div>
               <div class="gw-status-row"><span>TTS Server:</span> <strong id="lbl-tts-status">eu1.cloud.thethings.network</strong></div>
-              <div class="gw-status-row"><span>Gói chuyển tiếp:</span> <strong id="lbl-gw-fwd" class="highlight-green">0</strong></div>
+              <div class="gw-status-row"><span>Forwarded:</span> <strong id="lbl-gw-fwd" class="highlight-green">0</strong></div>
             </div>
 
             <!-- BOOT Button AP Guide Card -->
             <div class="ap-guide-card">
               <div class="ap-guide-title">
                 <span class="ap-icon">🔘</span>
-                <span>Cấu hình WiFi qua nút BOOT (AP Mode)</span>
+                <span>WiFi Setup via BOOT Button (AP Mode)</span>
               </div>
               <ol class="ap-steps">
-                <li>Nhấn giữ nút <strong>BOOT (GPIO 0)</strong> trên ESP32 khoảng <strong>1 giây</strong>.</li>
-                <li>Kết nối điện thoại/máy tính vào WiFi: <code>LoRa-Gateway-AP</code> <em>(Pass: <code>12345678</code>)</em>.</li>
-                <li>Vào <a href="http://192.168.4.1" target="_blank" rel="noopener">http://192.168.4.1</a> để quét và lưu mật khẩu WiFi.</li>
+                <li>Hold the <strong>BOOT (GPIO 0)</strong> button on ESP32 for ~<strong>1 second</strong>.</li>
+                <li>Connect your phone or PC to WiFi: <code>LoRa-Gateway-AP</code> <em>(Pass: <code>12345678</code>)</em>.</li>
+                <li>Open <a href="http://192.168.4.1" target="_blank" rel="noopener">http://192.168.4.1</a> to scan and save WiFi credentials.</li>
               </ol>
             </div>
 
@@ -276,10 +276,10 @@
               </div>
               <div class="btn-row">
                 <button type="submit" id="btn-save-tts" class="btn btn-accent" disabled>
-                  💾 Lưu TTS Cloud
+                  Save TTS Cloud
                 </button>
-                <button type="button" id="btn-trigger-ap" class="btn btn-outline" disabled title="Kích hoạt AP Mode từ xa">
-                  📡 Bật AP Mode
+                <button type="button" id="btn-trigger-ap" class="btn btn-outline" disabled title="Trigger AP mode remotely">
+                  Enable AP Mode
                 </button>
               </div>
             </form>
@@ -290,14 +290,14 @@
         <div class="card config-card" id="config-panel">
           <div class="card-header">
             <h2>LoRa Physical Parameters</h2>
-            <button id="btn-read-cfg" class="btn btn-sm btn-outline" title="Đọc cấu hình hiện tại từ thiết bị" disabled>
+            <button id="btn-read-cfg" class="btn btn-sm btn-outline" title="Read active configuration from device" disabled>
               Refresh
             </button>
           </div>
           <div class="card-body-padded">
             <!-- Channel Presets Quick Bar -->
             <div class="preset-group">
-              <span class="preset-label">Kênh mẫu 433 MHz:</span>
+              <span class="preset-label">433 MHz channel presets:</span>
               <div class="preset-buttons">
                 <button type="button" class="btn btn-xs btn-preset" data-freq="433.175">CH1 (433.175)</button>
                 <button type="button" class="btn btn-xs btn-preset" data-freq="433.375">CH2 (433.375)</button>
@@ -307,7 +307,7 @@
 
             <form id="config-form" autocomplete="off">
               <div class="form-group">
-                <label for="cfg-freq">Frequency (MHz) <small class="hint">(Chuẩn 433 MHz thực nghiệm)</small></label>
+                <label for="cfg-freq">Frequency (MHz) <small class="hint">(433 MHz experimental band)</small></label>
                 <input type="number" id="cfg-freq" step="0.001" min="410" max="525" value="433.175" />
               </div>
               <div class="form-group">

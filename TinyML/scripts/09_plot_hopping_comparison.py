@@ -2,18 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 09_plot_hopping_comparison.py
-Vẽ biểu đồ cột trực quan hóa so sánh hiệu năng thực nghiệm giữa 2 cơ chế:
-  - Random Channel Hopping (Nhảy kênh ngẫu nhiên - Baseline)
-  - TinyML Predictive Hopping (Nhảy kênh thích nghi bằng mô hình học máy)
-
-Các biểu đồ xuất bản khoa học (DPI 300, Academic Style):
-  1. Average SNR Chart (dB) theo kích thước gói tin
-  2. Average RSSI Chart (dBm) theo kích thước gói tin
-  3. Packet Delivery Ratio (PDR %) theo kích thước gói tin
-  4. Multi-panel Chart tổng hợp 3 chỉ tiêu (performance_comparison.png)
-
-Dữ liệu được nạp 100% từ bảng tính thực nghiệm (TinyML/data/ready/comparison_metrics.csv).
-Hoàn toàn dựa trên 100% dữ liệu đo đạc thực nghiệm.
+Plot Random vs. TinyML channel-hopping comparison charts (SNR, RSSI, PDR, Hop Rate)
+from TinyML/data/ready/comparison_metrics.csv.
 """
 
 import os
@@ -36,19 +26,19 @@ os.makedirs(FIGURES_DIR, exist_ok=True)
 
 
 def load_metrics():
-    """Nạp bảng thống kê thực nghiệm từ Bước 05."""
+    """Load comparison metrics CSV produced by Step 05."""
     comp_file = os.path.join(READY_DIR, "comparison_metrics.csv")
     if not os.path.exists(comp_file):
         comp_file = os.path.join(FIGURES_DIR, "comparison_results_table.csv")
 
     if not os.path.exists(comp_file):
-        print(f"[WARN] Chưa có {comp_file}. Đang gọi tự động Bước 05 để tính toán từ dữ liệu thực tế...")
+        print(f"[WARN] Missing {comp_file}. Running Step 05 automatically...")
         import subprocess
         script_05 = os.path.join(SCRIPT_DIR, "05_evaluate_comparison.py")
         subprocess.run([sys.executable, script_05], check=True)
 
     df = pd.read_csv(comp_file)
-    print(f"[DATA] Đã nạp dữ liệu đối sánh thực nghiệm từ: {comp_file}")
+    print(f"[DATA] Loaded comparison metrics from: {comp_file}")
     return df
 
 
@@ -93,9 +83,9 @@ def plot_charts(df):
         out_path = os.path.join(FIGURES_DIR, out_name)
         plt.savefig(out_path, dpi=300, bbox_inches='tight')
         plt.close()
-        print(f"  [OK] Đã lưu biểu đồ : {out_path}")
+        print(f"  [OK] Saved chart: {out_path}")
 
-    # 1–4. Biểu đồ đơn đồng bộ nhãn tiếng Anh và cỡ chữ lớn chuẩn DOCX
+    # Individual bar charts
     _draw_single_bar_chart(
         'SNR_Random', 'SNR_TinyML',
         'Average SNR vs Payload Size', 'Average SNR (dB)',
@@ -118,9 +108,7 @@ def plot_charts(df):
             (0, 96), 'upper right', "{:.1f}%", 1.5, True, "Hop_Rate_Chart.png"
         )
 
-    # ──────────────────────────────────────────────────────────────────────────
-    # 4. BIỂU ĐỒ TỔNG HỢP MULTI-PANEL (performance_comparison.png)
-    # ──────────────────────────────────────────────────────────────────────────
+    # Combined 3-panel summary chart
     fig, axes = plt.subplots(1, 3, figsize=(17, 5.0), dpi=300)
 
     # Panel 1: RSSI
@@ -175,17 +163,17 @@ def plot_charts(df):
     multi_path = os.path.join(FIGURES_DIR, "performance_comparison.png")
     plt.savefig(multi_path)
     plt.close()
-    print(f"  [OK] Đã lưu biểu đồ tổng hợp 3 panels: {multi_path}")
+    print(f"  [OK] Saved 3-panel chart: {multi_path}")
 
 
 def main():
     print("=" * 76)
-    print(" BƯỚC 9: TRỰC QUAN HÓA SO SÁNH HIỆU NĂNG NHẢY KÊNH (RANDOM VS TINYML)")
+    print(" STEP 9: PLOT RANDOM VS TINYML HOPPING COMPARISON")
     print("=" * 76)
 
     df = load_metrics()
     plot_charts(df)
-    print("\n[HOÀN TẤT] Bước 9 đã xuất bản thành công 4 biểu đồ khoa học!")
+    print("\n[DONE] Step 9 exported comparison charts.")
 
 
 if __name__ == "__main__":

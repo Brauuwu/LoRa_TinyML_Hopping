@@ -2,9 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 generate_drawio_diagrams.py
-Tạo 13 sơ đồ kiến trúc, topology, phần cứng và pipeline định dạng .drawio (XML)
-phong cách học thuật: ngắn gọn, trực quan, cân đối, không banner thừa, cỡ chữ 24-28px
-phù hợp chèn trực tiếp vào quyển đồ án tốt nghiệp.
+Generate 13 academic architecture, topology, hardware, and pipeline diagrams
+in Draw.io XML format (.drawio) saved to figs/drawio/.
 """
 
 import os
@@ -18,14 +17,14 @@ if SCRIPT_DIR not in sys.path:
 
 from drawio_icons import ICONS
 
-DOCS_FIGS_DIR = os.path.abspath("E:/DATN/LoRa_TinyML_Hopping/docs/figs")
-ROOT_FIGS_DIR = os.path.abspath("E:/DATN/LoRa_TinyML_Hopping/figs")
+DOCS_FIGS_DIR = os.path.abspath("E:/DATN/LoRa_TinyML_Hopping/figs/drawio")
+ROOT_FIGS_DIR = os.path.abspath("E:/DATN/LoRa_TinyML_Hopping/figs/drawio")
 os.makedirs(DOCS_FIGS_DIR, exist_ok=True)
 os.makedirs(ROOT_FIGS_DIR, exist_ok=True)
 
 
 def icon_uri(key):
-    """Chuyển data URI sang định dạng không chứa dấu ';' để Draw.io parser đọc chính xác."""
+    """Convert data URI to semicolon-free format for Draw.io XML parser compatibility."""
     return ICONS[key].replace(";base64,", ",")
 
 
@@ -39,7 +38,7 @@ def esc(text):
     )
 
 
-# ── BẢNG STYLE CHUẨN ĐỒ ÁN (Cỡ chữ 24-28px, bố cục gọn sắc nét) ──
+# Thesis diagram style definitions
 FONT = "Helvetica"
 SCALE = 1.65
 
@@ -280,31 +279,31 @@ class DrawioBuilder:
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 1. KIẾN TRÚC PHÂN TẦNG IOT (4 LỚP)
+# 1. 4-layer IoT architecture
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig01():
     d = DrawioBuilder("01_kien_truc_iot_4_lop", 1220, 675)
 
     layers = [
-        ("LỚP 1: CẢM NHẬN (PERCEPTION)", 20, ST_SWIM_GREEN, "#15803d", [
-            ("sensor_node", "Cảm biến", "Thu thập dữ liệu", ST_CARD_GREEN),
-            ("esp32_board", "ESP32", "Xử lý & TinyML", ST_CARD_GREEN),
+        ("LAYER 1: PERCEPTION", 20, ST_SWIM_GREEN, "#15803d", [
+            ("sensor_node", "Sensors", "Data acquisition", ST_CARD_GREEN),
+            ("esp32_board", "ESP32", "Compute & TinyML", ST_CARD_GREEN),
             ("lora_module", "SX1278 (Ra-02)", "LoRa 433 MHz", ST_CARD_GREEN),
         ]),
-        ("LỚP 2: MẠNG TRUYỀN DẪN (NETWORK)", 188, ST_SWIM_BLUE, "#0369a1", [
-            ("tower", "Kênh RF 433 MHz", "3 kênh (BW 125 kHz)", ST_CARD_BLUE),
-            ("rpi_board", "Gateway CM4", "Thu song song 3 kênh", ST_CARD_BLUE),
-            ("cloud", "Mạng IP", "Ethernet / Wi-Fi", ST_CARD_BLUE),
+        ("LAYER 2: NETWORK", 188, ST_SWIM_BLUE, "#0369a1", [
+            ("tower", "433 MHz RF", "3 channels (BW 125 kHz)", ST_CARD_BLUE),
+            ("rpi_board", "CM4 Gateway", "3-channel parallel RX", ST_CARD_BLUE),
+            ("cloud", "IP Network", "Ethernet / Wi-Fi", ST_CARD_BLUE),
         ]),
-        ("LỚP 3: TRUNG GIAN (MIDDLEWARE)", 356, ST_SWIM_PURP, "#6b21a8", [
-            ("server", "Network Server", "Điều phối khung tin", ST_CARD_PURP),
+        ("LAYER 3: MIDDLEWARE", 356, ST_SWIM_PURP, "#6b21a8", [
+            ("server", "Network Server", "Frame orchestration", ST_CARD_PURP),
             ("router", "Message Broker", "MQTT / TCP Socket", ST_CARD_PURP),
-            ("database", "CSDL Chuỗi thời gian", "Lưu RSSI, SNR, PDR", ST_CARD_PURP),
+            ("database", "Time-Series DB", "RSSI, SNR, PDR logs", ST_CARD_PURP),
         ]),
-        ("LỚP 4: ỨNG DỤNG (APPLICATION)", 524, ST_SWIM_AMBER, "#92400e", [
-            ("monitor", "Giám sát nút mạng", "Theo dõi trạng thái", ST_CARD_AMBER),
-            ("dashboard", "Web Dashboard", "Trực quan hóa PDR", ST_CARD_AMBER),
-            ("battery", "Quản trị năng lượng", "Tối ưu hiệu suất", ST_CARD_AMBER),
+        ("LAYER 4: APPLICATION", 524, ST_SWIM_AMBER, "#92400e", [
+            ("monitor", "Node Monitor", "Live telemetry", ST_CARD_AMBER),
+            ("dashboard", "Web Dashboard", "PDR visualization", ST_CARD_AMBER),
+            ("battery", "Power Mgmt", "Energy efficiency", ST_CARD_AMBER),
         ]),
     ]
 
@@ -329,15 +328,15 @@ def build_fig01():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 2. NGUYÊN LÝ ĐIỀU CHẾ TRẢI PHỔ LORA CSS
+# 2. LoRa CSS modulation
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig02():
     d = DrawioBuilder("02_nguyen_ly_dieu_che_lora_css", 1280, 560)
 
-    b1 = d.add_box("Bitstream\nNhị phân", 25, 22, 180, 68, ST_CARD_SLATE)
-    b2 = d.add_box("Ánh xạ Symbol\nk ∈ [0, 2^SF - 1]", 275, 22, 220, 68, ST_CARD_BLUE)
-    b3 = d.add_box("Bộ tạo Chirp CSS\nQuét tần tuyến tính", 565, 22, 230, 68, ST_CARD_GREEN)
-    b4 = d.add_box("Khuếch đại PA\n(+17 dBm)", 865, 22, 175, 68, ST_CARD_AMBER)
+    b1 = d.add_box("Binary\nBitstream", 25, 22, 180, 68, ST_CARD_SLATE)
+    b2 = d.add_box("Symbol Mapping\nk ∈ [0, 2^SF - 1]", 275, 22, 220, 68, ST_CARD_BLUE)
+    b3 = d.add_box("CSS Chirp Gen\nLinear freq sweep", 565, 22, 230, 68, ST_CARD_GREEN)
+    b4 = d.add_box("PA Boost\n(+17 dBm)", 865, 22, 175, 68, ST_CARD_AMBER)
     b5 = d.add_icon_card("tower", "Anten", "433 MHz", 1105, 22, 150, 68, ST_CARD_ROSE, icon_size=42, accent="#881337")
 
     d.add_edge(b1, b2, "SF bits", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
@@ -345,8 +344,8 @@ def build_fig02():
     d.add_edge(b3, b4, "Chirp", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
     d.add_edge(b4, b5, "RF", EDGE_RED, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
-    # Đồ thị 1: Up-Chirp cơ sở
-    d.add_box("1. UP-CHIRP CƠ SỞ (PREAMBLE)", 25, 125, 600, 410, ST_SWIM_GREEN, is_container=True)
+    # Plot 1: Base up-chirp
+    d.add_box("1. BASE UP-CHIRP (PREAMBLE)", 25, 125, 600, 410, ST_SWIM_GREEN, is_container=True)
     ox1, oy1 = 155, 465
     top_y, bot_y, mid_y = 205, 440, 322
     axis_st = "endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=2;html=1;"
@@ -361,15 +360,15 @@ def build_fig02():
     d.add_box("f_0", 45, mid_y - 16, 100, 32, lbl_st, is_container=True)
     d.add_box("f_min", 45, bot_y - 16, 100, 32, lbl_st, is_container=True)
     d.add_box("f", 122, 160, 28, 26, f"text;html=1;strokeColor=none;fillColor=none;fontSize=24;fontStyle=1;fontColor=#15803d;fontFamily={FONT};", is_container=True)
-    d.add_box("Thời gian t (T_s = 2^SF / BW)", 240, 478, 280, 30, f"text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=24;fontStyle=1;fontColor=#334155;fontFamily={FONT};", is_container=True)
+    d.add_box("Time t (T_s = 2^SF / BW)", 240, 478, 280, 30, f"text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=24;fontStyle=1;fontColor=#334155;fontFamily={FONT};", is_container=True)
 
     chirp_green = "endArrow=none;strokeColor=#16a34a;strokeWidth=3.5;html=1;"
     d.add_line_pts(175, bot_y, 360, top_y, chirp_green)
     d.add_line_pts(360, top_y, 360, bot_y, dash_st)
     d.add_line_pts(360, bot_y, 545, top_y, chirp_green)
 
-    # Đồ thị 2: Chirp điều chế Symbol k
-    d.add_box("2. CHIRP ĐIỀU CHẾ MANG SYMBOL k", 655, 125, 600, 410, ST_SWIM_BLUE, is_container=True)
+    # Plot 2: Modulated chirp for symbol k
+    d.add_box("2. MODULATED CHIRP (SYMBOL k)", 655, 125, 600, 410, ST_SWIM_BLUE, is_container=True)
     ox2, oy2 = 785, 465
     d.add_line_pts(ox2, oy2, ox2, 175, axis_st)
     d.add_line_pts(ox2, oy2, 1225, oy2, axis_st)
@@ -380,7 +379,7 @@ def build_fig02():
     d.add_box("f_k", 675, 308, 100, 32, f"text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#e11d48;fontFamily={FONT};", is_container=True)
     d.add_box("f_min", 675, bot_y - 16, 100, 32, lbl_st, is_container=True)
     d.add_box("f", 752, 160, 28, 26, f"text;html=1;strokeColor=none;fillColor=none;fontSize=24;fontStyle=1;fontColor=#0369a1;fontFamily={FONT};", is_container=True)
-    d.add_box("Thời gian t (BW = 125 kHz, SF = 7)", 855, 478, 300, 30, f"text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=24;fontStyle=1;fontColor=#334155;fontFamily={FONT};", is_container=True)
+    d.add_box("Time t (BW = 125 kHz, SF = 7)", 855, 478, 300, 30, f"text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=24;fontStyle=1;fontColor=#334155;fontFamily={FONT};", is_container=True)
 
     chirp_blue = "endArrow=none;strokeColor=#0284c7;strokeWidth=3.5;html=1;"
     wrap_dash = "endArrow=none;dashed=1;dashPattern=5 4;strokeColor=#e11d48;strokeWidth=2.2;html=1;"
@@ -393,20 +392,20 @@ def build_fig02():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 3. KIẾN TRÚC MẠNG LORAWAN HÌNH SAO ĐA KÊNH
+# 3. Multi-channel LoRaWAN star topology
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig03():
     d = DrawioBuilder("03_kien_truc_mang_lorawan_star", 1320, 440)
 
     d.add_box("END-NODES (ESP32 + SX1278)", 25, 20, 310, 400, ST_SWIM_GREEN, is_container=True)
-    d.add_box("GATEWAY ĐA KÊNH", 435, 20, 460, 400, ST_SWIM_BLUE, is_container=True)
-    d.add_box("MÁY CHỦ & ỨNG DỤNG", 995, 20, 300, 400, ST_SWIM_PURP, is_container=True)
+    d.add_box("MULTI-CHANNEL GATEWAY", 435, 20, 460, 400, ST_SWIM_BLUE, is_container=True)
+    d.add_box("SERVER & APPLICATION", 995, 20, 300, 400, ST_SWIM_PURP, is_container=True)
 
     ys = [80, 195, 310]
     nodes = [
-        ("Node A (Tầng 1)", "433.175 MHz"),
-        ("Node B (Tầng 2)", "433.375 MHz"),
-        ("Node C (Ngoài trời)", "433.575 MHz"),
+        ("Node A (10 m)", "433.175 MHz"),
+        ("Node B (40 m)", "433.375 MHz"),
+        ("Node C (60 m)", "433.575 MHz"),
     ]
     ch_ids = []
     for i, (nm, freq) in enumerate(nodes):
@@ -416,13 +415,13 @@ def build_fig03():
         ch_ids.append(cid)
         d.add_edge(nid, cid, f"CH{i+1}", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
-    gw_hub = d.add_top_icon_card("rpi_board", "Raspberry Pi CM4\nSPI0 • Thu 3 kênh", 685, 130, 185, 210, ST_CARD_BLUE, icon_size=58, font_color="#0c4a6e")
+    gw_hub = d.add_top_icon_card("rpi_board", "Raspberry Pi CM4\nSPI0 • 3-ch RX", 685, 130, 185, 210, ST_CARD_BLUE, icon_size=58, font_color="#0c4a6e")
     d.add_edge(ch_ids[0], gw_hub, "", EDGE_BLUE, (1, 0.5), (0, 0.25), waypoints=[(655, ys[0] + 41), (655, 182)])
     d.add_edge(ch_ids[1], gw_hub, "", EDGE_BLUE, (1, 0.5), (0, 0.5))
     d.add_edge(ch_ids[2], gw_hub, "", EDGE_BLUE, (1, 0.5), (0, 0.75), waypoints=[(655, ys[2] + 41), (655, 288)])
 
-    ns = d.add_icon_card("server", "Network Server", "Lọc gói & Điều phối", 1018, 95, 254, 92, ST_CARD_PURP, icon_size=48, accent="#4c1d95")
-    app = d.add_icon_card("dashboard", "Web Dashboard", "Giám sát & Log CSV", 1018, 275, 254, 92, ST_CARD_AMBER, icon_size=48, accent="#78350f")
+    ns = d.add_icon_card("server", "Network Server", "Filtering & Dispatch", 1018, 95, 254, 92, ST_CARD_PURP, icon_size=48, accent="#4c1d95")
+    app = d.add_icon_card("dashboard", "Web Dashboard", "Monitor & CSV Logs", 1018, 275, 254, 92, ST_CARD_AMBER, icon_size=48, accent="#78350f")
 
     d.add_edge(gw_hub, ns, "TCP/IP", EDGE_BLUE, (1, 0.35), (0, 0.5), waypoints=[(945, 204), (945, 141)], label_offset=(0, -12))
     d.add_edge(ns, app, "JSON / MQTT", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(54, 0))
@@ -432,76 +431,76 @@ def build_fig03():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 4. SO SÁNH CLOUD AI VÀ EDGE TINYML
+# 4. Cloud AI vs Edge TinyML
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig04():
     d = DrawioBuilder("04_so_sanh_cloud_ai_vs_edge_tinyml", 1280, 490)
 
-    # Vùng 1: Cloud AI
-    d.add_box("1. MÔ HÌNH CLOUD AI TẬP TRUNG (PHỤ THUỘC ĐƯỜNG XUỐNG)", 25, 20, 1230, 230, ST_SWIM_AMBER, is_container=True)
-    c1 = d.add_icon_card("sensor_node", "End-Node", "Cảm biến & RF", 50, 72, 220, 82, ST_CARD_SLATE, icon_size=44, accent="#0f172a")
-    c2 = d.add_icon_card("wireless_router", "Gateway", "Chuyển tiếp gói", 355, 72, 220, 82, ST_CARD_BLUE, icon_size=44, accent="#0369a1")
-    c3 = d.add_icon_card("cloud", "Cloud AI", "Dự đoán kênh", 660, 72, 220, 82, ST_CARD_AMBER, icon_size=44, accent="#92400e")
-    c4 = d.add_icon_card("tower", "Downlink RF", "Gửi lệnh đổi kênh", 965, 72, 260, 82, ST_CARD_ROSE, icon_size=44, accent="#9f1239")
+    # Zone 1: Cloud AI
+    d.add_box("1. CENTRALIZED CLOUD AI (DOWNLINK-DEPENDENT)", 25, 20, 1230, 230, ST_SWIM_AMBER, is_container=True)
+    c1 = d.add_icon_card("sensor_node", "End-Node", "Sensors & RF", 50, 72, 220, 82, ST_CARD_SLATE, icon_size=44, accent="#0f172a")
+    c2 = d.add_icon_card("wireless_router", "Gateway", "Packet Forwarder", 355, 72, 220, 82, ST_CARD_BLUE, icon_size=44, accent="#0369a1")
+    c3 = d.add_icon_card("cloud", "Cloud AI", "Channel Prediction", 660, 72, 220, 82, ST_CARD_AMBER, icon_size=44, accent="#92400e")
+    c4 = d.add_icon_card("tower", "Downlink RF", "Channel Command", 965, 72, 260, 82, ST_CARD_ROSE, icon_size=44, accent="#9f1239")
 
     d.add_edge(c1, c2, "Uplink", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
     d.add_edge(c2, c3, "Internet", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
-    d.add_edge(c3, c4, "Lệnh", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
-    d.add_edge(c4, c1, "Downlink ACK đổi kênh (Trễ cao, tốn băng thông)", EDGE_DASH, (0.5, 1), (0.5, 1), waypoints=[(1095, 212), (160, 212)], label_offset=(0, -12))
+    d.add_edge(c3, c4, "Cmd", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(c4, c1, "Downlink hop command (high latency & airtime)", EDGE_DASH, (0.5, 1), (0.5, 1), waypoints=[(1095, 212), (160, 212)], label_offset=(0, -12))
 
-    # Vùng 2: Edge TinyML
-    d.add_box("2. MÔ HÌNH EDGE TINYML TỰ CHỦ TRÊN END-NODE", 25, 275, 1230, 190, ST_SWIM_GREEN, is_container=True)
-    e1 = d.add_box("Bộ đệm FIFO\n10×9 tại chỗ", 50, 338, 210, 84, ST_FILL_GREEN)
-    e2 = d.add_icon_card("tensorflow", "TinyML (ESP32)", "Mô hình lượng tử", 345, 338, 250, 84, ST_CARD_GREEN, icon_size=44, accent="#14532d")
-    e3 = d.add_icon_card("brain", "ArgMax", "Chọn kênh tức thời", 680, 338, 240, 84, ST_CARD_GREEN, icon_size=44, accent="#14532d")
-    e4 = d.add_icon_card("lora_module", "SX1278 TX", "Không cần Downlink", 1005, 338, 225, 84, ST_CARD_BLUE, icon_size=44, accent="#0369a1")
+    # Zone 2: Edge TinyML
+    d.add_box("2. AUTONOMOUS EDGE TINYML ON END-NODE", 25, 275, 1230, 190, ST_SWIM_GREEN, is_container=True)
+    e1 = d.add_box("Local FIFO\nBuffer 10×9", 50, 338, 210, 84, ST_FILL_GREEN)
+    e2 = d.add_icon_card("tensorflow", "TinyML (ESP32)", "GRU-RNN TFLM", 345, 338, 250, 84, ST_CARD_GREEN, icon_size=44, accent="#14532d")
+    e3 = d.add_icon_card("brain", "ArgMax", "Local Selection", 680, 338, 240, 84, ST_CARD_GREEN, icon_size=44, accent="#14532d")
+    e4 = d.add_icon_card("lora_module", "SX1278 TX", "Autonomous Hop", 1005, 338, 225, 84, ST_CARD_BLUE, icon_size=44, accent="#0369a1")
 
-    d.add_edge(e1, e2, "Đặc trưng", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(e1, e2, "Features", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
     d.add_edge(e2, e3, "Softmax", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
-    d.add_edge(e3, e4, "Kênh k*", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(e3, e4, "Ch k*", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
     d.save("04_so_sanh_cloud_ai_vs_edge_tinyml.drawio")
     return d
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 5. KHUNG KIẾN TRÚC BÀI TOÁN LỰA CHỌN KÊNH TINYML
+# 5. TinyML channel selection framework
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig05():
     d = DrawioBuilder("05_bai_toan_lua_chon_kenh_tinyml", 1320, 680)
 
-    # TẦNG 1: OFFLINE TRAINING SERVER
-    d.add_box("TẦNG 1: MÁY CHỦ HUẤN LUYỆN NGOẠI TUYẾN (OFFLINE SERVER)", 25, 20, 1170, 165, ST_SWIM_PURP, is_container=True)
-    s_data   = d.add_icon_card("database", "Log Kênh Truyền", "Cửa sổ 10 × 9", 55, 72, 290, 86, ST_CARD_PURP, icon_size=46, accent="#4c1d95")
-    s_train  = d.add_icon_card("python", "Huấn luyện TinyML", "5 mô hình TensorFlow", 465, 72, 290, 86, ST_CARD_PURP, icon_size=46, accent="#4c1d95")
-    s_export = d.add_icon_card("tensorflow", "TFLite Exporter", "Xuất mảng C model.h", 875, 72, 290, 86, ST_CARD_ROSE, icon_size=46, accent="#881337")
+    # Tier 1: Offline training server
+    d.add_box("TIER 1: OFFLINE TRAINING SERVER", 25, 20, 1170, 165, ST_SWIM_PURP, is_container=True)
+    s_data   = d.add_icon_card("database", "RF Channel Logs", "10×9 Window", 55, 72, 290, 86, ST_CARD_PURP, icon_size=46, accent="#4c1d95")
+    s_train  = d.add_icon_card("python", "TinyML Training", "5 Keras Models", 465, 72, 290, 86, ST_CARD_PURP, icon_size=46, accent="#4c1d95")
+    s_export = d.add_icon_card("tensorflow", "TFLite Exporter", "Export model.h", 875, 72, 290, 86, ST_CARD_ROSE, icon_size=46, accent="#881337")
 
     d.add_edge(s_data, s_train, "CSV", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
-    d.add_edge(s_train, s_export, "Trọng số", EDGE_RED, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(s_train, s_export, "Weights", EDGE_RED, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
-    # TẦNG 2: GATEWAY CM4
-    d.add_box("TẦNG 2: TRẠM THU BIÊN ĐA KÊNH (RASPBERRY PI CM4)", 25, 240, 1170, 165, ST_SWIM_BLUE, is_container=True)
+    # Tier 2: CM4 gateway
+    d.add_box("TIER 2: MULTI-CHANNEL GATEWAY (CM4)", 25, 240, 1170, 165, ST_SWIM_BLUE, is_container=True)
     gw_log = d.add_icon_card("dashboard", "CSV Log & Web UI", "Stream RSSI, SNR", 55, 292, 290, 86, ST_CARD_PURP, icon_size=46, accent="#4c1d95")
-    gw_cm4 = d.add_icon_card("rpi_board", "CM4 Daemon", "Bóc tách & Ngắt DIO0", 465, 292, 290, 86, ST_CARD_BLUE, icon_size=46, accent="#0c4a6e")
+    gw_cm4 = d.add_icon_card("rpi_board", "CM4 Daemon", "Decode & DIO0 IRQ", 465, 292, 290, 86, ST_CARD_BLUE, icon_size=46, accent="#0c4a6e")
     gw_rx  = d.add_icon_card("lora_module", "3× SX1278 RX", "433.175 / 375 / 575", 875, 292, 290, 86, ST_CARD_BLUE, icon_size=46, accent="#0c4a6e")
 
     d.add_edge(gw_rx, gw_cm4, "SPI0 / DIO0", EDGE_DARK, (0, 0.5), (1, 0.5), label_offset=(0, -12))
     d.add_edge(gw_cm4, gw_log, "CSI", EDGE_DARK, (0, 0.5), (1, 0.5), label_offset=(0, -12))
 
-    # TẦNG 3: END-NODE ESP32
-    d.add_box("TẦNG 3: THIẾT BỊ ĐẦU CUỐI TỰ CHỦ (ESP32 END-NODE)", 25, 460, 1170, 165, ST_SWIM_GREEN, is_container=True)
-    n_fifo = d.add_box("Bộ đệm trượt FIFO\n10×9 & Z-Score", 55, 512, 290, 86, ST_FILL_GREEN)
-    n_ml   = d.add_icon_card("esp32_board", "Nhân TFLM", "Suy luận ArgMax", 465, 512, 290, 86, ST_CARD_GREEN, icon_size=46, accent="#14532d")
-    n_tx   = d.add_icon_card("lora_module", "SX1278 TX", "Chuyển tần & Phát", 875, 512, 290, 86, ST_CARD_BLUE, icon_size=46, accent="#0c4a6e")
+    # Tier 3: ESP32 end-node
+    d.add_box("TIER 3: AUTONOMOUS END-NODE (ESP32)", 25, 460, 1170, 165, ST_SWIM_GREEN, is_container=True)
+    n_fifo = d.add_box("FIFO Window 10×9\n& Z-Score", 55, 512, 290, 86, ST_FILL_GREEN)
+    n_ml   = d.add_icon_card("esp32_board", "TFLM Engine", "ArgMax Policy", 465, 512, 290, 86, ST_CARD_GREEN, icon_size=46, accent="#14532d")
+    n_tx   = d.add_icon_card("lora_module", "SX1278 TX", "Tune & Transmit", 875, 512, 290, 86, ST_CARD_BLUE, icon_size=46, accent="#0c4a6e")
 
-    d.add_edge(n_fifo, n_ml, "90 đặc trưng", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
-    d.add_edge(n_ml, n_tx, "Kênh k*", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(n_fifo, n_ml, "90 features", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(n_ml, n_tx, "Ch k*", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
-    # 3 Mũi tên liên tầng sạch sẽ
+    # Inter-tier links
     d.add_edge(gw_log, s_data, "TCP/IP", EDGE_DARK, (0.5, 0), (0.5, 1), label_offset=(45, 0))
     d.add_edge(n_tx, gw_rx, "LoRa RF 433 MHz", EDGE_DARK, (0.5, 0), (0.5, 1), label_offset=(-85, 0))
     d.add_edge(
-        s_export, n_ml, "Nạp model.h vào Flash ESP32", EDGE_RED,
+        s_export, n_ml, "Flash model.h to ESP32", EDGE_RED,
         exit_port=(1, 0.5), entry_port=(0.5, 1),
         waypoints=[(1265, 115), (1265, 650), (610, 650)],
         label_offset=(0, -12), label_pos=0.45
@@ -512,18 +511,18 @@ def build_fig05():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 6. SƠ ĐỒ KHỐI TOÀN HỆ THỐNG THỰC NGHIỆM
+# 6. Experimental system block diagram
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig06():
     d = DrawioBuilder("06_so_do_khoi_toan_he_thong", 1360, 520)
 
-    d.add_box("TRẠM PHÁT (END-NODES)", 25, 20, 320, 480, ST_SWIM_GREEN, is_container=True)
-    d.add_box("KÊNH VÔ TUYẾN 433 MHz", 435, 20, 320, 480, ST_SWIM_AMBER, is_container=True)
-    d.add_box("TRẠM THU ĐA KÊNH (GATEWAY CM4)", 845, 20, 490, 480, ST_SWIM_BLUE, is_container=True)
+    d.add_box("END-NODES (TX)", 25, 20, 320, 480, ST_SWIM_GREEN, is_container=True)
+    d.add_box("433 MHz RF CHANNELS", 435, 20, 320, 480, ST_SWIM_AMBER, is_container=True)
+    d.add_box("MULTI-CHANNEL GATEWAY (CM4)", 845, 20, 490, 480, ST_SWIM_BLUE, is_container=True)
 
     ys = [82, 205, 328]
-    nodes = [("Node A (5 m)", "Cự ly gần • ESP32"), ("Node B (15 m)", "Trung bình • ESP32"), ("Node C (35 m)", "Cự ly xa • ESP32")]
-    chs = ["Kênh 1: 433.175 MHz\n(BW 125 kHz)", "Kênh 2: 433.375 MHz\n(BW 125 kHz)", "Kênh 3: 433.575 MHz\n(BW 125 kHz)"]
+    nodes = [("Node A (10 m)", "Short range • ESP32"), ("Node B (40 m)", "Mid range • ESP32"), ("Node C (60 m)", "NLOS • ESP32")]
+    chs = ["CH1: 433.175 MHz\n(BW 125 kHz)", "CH2: 433.375 MHz\n(BW 125 kHz)", "CH3: 433.575 MHz\n(BW 125 kHz)"]
     rx_lbls = ["Ra-02 #1 (CE0)", "Ra-02 #2 (CE1)", "Ra-02 #3 (CS2)"]
 
     rx_ids = []
@@ -539,40 +538,40 @@ def build_fig06():
 
     d.add_box("Δf = 200 kHz | SF7", 460, 434, 270, 46, ST_CARD_SLATE)
 
-    cm4 = d.add_top_icon_card("rpi_board", "Raspberry Pi CM4\n3 Luồng Worker", 1135, 82, 175, 132, ST_CARD_BLUE, icon_size=48, font_color="#0c4a6e")
+    cm4 = d.add_top_icon_card("rpi_board", "Raspberry Pi CM4\n3 RX Threads", 1135, 82, 175, 132, ST_CARD_BLUE, icon_size=48, font_color="#0c4a6e")
     csv = d.add_icon_card("database", "Log CSV", "RSSI, SNR", 1135, 250, 175, 82, ST_CARD_PURP, icon_size=38, accent="#4c1d95")
-    ui  = d.add_icon_card("dashboard", "Web UI", "Giám sát", 1135, 378, 175, 82, ST_CARD_AMBER, icon_size=38, accent="#78350f")
+    ui  = d.add_icon_card("dashboard", "Web UI", "Monitor", 1135, 378, 175, 82, ST_CARD_AMBER, icon_size=38, accent="#78350f")
 
     d.add_edge(rx_ids[0], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.25), waypoints=[(1108, ys[0] + 41), (1108, 115)])
     d.add_edge(rx_ids[1], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.5), waypoints=[(1108, ys[1] + 41), (1108, 148)])
     d.add_edge(rx_ids[2], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.75), waypoints=[(1108, ys[2] + 41), (1108, 181)])
     d.add_edge(cm4, csv, "Ghi", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(26, 0))
-    d.add_edge(csv, ui, "Hiển thị", EDGE_DARK, (0.5, 1), (0.5, 0), label_offset=(42, 0))
+    d.add_edge(csv, ui, "Display", EDGE_DARK, (0.5, 1), (0.5, 0), label_offset=(42, 0))
 
     d.save("06_so_do_khoi_toan_he_thong.drawio")
     return d
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 7. CẤU TRÚC KHUNG TRUYỀN GÓI TIN LORA (1 HÀNG GỌN CHUẨN ĐỒ ÁN)
+# 7. LoRa packet frame structure
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig07():
     d = DrawioBuilder("07_dinh_dang_khung_truyen_goi_tin", 1320, 195)
 
     cell_b = "whiteSpace=wrap;html=1;strokeWidth=1.8;fontSize=24;fontStyle=1;fontFamily=" + FONT + ";"
-    d.add_box("KHUNG DỮ LIỆU THU THẬP (ASCII DATA STREAM, N ∈ {30, 74, 118, 162, 206, 242} BYTES)", 25, 20, 1270, 155, ST_SWIM_BLUE, is_container=True)
+    d.add_box("DATA COLLECTION PAYLOAD (ASCII STREAM, N ∈ {30, 74, 118, 162, 206, 242} BYTES)", 25, 20, 1270, 155, ST_SWIM_BLUE, is_container=True)
     d.add_box("PHY Header\n(Explicit SX1278)", 50, 70, 195, 84, cell_b + "fillColor=#f1f5f9;strokeColor=#475569;fontColor=#0f172a;")
     d.add_box("NODE_ID\n1 Byte ('A'/'B'/'C')", 245, 70, 210, 84, cell_b + "fillColor=#e0f2fe;strokeColor=#0284c7;fontColor=#0c4a6e;")
     d.add_box("packetCount + '*'\nASCII \"%u*\"", 455, 70, 225, 84, cell_b + "fillColor=#f3e8ff;strokeColor=#7c3aed;fontColor=#4c1d95;")
-    d.add_box("Padding Digits ('0'..'9')\nĐiền đủ chiều dài tải N Byte", 680, 70, 410, 84, cell_b + "fillColor=#fef3c7;strokeColor=#d97706;fontColor=#78350f;")
-    d.add_box("CRC-16\n(2 B phần cứng)", 1090, 70, 180, 84, cell_b + "fillColor=#ffe4e6;strokeColor=#e11d48;fontColor=#881337;")
+    d.add_box("Padding Digits ('0'..'9')\nPad to target N bytes", 680, 70, 410, 84, cell_b + "fillColor=#fef3c7;strokeColor=#d97706;fontColor=#78350f;")
+    d.add_box("CRC-16\n(2 B hardware)", 1090, 70, 180, 84, cell_b + "fillColor=#ffe4e6;strokeColor=#e11d48;fontColor=#881337;")
 
     d.save("07_dinh_dang_khung_truyen_goi_tin.drawio")
     return d
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 8. 5 KIẾN TRÚC MẠNG NƠ-RON TINYML
+# 8. Five TinyML architectures
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig08():
     d = DrawioBuilder("08_5_kien_truc_tinyml", 1420, 620)
@@ -589,9 +588,9 @@ def build_fig08():
         ], "1,619 params | 42.32 KB\nAcc: 90.12%"),
         ("4. SEPARABLE CNN ★", ST_HDR_GREEN, ST_FILL_GREEN, ST_CARD_GREEN, [
             "Input Tensor (10×9)", "SepConv1D (16, k=3)", "SepConv1D (32, k=3)", "GlobalAvgPool1D", "Dropout → Dense (3)"
-        ], "878 params | 8.65 KB\nAcc: 90.51% (Tối ưu)"),
+        ], "878 params | 9.00 KB\nAcc: 88.81%"),
         ("5. RESNET-1D", ST_HDR_ROSE, ST_FILL_ROSE, ST_CARD_ROSE, [
-            "Input Tensor (10×9)", "Conv1D (16, k=3)", "ResBlock (2× Conv1D)", "Cộng phần dư (+x)", "GAP1D → Dense (3)"
+            "Input Tensor (10×9)", "Conv1D (16, k=3)", "ResBlock (2× Conv1D)", "Residual Add (+x)", "GAP1D → Dense (3)"
         ], "2,339 params | 14.73 KB\nAcc: 90.30%"),
     ]
 
@@ -629,16 +628,16 @@ def build_fig08():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 9. QUY TRÌNH XỬ LÝ & CHUẨN HÓA DỮ LIỆU THỰC NGHIỆM
+# 9. Data processing pipeline
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig09():
     d = DrawioBuilder("09_pipeline_xu_ly_du_lieu", 1320, 440)
 
     steps = [
-        ("database", "1. Trích xuất Log", "3 Node & 3 kênh", ST_CARD_BLUE, "#0369a1"),
-        ("lora_module", "2. Bù gói tin mất", "Quét ID, gán -1000", ST_CARD_PURP, "#6b21a8"),
-        ("router", "3. Cửa sổ 10×9", "9 đặc trưng CSI", ST_CARD_AMBER, "#92400e"),
-        ("python", "4. Chuẩn hóa Z-Score", "z = (x - μ)/σ", ST_CARD_GREEN, "#15803d"),
+        ("database", "1. Parse Logs", "3 nodes & 3 ch", ST_CARD_BLUE, "#0369a1"),
+        ("lora_module", "2. Impute Loss", "Missing ID -> -1000", ST_CARD_PURP, "#6b21a8"),
+        ("router", "3. Window 10×9", "9 RF features", ST_CARD_AMBER, "#92400e"),
+        ("python", "4. Z-Score Scale", "z = (x - μ)/σ", ST_CARD_GREEN, "#15803d"),
     ]
     s_ids = []
     for i, (ico, t, sub, st, ac) in enumerate(steps):
@@ -648,21 +647,21 @@ def build_fig09():
         if i > 0:
             d.add_edge(s_ids[i - 1], sid, "", EDGE_DARK, (1, 0.5), (0, 0.5))
 
-    d.add_box("ĐẦU RA CHUẨN HÓA DỮ LIỆU", 25, 215, 1270, 200, ST_SWIM_GREEN, is_container=True)
-    o1 = d.add_icon_card("database", "dataset_ready.csv", "19,440 mẫu × 90 chiều", 60, 285, 340, 96, ST_CARD_GREEN, icon_size=48, accent="#14532d")
-    o2 = d.add_icon_card("dashboard", "Phân chia 60/20/20", "Train: 11,664 | Val/Test: 3,888", 490, 285, 340, 96, ST_CARD_BLUE, icon_size=48, accent="#0c4a6e")
-    o3 = d.add_icon_card("esp32_board", "Tham số model.h", "SCALER_MEAN & SCALE[9]", 920, 285, 340, 96, ST_CARD_AMBER, icon_size=48, accent="#78350f")
+    d.add_box("NORMALIZED DATASET OUTPUTS", 25, 215, 1270, 200, ST_SWIM_GREEN, is_container=True)
+    o1 = d.add_icon_card("database", "dataset_ready.csv", "19,440 samples × 90 dims", 60, 285, 340, 96, ST_CARD_GREEN, icon_size=48, accent="#14532d")
+    o2 = d.add_icon_card("dashboard", "Split 60/20/20", "Train: 11,664 | Val/Test: 3,888", 490, 285, 340, 96, ST_CARD_BLUE, icon_size=48, accent="#0c4a6e")
+    o3 = d.add_icon_card("esp32_board", "model.h Constants", "SCALER_MEAN & SCALE[9]", 920, 285, 340, 96, ST_CARD_AMBER, icon_size=48, accent="#78350f")
 
-    d.add_edge(s_ids[2], o1, "Xuất CSV", EDGE_DARK, (0.5, 1), (0.5, 0), waypoints=[(822, 155), (230, 155)], label_offset=(0, -12), label_pos=-0.2)
-    d.add_edge(s_ids[3], o2, "Chia tập", EDGE_BLUE, (0.25, 1), (0.5, 0), waypoints=[(1084, 180), (660, 180)], label_offset=(0, -12), label_pos=0.1)
-    d.add_edge(s_ids[3], o3, "Xuất C Header", EDGE_GREEN, (0.65, 1), (0.5, 0), waypoints=[(1194, 180), (1090, 180)], label_offset=(62, 0), label_pos=0.35)
+    d.add_edge(s_ids[2], o1, "Export CSV", EDGE_DARK, (0.5, 1), (0.5, 0), waypoints=[(822, 155), (230, 155)], label_offset=(0, -12), label_pos=-0.2)
+    d.add_edge(s_ids[3], o2, "Split", EDGE_BLUE, (0.25, 1), (0.5, 0), waypoints=[(1084, 180), (660, 180)], label_offset=(0, -12), label_pos=0.1)
+    d.add_edge(s_ids[3], o3, "Export .h", EDGE_GREEN, (0.65, 1), (0.5, 0), waypoints=[(1194, 180), (1090, 180)], label_offset=(62, 0), label_pos=0.35)
 
     d.save("09_pipeline_xu_ly_du_lieu.drawio")
     return d
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 10. SƠ ĐỒ BỐ TRÍ THỰC NGHIỆM KHÔNG GIAN (TRÊN BẢN ĐỒ THỰC TẾ)
+# 10. Campus spatial testbed map
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig10():
     import base64
@@ -673,7 +672,7 @@ def build_fig10():
         map_b64 = base64.b64encode(f.read()).decode("ascii")
     map_uri = f"data:image/jpeg,{map_b64}"
 
-    # Nền bản đồ khuôn viên (marker đỏ ở giữa trên là vị trí Gateway)
+    # Campus map background
     bg_style = f"shape=image;html=1;imageAspect=0;aspect=fixed;image={map_uri};"
     d.cells.append(
         f'<mxCell id="{d.cell_id}" value="" style="{bg_style}" vertex="1" parent="1">\n'
@@ -683,14 +682,14 @@ def build_fig10():
     d.boxes[str(d.cell_id)] = (_sc(10), _sc(10), _sc(800), _sc(800), True)
     d.cell_id += 1
 
-    # Điểm neo ngay tại marker đỏ trên bản đồ
+    # Anchor at Gateway marker
     gw_pin = d.add_box("", 398, 200, 24, 24, "strokeColor=none;fillColor=none;", is_container=True)
     gw_lbl = d.add_icon_card("rpi_board", "Gateway CM4", "3× SX1278", 295, 76, 230, 60, ST_CARD_BLUE, icon_size=40, accent="#0c4a6e")
     d.add_edge(gw_lbl, gw_pin, "", EDGE_BLUE, (0.5, 1), (0.5, 0), label_offset=(0, 0))
 
-    # 3 Node A, B, C bố trí tại 3 vị trí khác nhau trên bản đồ (5 m, 15 m, 35 m)
-    na = d.add_icon_card("esp32_board", "Node A (5 m)", "Cự ly gần • ESP32", 140, 178, 195, 62, ST_CARD_GREEN, icon_size=38, accent="#14532d")
-    nb = d.add_icon_card("esp32_board", "Node B (15 m)", "Khu giữa • ESP32", 495, 315, 200, 62, ST_CARD_AMBER, icon_size=38, accent="#92400e")
+    # Node positions
+    na = d.add_icon_card("esp32_board", "Node A (10 m)", "Short range • ESP32", 140, 178, 195, 62, ST_CARD_GREEN, icon_size=38, accent="#14532d")
+    nb = d.add_icon_card("esp32_board", "Node B (40 m)", "Mid range • ESP32", 495, 315, 200, 62, ST_CARD_AMBER, icon_size=38, accent="#92400e")
     nc = d.add_icon_card("sensor_node", "Node C (35 m)", "Khu xa • ESP32", 130, 465, 205, 62, ST_CARD_ROSE, icon_size=38, accent="#881337")
 
     rf_base = f"edgeStyle=none;html=1;dashed=1;dashPattern=8 4;strokeWidth=2.5;endArrow=block;endFill=1;fontSize=24;fontStyle=1;fontFamily={FONT};labelBackgroundColor=#ffffff;labelBorderColor=none;"
@@ -703,43 +702,43 @@ def build_fig10():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 11. KIẾN TRÚC FIRMWARE ĐA NHIỆM FREERTOS SMP
+# 11. FreeRTOS SMP firmware architecture
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig11():
     d = DrawioBuilder("11_kien_truc_freertos_da_nhiem", 1320, 520)
 
-    d.add_box("CORE 0 (PRO_CPU): VÔ TUYẾN", 25, 20, 380, 480, ST_SWIM_BLUE, is_container=True)
-    d.add_box("ĐỒNG BỘ LIÊN TÁC VỤ (IPC)", 495, 20, 310, 480, ST_SWIM_SLATE, is_container=True)
+    d.add_box("CORE 0 (PRO_CPU): RADIO", 25, 20, 380, 480, ST_SWIM_BLUE, is_container=True)
+    d.add_box("INTER-TASK SYNC (IPC)", 495, 20, 310, 480, ST_SWIM_SLATE, is_container=True)
     d.add_box("CORE 1 (APP_CPU): TINYML & UI", 895, 20, 400, 480, ST_SWIM_GREEN, is_container=True)
 
-    t_radio = d.add_icon_card("lora_module", "vTaskLoRaRadio (Prio 3)", "SPI SX1278 • Ngắt DIO0", 50, 120, 330, 115, ST_CARD_BLUE, icon_size=50, accent="#0c4a6e")
-    hw_rf   = d.add_icon_card("tower", "Kênh RF 433 MHz", "Đổi tần theo kênh k*", 50, 340, 330, 100, ST_CARD_SLATE, icon_size=46, accent="#334155")
+    t_radio = d.add_icon_card("lora_module", "vTaskLoRaRadio (Prio 3)", "SPI SX1278 • DIO0 IRQ", 50, 120, 330, 115, ST_CARD_BLUE, icon_size=50, accent="#0c4a6e")
+    hw_rf   = d.add_icon_card("tower", "433 MHz RF", "Hop to channel k*", 50, 340, 330, 100, ST_CARD_SLATE, icon_size=46, accent="#334155")
     d.add_edge(t_radio, hw_rf, "SPI0", EDGE_BLUE, (0.5, 1), (0.5, 0), label_offset=(28, 0))
 
-    q_tx   = d.add_box("xTxQueue\nHàng đợi gói phát", 520, 82, 260, 82, ST_FILL_BLUE)
-    m_hist = d.add_box("xHistoryMutex\nBộ đệm trượt 10×9", 520, 224, 260, 82, ST_FILL_AMBER)
-    q_hop  = d.add_box("xHopDecisionQueue\nChỉ số kênh tối ưu k*", 520, 366, 260, 82, ST_FILL_PURP)
+    q_tx   = d.add_box("xTxQueue\nTX job queue", 520, 82, 260, 82, ST_FILL_BLUE)
+    m_hist = d.add_box("xHistoryMutex\n10×9 history buffer", 520, 224, 260, 82, ST_FILL_AMBER)
+    q_hop  = d.add_box("xHopDecisionQueue\nNext channel k*", 520, 366, 260, 82, ST_FILL_PURP)
 
-    t_app = d.add_icon_card("sensor_node", "vTaskSensorApp (P1)", "Đọc dữ liệu & Đóng gói", 920, 78, 350, 90, ST_CARD_GREEN, icon_size=44, accent="#14532d")
-    t_ml  = d.add_icon_card("tensorflow", "vTaskTinyML (P2)", "Z-Score & Suy luận", 920, 220, 350, 90, ST_CARD_GREEN, icon_size=44, accent="#14532d")
+    t_app = d.add_icon_card("sensor_node", "vTaskSensorApp (P1)", "Read & frame payload", 920, 78, 350, 90, ST_CARD_GREEN, icon_size=44, accent="#14532d")
+    t_ml  = d.add_icon_card("tensorflow", "vTaskTinyML (P2)", "Z-Score & inference", 920, 220, 350, 90, ST_CARD_GREEN, icon_size=44, accent="#14532d")
     t_ui  = d.add_icon_card("oled", "vTaskDisplayUI (P0)", "OLED I2C (5 Hz)", 920, 375, 350, 90, ST_CARD_PURP, icon_size=44, accent="#4c1d95")
 
-    d.add_edge(t_app, q_tx, "Gửi", EDGE_BLUE, (0, 0.5), (1, 0.5), label_offset=(0, -12))
-    d.add_edge(q_tx, t_radio, "Lấy gói", EDGE_BLUE, (0, 0.5), (1, 0.25), waypoints=[(445, 123), (445, 149)], label_offset=(0, -12), label_pos=-0.2)
+    d.add_edge(t_app, q_tx, "Push", EDGE_BLUE, (0, 0.5), (1, 0.5), label_offset=(0, -12))
+    d.add_edge(q_tx, t_radio, "Pop", EDGE_BLUE, (0, 0.5), (1, 0.25), waypoints=[(445, 123), (445, 149)], label_offset=(0, -12), label_pos=-0.2)
 
     d.add_edge(t_radio, m_hist, "CSI", EDGE_DARK, (1, 0.75), (0, 0.5), waypoints=[(445, 206), (445, 265)], label_offset=(0, -12), label_pos=0.2)
-    d.add_edge(m_hist, t_ml, "Đọc 10×9", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
+    d.add_edge(m_hist, t_ml, "Read 10×9", EDGE_GREEN, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
     d.add_edge(t_ml, q_hop, "k*", EDGE_PURP, (0, 0.8), (1, 0.5), waypoints=[(845, 292), (845, 407)], label_offset=(0, -12), label_pos=-0.2)
-    d.add_edge(q_hop, t_radio, "Đổi kênh", EDGE_RED, (0, 0.5), (0.85, 1), waypoints=[(445, 407), (445, 295), (330, 295)], label_offset=(0, -12), label_pos=-0.15)
-    d.add_edge(t_ml, t_ui, "Hiển thị", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(36, 0))
+    d.add_edge(q_hop, t_radio, "Hop ch", EDGE_RED, (0, 0.5), (0.85, 1), waypoints=[(445, 407), (445, 295), (330, 295)], label_offset=(0, -12), label_pos=-0.15)
+    d.add_edge(t_ml, t_ui, "Update", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(36, 0))
 
     d.save("11_kien_truc_freertos_da_nhiem.drawio")
     return d
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 12. SƠ ĐỒ ĐẤU NỐI PHẦN CỨNG END-NODE ESP32
+# 12. ESP32 end-node wiring
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig12():
     d = DrawioBuilder("12_so_do_noi_chan_end_node_esp32", 1320, 585)
@@ -774,7 +773,7 @@ def build_fig12():
         p_r = d.add_box(sig, 1008, py, 88, 28, ST_FILL_PURP)
         d.add_edge(p_l, p_r, f"I2C {sig}", EDGE_PURP, (1, 0.5), (0, 0.5), label_offset=(0, -11))
 
-    pwr = d.add_icon_card("battery", "Nguồn 3.3V DC", "Tụ lọc 100 µF // 100 nF", 460, 485, 390, 78, ST_CARD_AMBER, icon_size=46, accent="#92400e")
+    pwr = d.add_icon_card("battery", "3.3V DC Rail", "100 µF // 100 nF bypass", 460, 485, 390, 78, ST_CARD_AMBER, icon_size=46, accent="#92400e")
     d.add_edge(pwr, d.add_box("VCC/GND", 125, 398, 92, 28, ST_FILL_AMBER), "3.3V", EDGE_RED, (0, 0.5), (0.5, 1), waypoints=[(171, 524)], label_offset=(0, -11), label_pos=-0.2)
     d.add_edge(pwr, d.add_box("3V3/GND", 609, 398, 92, 28, ST_FILL_AMBER), "3.3V", EDGE_RED, (0.5, 0), (0.5, 1), label_offset=(26, 0))
     d.add_edge(pwr, d.add_box("VCC/GND", 1096, 360, 92, 28, ST_FILL_AMBER), "3.3V", EDGE_RED, (1, 0.5), (0.5, 1), waypoints=[(1142, 524)], label_offset=(0, -11), label_pos=-0.2)
@@ -784,7 +783,7 @@ def build_fig12():
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 13. SƠ ĐỒ ĐẤU NỐI MULTI-RECEIVER GATEWAY CM4
+# 13. Multi-receiver CM4 gateway wiring
 # ══════════════════════════════════════════════════════════════════════════
 def build_fig13():
     d = DrawioBuilder("13_so_do_noi_chan_gateway_cm4", 1360, 540)
@@ -809,7 +808,7 @@ def build_fig13():
     p_spi = d.add_box("SPI0 Interface (2 MHz)", 635, 442, 285, 72, ST_FILL_BLUE)
     d.add_edge(spi_bus, p_spi, "MOSI / MISO / SCLK", EDGE_DARK, (1, 0.5), (0, 0.5), label_offset=(0, -12))
 
-    p_cs = d.add_box("GPIO Ngắt & CS Độc lập\nCE0 (8) • CE1 (7) • CS2 (25)", 635, 250, 285, 155, ST_FILL_BLUE)
+    p_cs = d.add_box("Dedicated CS & DIO0\nCE0 (8) • CE1 (7) • CS2 (25)", 635, 250, 285, 155, ST_FILL_BLUE)
     for i, (_, _, edge_lbl, _, estyle) in enumerate(mods):
         entry_y = [0.22, 0.5, 0.78][i]
         wp_x = [535, 565, 595][i]
@@ -821,10 +820,10 @@ def build_fig13():
             label_offset=(0, -12), label_pos=l_pos
         )
 
-    d.add_box("PHẦN MỀM GATEWAY", 1040, 22, 295, 492, ST_SWIM_PURP, is_container=True)
-    sw1 = d.add_icon_card("microchip", "C++ Threads", "3 luồng ngắt DIO0", 1060, 82, 255, 92, ST_CARD_PURP, icon_size=42, accent="#4c1d95")
+    d.add_box("GATEWAY SOFTWARE", 1040, 22, 295, 492, ST_SWIM_PURP, is_container=True)
+    sw1 = d.add_icon_card("microchip", "C++ Threads", "3 DIO0 RX threads", 1060, 82, 255, 92, ST_CARD_PURP, icon_size=42, accent="#4c1d95")
     sw2 = d.add_icon_card("database", "Log CSV", "RSSI, SNR, Seq", 1060, 232, 255, 92, ST_CARD_BLUE, icon_size=42, accent="#0c4a6e")
-    sw3 = d.add_icon_card("dashboard", "Web Dashboard", "Giám sát đa kênh", 1060, 382, 255, 92, ST_CARD_AMBER, icon_size=42, accent="#78350f")
+    sw3 = d.add_icon_card("dashboard", "Web Dashboard", "Multi-channel UI", 1060, 382, 255, 92, ST_CARD_AMBER, icon_size=42, accent="#78350f")
 
     d.add_edge(cm4_box, sw1, "Threads", EDGE_PURP, (1, 0.21), (0, 0.5), label_offset=(0, -12))
     d.add_edge(sw1, sw2, "Ghi log", EDGE_BLUE, (0.5, 1), (0.5, 0), label_offset=(36, 0))
@@ -835,12 +834,12 @@ def build_fig13():
 
 
 def build_sx2pluto():
-    """Sơ đồ hệ thống Node A, B, C ở băng tần 433 MHz kết nối Gateway tích hợp Web thu thập dữ liệu."""
+    """433 MHz Nodes A, B, C connected to the CM4 gateway with web data-collection dashboard."""
     d = DrawioBuilder("SX2Pluto", 1420, 540)
 
-    d.add_box("CÁC NÚT ĐẦU CUỐI (433 MHz)", 25, 20, 320, 500, ST_SWIM_GREEN, is_container=True)
-    d.add_box("KÊNH VÔ TUYẾN ISM 433 MHz", 425, 20, 310, 500, ST_SWIM_AMBER, is_container=True)
-    d.add_box("GATEWAY ĐA KÊNH & WEB THU THẬP DỮ LIỆU", 815, 20, 580, 500, ST_SWIM_BLUE, is_container=True)
+    d.add_box("END-NODES (433 MHz)", 25, 20, 320, 500, ST_SWIM_GREEN, is_container=True)
+    d.add_box("433 MHz ISM RF CHANNELS", 425, 20, 310, 500, ST_SWIM_AMBER, is_container=True)
+    d.add_box("MULTI-CHANNEL GATEWAY & WEB UI", 815, 20, 580, 500, ST_SWIM_BLUE, is_container=True)
 
     ys = [85, 210, 335]
     nodes = [
@@ -849,9 +848,9 @@ def build_sx2pluto():
         ("Node C (35 m)", "ESP32 + Ra-02 • 433.575 MHz"),
     ]
     chs = [
-        "Kênh 0: 433.175 MHz\n(BW 125 kHz • SF7)",
-        "Kênh 1: 433.375 MHz\n(BW 125 kHz • SF7)",
-        "Kênh 2: 433.575 MHz\n(BW 125 kHz • SF7)",
+        "CH0: 433.175 MHz\n(BW 125 kHz • SF7)",
+        "CH1: 433.375 MHz\n(BW 125 kHz • SF7)",
+        "CH2: 433.575 MHz\n(BW 125 kHz • SF7)",
     ]
     rxs = [
         ("Ra-02 #1", "433.175 MHz"),
@@ -872,16 +871,16 @@ def build_sx2pluto():
 
     d.add_box("Δf = 200 kHz | CR 4/5 | +17 dBm", 448, 444, 264, 48, ST_CARD_SLATE)
 
-    cm4 = d.add_top_icon_card("rpi_board", "Gateway Raspberry Pi CM4\nThu song song 3 kênh (SPI0)", 1105, 85, 265, 134, ST_CARD_BLUE, icon_size=48, font_color="#0c4a6e")
-    web = d.add_icon_card("dashboard", "Web UI Thu Thập", "Điều khiển & Giám sát", 1105, 265, 265, 92, ST_CARD_AMBER, icon_size=42, accent="#78350f")
-    csv = d.add_icon_card("database", "Lưu Trữ Log CSV", "RSSI, SNR, Packet_ID", 1105, 398, 265, 92, ST_CARD_PURP, icon_size=40, accent="#4c1d95")
+    cm4 = d.add_top_icon_card("rpi_board", "Raspberry Pi CM4 Gateway\n3-ch parallel RX (SPI0)", 1105, 85, 265, 134, ST_CARD_BLUE, icon_size=48, font_color="#0c4a6e")
+    web = d.add_icon_card("dashboard", "Web Dashboard", "Control & Monitor", 1105, 265, 265, 92, ST_CARD_AMBER, icon_size=42, accent="#78350f")
+    csv = d.add_icon_card("database", "CSV Logger", "RSSI, SNR, Packet_ID", 1105, 398, 265, 92, ST_CARD_PURP, icon_size=40, accent="#4c1d95")
 
     d.add_edge(rx_ids[0], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.25), waypoints=[(1074, ys[0] + 42), (1074, 118)])
     d.add_edge(rx_ids[1], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.5), waypoints=[(1074, ys[1] + 42), (1074, 152)])
     d.add_edge(rx_ids[2], cm4, "", EDGE_DARK, (1, 0.5), (0, 0.75), waypoints=[(1074, ys[2] + 42), (1074, 185)])
 
     d.add_edge(cm4, web, "Realtime", EDGE_BLUE, (0.5, 1), (0.5, 0), label_offset=(48, 0))
-    d.add_edge(web, csv, "Xuất Log", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(48, 0))
+    d.add_edge(web, csv, "Export CSV", EDGE_PURP, (0.5, 1), (0.5, 0), label_offset=(48, 0))
 
     d.save("SX2Pluto.drawio")
     return d
@@ -897,7 +896,7 @@ def build_full_project_diagram(builders):
 
 
 def validate_all_diagrams():
-    print("\n[*] Đang kiểm tra tính hợp lệ XML...")
+    print("\n[*] Validating generated XML...")
     all_valid = True
     for fname in sorted(os.listdir(ROOT_FIGS_DIR)):
         if fname.endswith(".drawio"):
@@ -910,7 +909,7 @@ def validate_all_diagrams():
                     all_valid = False
                 else:
                     pages = root.findall("diagram")
-                    print(f"  ✓ {fname}: Hợp lệ ({len(pages)} trang)")
+                    print(f"  [OK] {fname}: valid ({len(pages)} pages)")
             except Exception as e:
                 print(f"  [ERROR] {fname}: XML error: {e}")
                 all_valid = False
@@ -919,7 +918,7 @@ def validate_all_diagrams():
 
 def main():
     print("=" * 72)
-    print(" TÁI TẠO 13 SƠ ĐỒ .DRAWIO CHUẨN ĐỒ ÁN (GỌN ĐẸP, CỠ CHỮ 24-28PX)")
+    print(" GENERATE 13 .DRAWIO ARCHITECTURE DIAGRAMS")
     print("=" * 72)
     builders = [
         build_fig01(), build_fig02(), build_fig03(), build_fig04(), build_fig05(),
@@ -929,7 +928,7 @@ def main():
     build_full_project_diagram(builders)
     build_sx2pluto()
     if validate_all_diagrams():
-        print("\n[THÀNH CÔNG] Toàn bộ 13 sơ đồ .drawio và tệp master đã được nâng cấp!")
+        print("\n[DONE] Generated all 13 .drawio diagrams and master file.")
 
 
 if __name__ == "__main__":

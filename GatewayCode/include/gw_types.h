@@ -5,8 +5,8 @@
 #include <time.h>
 #include <string>
 
-#define SAMPLES_PER_BURST   100       // Số gói mỗi mức payload (100 gói)
-#define TARGET_TEST_PACKETS 100       // Mục tiêu test: 100 gói
+#define SAMPLES_PER_BURST   100       // Packets per payload size burst (100 packets)
+#define TARGET_TEST_PACKETS 100       // Target packet count for comm test
 
 struct LoRaPacket {
     char timestamp[32];
@@ -16,7 +16,7 @@ struct LoRaPacket {
     uint8_t payloadSize;
     int rssi;
     float snr;
-    int channelId; // 1, 2, hoặc 3
+    int channelId; // 1, 2, or 3
     bool crcError;
     uint8_t payload[256];
     uint8_t rawLen;
@@ -24,17 +24,17 @@ struct LoRaPacket {
 
 struct NodeStateInfo {
     char id;                  // 'A', 'B', 'C'
-    bool online;              // true nếu có gói tin trong vòng 15 giây
-    std::string state;        // "WAIT" (Chờ lệnh), "TX" (Đang phát), "FINISHED" (Xong)
-    double frequency;         // Tần số hiện tại của Node
-    int channelId;            // Kênh 1, 2, hoặc 3
-    int rssi;                 // RSSI gần nhất (dBm)
-    float snr;                // SNR gần nhất (dB)
-    time_t lastSeen;          // Thời điểm nhận gói tin cuối cùng
-    uint32_t packetsReceived; // Số gói dữ liệu đã nhận từ Node này trong phiên
-    bool cfgConfirmed;        // Đã xác nhận cấu hình tần số OTA ổn định
-    double pendingFreq;       // Tần số đang chờ xác nhận cấu hình OTA
-    uint32_t lastFcnt;        // Frame Counter (FCnt) LoRaWAN gần nhất
+    bool online;              // true if a packet arrived within 15 s
+    std::string state;        // "WAIT", "TX", or "FINISHED"
+    double frequency;         // Current node frequency (MHz)
+    int channelId;            // Channel 1, 2, or 3
+    int rssi;                 // Latest RSSI (dBm)
+    float snr;                // Latest SNR (dB)
+    time_t lastSeen;          // Timestamp of last received packet
+    uint32_t packetsReceived; // Data packets received in current session
+    bool cfgConfirmed;        // OTA frequency configuration confirmed
+    double pendingFreq;       // Pending OTA frequency awaiting ACK
+    uint32_t lastFcnt;        // Latest LoRaWAN frame counter (FCnt)
 };
 
 struct EventLogEntry {
@@ -53,7 +53,7 @@ struct TestPacket {
     char     timestamp[32];
     int      channelId;     // 1, 2, 3
     double   frequency;
-    char     nodeId;        // 'A', 'B', 'C' hoặc '?' nếu CRC error
+    char     nodeId;        // 'A', 'B', 'C', or '?' on CRC error
     uint16_t packetId;
     uint8_t  payloadSize;
     int      rssi;

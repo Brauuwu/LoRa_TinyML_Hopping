@@ -2,15 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 06_benchmark_models.py
-Huấn luyện và so sánh các kiến trúc mạng nơ-ron cho Channel Hopping:
-  1. FCNN (MLP)
-  2. 1D-CNN (Temporal Convolution)
-  3. GRU (Gated Recurrent Unit)
-  4. Depthwise Separable 1D-CNN (MobileNet-style)
-  5. Residual 1D-CNN (ResNet-1D)
-
-Đọc dữ liệu chuỗi thời gian từ data/MLdataready/ABC/ (3 kênh 433 MHz).
-Huấn luyện đồng thời, so sánh Accuracy/Params/TFLite size.
+Quick benchmark comparing 5 neural architectures (FCNN, 1D-CNN, GRU, Separable 1D-CNN, ResNet-1D).
 """
 
 import os
@@ -44,7 +36,7 @@ SAMPLES_PER_CHANNEL = 10
 
 
 def detect_channels():
-    """Tự động nhận dạng cấu hình kênh từ MLdataready/ABC/."""
+    """Detect channel CSV names inside MLdataready/ABC/."""
     abc_dir = os.path.join(MLDATA_READY_DIR, "ABC")
     if not os.path.isdir(abc_dir):
         return None
@@ -56,10 +48,7 @@ def detect_channels():
 
 
 def load_data():
-    """
-    Nạp dữ liệu chuỗi thời gian (Phương án 1):
-    Ưu tiên đọc trực tiếp từ data/ready/dataset_ready.csv.
-    """
+    """Load sequences from dataset_ready.csv (fallback: MLdataready/ABC/)."""
     if os.path.exists(READY_FILE):
         try:
             df_ready = pd.read_csv(READY_FILE)
@@ -107,11 +96,11 @@ def load_data():
         if raw_inputs:
             return np.array(raw_inputs), np.array(raw_outputs)
 
-    print("[INFO] Chưa có dữ liệu huấn luyện. Hãy đặt file log vào data/logs/ và chạy các bước 01 → 03 trước.")
+    print("[INFO] No training data found. Run steps 01 -> 03 first.")
     return np.array([]), np.array([])
 
 
-# ── Định nghĩa các kiến trúc mô hình ─────────────────────────────────────
+# Architecture builders
 
 def build_fcnn(T, F, num_ch):
     """1. FCNN"""
@@ -163,7 +152,7 @@ def build_separable_cnn(T, F, num_ch):
 
 
 def build_resnet1d(T, F, num_ch):
-    """5. Residual 1D-CNN (ResNet-1D với Skip Connection)"""
+    """5. Residual 1D-CNN"""
     inputs = layers.Input(shape=(T, F))
     x = layers.Conv1D(16, kernel_size=3, padding='same', activation='relu')(inputs)
 
@@ -183,26 +172,26 @@ def build_resnet1d(T, F, num_ch):
 
 def main():
     print("=" * 72)
-    print(" BƯỚC 6: SO SÁNH KIẾN TRÚC MẠNG NƠ-RON (BENCHMARK)")
+    print(" STEP 6: NEURAL ARCHITECTURE BENCHMARK")
     print("=" * 72)
 
     raw_inputs, raw_outputs = load_data()
     if len(raw_inputs) == 0:
-        print("[ERROR] Không nạp được dữ liệu!")
+        print("[ERROR] Failed to load dataset.")
         return
 
     N, T, F = raw_inputs.shape
     NUM_CHANNELS = raw_outputs.shape[1]
-    print(f"[DATA] {N} mẫu, chuỗi {T} bước x {F} đặc trưng, {NUM_CHANNELS} kênh")
+    print(f"[DATA] {N} samples, sequence {T}x{F}, {NUM_CHANNELS} channels")
 
-    # Chuẩn hóa StandardScaler
+    # Z-score standardization
     flattened = raw_inputs.reshape(N * T, F)
     scaler = StandardScaler()
     flattened_scaled = scaler.fit_transform(flattened)
     X_seq = flattened_scaled.reshape(N, T, F)
     X_flat = X_seq.reshape(N, T * F)
 
-    # Chia tập train/val/test cố định
+    # Deterministic train/val/test split
     idx_train, idx_temp = train_test_split(np.arange(N), test_size=0.4, random_state=SEED)
     idx_val, idx_test = train_test_split(idx_temp, test_size=0.5, random_state=SEED)
 
@@ -219,7 +208,7 @@ def main():
         model, is_flat = factory(T, F, NUM_CHANNELS)
         name = model.name
         print(f"\n{'='*55}")
-        print(f" Đang huấn luyện: {name}")
+        print(f" Training: {name}")
         print(f"{'='*55}")
 
         X_tr = X_flat[idx_train] if is_flat else X_seq[idx_train]
@@ -241,7 +230,7 @@ def main():
         loss, acc = model.evaluate(X_te, y_test, verbose=0)
         params_count = model.count_params()
 
-        # Chuyển sang TFLite
+        # Convert to TFLite
         converter = tf.lite.TFLiteConverter.from_keras_model(model)
         converter.optimizations = [tf.lite.Optimize.DEFAULT]
         try:
@@ -264,15 +253,15 @@ def main():
         print(f"--> {name:<22} | Acc: {acc*100:.2f}% | Loss: {loss:.4f} | "
               f"Params: {params_count} | TFLite: {tflite_kb:.2f} KB")
 
-    # Bảng tổng hợp
+    # Summary table
     df_res = pd.DataFrame(results)
     print(f"\n{'='*80}")
-    print("         BẢNG SO SÁNH KIẾN TRÚC MẠNG NƠ-RON")
+    print("         NEURAL ARCHITECTURE COMPARISON")
     print(f"{'='*80}")
     print(df_res.to_string(index=False))
     df_res.to_csv(os.path.join(OUT_DIR, "comparison_summary.csv"), index=False)
 
-    # Biểu đồ so sánh trực quan
+    # Comparison bar charts
     colors = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd']
     plt.figure(figsize=(14, 4.8), dpi=300)
 
@@ -321,7 +310,7 @@ def main():
     fig_path = os.path.join(OUT_DIR, "architectures_comparison.png")
     plt.savefig(fig_path, dpi=300)
     plt.close()
-    print(f"\n[OK] Biểu đồ so sánh: {fig_path}")
+    print(f"\n[OK] Saved chart: {fig_path}")
 
 
 if __name__ == "__main__":

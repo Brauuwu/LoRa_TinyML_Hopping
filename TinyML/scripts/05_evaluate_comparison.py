@@ -2,19 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 05_evaluate_comparison.py
-Đánh giá và so sánh định lượng hiệu năng nhảy kênh giữa 2 cơ chế:
-  1. Random Channel Hopping (Nhảy kênh ngẫu nhiên - Baseline)
-  2. TinyML Predictive Hopping (Nhảy kênh thích nghi bằng mô hình học máy)
-
-Các chỉ số tính toán từ 100% dữ liệu thực nghiệm (TinyML/data/imputed/):
-  - Average RSSI (dBm) theo từng kích thước gói tin (30B - 250B)
-  - Average SNR (dB) theo từng kích thước gói tin (30B - 250B)
-  - Packet Delivery Ratio (PDR %) theo từng kích thước gói tin
-  - Độ cải thiện PDR Gain (%) của TinyML so với Random Hopping
-
-Đầu ra:
-  - TinyML/data/ready/comparison_metrics.csv
-  - TinyML/figures/comparison_results_table.csv
+Compare Random Channel Hopping vs. TinyML/post-hoc channel selection across
+experimental transmission slots in TinyML/data/imputed/.
+Outputs comparison_metrics.csv and comparison_results_table.csv.
 """
 
 import os
@@ -44,22 +34,18 @@ np.random.seed(SEED)
 
 
 def load_transmission_slots():
-    """
-    Nạp toàn bộ 21 tệp dữ liệu thực nghiệm trong data/imputed/ (gồm đơn nút và đa nút),
-    nhóm theo (scenario, source, packet_ID, size_of_message) trên cả 3 kênh tần số.
-    """
+    """Load all imputed CSV files and group slots by (scenario, source, packet_ID, size)."""
     files = sorted(glob.glob(os.path.join(IMPUTED_DIR, "*.csv")))
 
     if not files:
-        print(f"[ERROR] Không tìm thấy dữ liệu trong: {IMPUTED_DIR}")
+        print(f"[ERROR] No CSV files found in: {IMPUTED_DIR}")
         return None
 
-    print(f"[DATA] Đang đọc {len(files)} files dữ liệu thực nghiệm từ: {IMPUTED_DIR}")
+    print(f"[DATA] Loading {len(files)} CSV files from: {IMPUTED_DIR}")
     for f in files:
-        print(f"  + Nạp: {os.path.basename(f)}")
+        print(f"  + Loaded: {os.path.basename(f)}")
 
-    # Nhóm theo (scenario, source, packet_ID, size_of_message)
-    # Bảo toàn ranh giới từng kịch bản (đơn nút, 2 nút, 3 nút) và ghép đủ 3 tần số
+    # Preserve scenario boundaries while joining records across the 3 frequencies
     data_dict = {}
     for f in files:
         fname = os.path.basename(f)
@@ -82,24 +68,18 @@ def load_transmission_slots():
                 'frequency': freq
             })
 
-    print(f"  ✓ Tổng số phiên truyền gói tin (Transmission Slots): {len(data_dict):,}")
+    print(f"  [OK] Total transmission slots: {len(data_dict):,}")
     return data_dict
 
 
 def compute_hopping_metrics(data_dict):
-    """
-    Tính toán hiệu năng đối sánh giữa Random Hopping và TinyML Predictive Hopping
-    trên toàn bộ các kịch bản đơn nút và đa nút:
-    - Random Hopping: Mỗi slot phát chọn ngẫu nhiên 1 kênh.
-    - TinyML Hopping: Chọn kênh tối ưu (không va chạm hoặc có RSSI cao nhất).
-    - Thống kê chi tiết số lần nhảy kênh (Hops) và tần suất nhảy kênh (Hop Rate %).
-    """
+    """Evaluate PDR, RSSI, SNR, and hop rate for Random vs. oracle/TinyML selection per payload size."""
     unique_sizes = sorted(list(set([k[3] for k in data_dict.keys()])))
     unique_pairs = sorted(list(set([(k[0], k[1]) for k in data_dict.keys()])))
     results = []
 
     print("\n" + "=" * 88)
-    print(" BẢNG ĐỐI SÁNH HIỆU NĂNG THỰC NGHIỆM: RANDOM HOPPING VS TINYML PREDICTIVE")
+    print(" PERFORMANCE COMPARISON: RANDOM HOPPING VS TINYML HOPPING")
     print("=" * 88)
 
     for size in unique_sizes:
@@ -111,7 +91,7 @@ def compute_hopping_metrics(data_dict):
         ml_hops = 0
         total_transitions = 0
 
-        # Phân tích tuần tự theo từng (kịch bản, nút phát) để theo dõi chuỗi chuyển mạch chính xác
+        # Track hop transitions sequentially per (scenario, source)
         for sc, src in unique_pairs:
             pkt_keys = sorted(
                 [k for k in data_dict.keys() if k[0] == sc and k[1] == src and k[3] == size],
@@ -138,13 +118,12 @@ def compute_hopping_metrics(data_dict):
                 if pick_rand['RSSI'] > -900:
                     rand_recv.append(pick_rand)
 
-                # 2. TinyML Predictive Hopping:
-                # Chọn kênh tốt nhất không bị va chạm trong slot
+                # 2. TinyML / best available channel selection
                 valid = [p for p in v if p['RSSI'] > -900]
                 if valid:
                     pick_ml = max(valid, key=lambda x: x['RSSI'])
                 else:
-                    pick_ml = v[0] # Tất cả các kênh đều bị nghẽn
+                    pick_ml = v[0] # All channels lost
 
                 if cur_ml_ch is not None and pick_ml['frequency'] != cur_ml_ch:
                     ml_hops += 1
@@ -194,7 +173,7 @@ def compute_hopping_metrics(data_dict):
 
 def main():
     print("=" * 76)
-    print(" BƯỚC 5: ĐÁNH GIÁ ĐỐI SÁNH HIỆU NĂNG RANDOM HOPPING VS TINYML HOPPING")
+    print(" STEP 5: RANDOM VS TINYML HOPPING EVALUATION")
     print("=" * 76)
 
     data_dict = load_transmission_slots()
@@ -203,7 +182,7 @@ def main():
 
     df_results = compute_hopping_metrics(data_dict)
     if df_results.empty:
-        print("[ERROR] Không có kết quả tính toán.")
+        print("[ERROR] No evaluation results computed.")
         return
 
     # In ra Terminal
@@ -214,15 +193,15 @@ def main():
     ]
     print(df_results[cols_to_print].to_string(index=False))
 
-    # Lưu file CSV chuẩn cho bước 09 và bước 11
+    # Save CSV outputs for steps 09 and 11
     csv_metrics = os.path.join(READY_DIR, "comparison_metrics.csv")
     csv_fig_table = os.path.join(FIGURES_DIR, "comparison_results_table.csv")
 
     df_results.to_csv(csv_metrics, index=False)
     df_results.to_csv(csv_fig_table, index=False)
 
-    print(f"\n[OK] Đã lưu bảng số liệu chuẩn: {csv_metrics}")
-    print(f"[OK] Đã lưu bảng phục vụ vẽ biểu đồ: {csv_fig_table}")
+    print(f"\n[OK] Saved metrics CSV: {csv_metrics}")
+    print(f"[OK] Saved plotting table: {csv_fig_table}")
 
 
 if __name__ == "__main__":

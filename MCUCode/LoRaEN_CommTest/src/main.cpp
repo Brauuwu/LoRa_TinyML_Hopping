@@ -29,12 +29,12 @@ void setup() {
     oled.showInit(NODE_ID);
   }
 
-  Serial.printf("[INIT] SX1278 trên %.3f MHz...\n", TEST_FREQ);
+  Serial.printf("[INIT] SX1278 at %.3f MHz...\n", TEST_FREQ);
   int state = commRadio.begin();
   if (state == RADIOLIB_ERR_NONE) {
     Serial.println("[INIT] SX1278 OK!");
   } else {
-    Serial.printf("[FATAL] SX1278 lỗi: %d\n", state);
+    Serial.printf("[FATAL] SX1278 init error: %d\n", state);
     while (true) {
       delay(1000);
     }

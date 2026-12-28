@@ -2,13 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 07_evaluate_best_model.py
-Đánh giá toàn diện mô hình tốt nhất (GRU-RNN):
-  1. Classification: Precision, Recall, F1-Score, Confusion Matrix
-  2. Mạng LoRa: PDR, RSSI, SNR so sánh Random vs FCNN vs Best Model
-  3. TinyML: Inference Latency, Params, TFLite size
-
-Đọc dữ liệu từ MLdataready/ABC/ (tự nhận dạng kênh tần số).
-Toàn bộ dữ liệu lấy từ file CSV thực nghiệm, không bịa số liệu.
+Comprehensive evaluation of the selected GRU-RNN model (classification report,
+confusion matrix, latency, parameter count, and simulated LoRa link metrics).
 """
 
 import os
@@ -48,7 +43,7 @@ SAMPLES_PER_CHANNEL = 10
 
 
 def detect_channels():
-    """Tự động nhận dạng cấu hình kênh từ MLdataready/ABC/."""
+    """Detect channel CSV names inside MLdataready/ABC/."""
     abc_dir = os.path.join(MLDATA_READY_DIR, "ABC")
     if not os.path.isdir(abc_dir):
         return None
@@ -60,7 +55,7 @@ def detect_channels():
 
 
 def load_data():
-    """Nạp dữ liệu chuỗi thời gian (Phương án 1: ưu tiên READY_FILE)."""
+    """Load dataset_ready.csv sequences and metadata."""
     channel_names = ["433_175", "433_375", "433_575"]
 
     if os.path.exists(READY_FILE):
@@ -84,27 +79,27 @@ def load_data():
         except Exception:
             pass
 
-    print("[INFO] Chưa có dữ liệu. Hãy chạy các bước 01 → 03 trước.")
+    print("[INFO] No dataset found. Run steps 01 -> 03 first.")
     return np.array([]), np.array([]), [], []
 
 
 
 def main():
     print("=" * 72)
-    print(" BƯỚC 7: ĐÁNH GIÁ TOÀN DIỆN MÔ HÌNH TỐT NHẤT")
+    print(" STEP 7: BEST MODEL EVALUATION")
     print("=" * 72)
 
     raw_inputs, raw_outputs, sample_meta, channel_names = load_data()
     if len(raw_inputs) == 0:
-        print("[ERROR] Không nạp được dữ liệu!")
+        print("[ERROR] Failed to load dataset.")
         return
 
     N, T, F = raw_inputs.shape
     NUM_CHANNELS = raw_outputs.shape[1]
     CHANNEL_LABELS = [f"CH {ch}" for ch in channel_names]
-    print(f"[DATA] {N} mẫu, chuỗi {T}x{F}, {NUM_CHANNELS} kênh: {channel_names}")
+    print(f"[DATA] {N} samples, sequence {T}x{F}, {NUM_CHANNELS} channels: {channel_names}")
 
-    # Chuẩn hóa
+    # Standardize
     flat = raw_inputs.reshape(N * T, F)
     scaler = StandardScaler()
     flat_scaled = scaler.fit_transform(flat)
@@ -116,8 +111,8 @@ def main():
 
     y_train, y_val, y_test = raw_outputs[idx_train], raw_outputs[idx_val], raw_outputs[idx_test]
 
-    # 1. Huấn luyện GRU-RNN (mô hình tốt nhất)
-    print("\n[1/3] Huấn luyện GRU-RNN...")
+    # 1. Train GRU-RNN
+    print("\n[1/3] Training GRU-RNN...")
     best_model = tf.keras.Sequential([
         layers.Input(shape=(T, F), name="input_seq"),
         layers.GRU(16, return_sequences=False, unroll=True, kernel_regularizer=regularizers.l2(2e-4), name="gru_layer"),
@@ -139,8 +134,8 @@ def main():
         validation_data=(X_seq[idx_val], y_val), callbacks=[early_stop, lr_sched], verbose=0
     )
 
-    # 2. Huấn luyện FCNN Baseline để đối chứng
-    print("[2/3] Huấn luyện FCNN...")
+    # 2. Train FCNN baseline
+    print("[2/3] Training FCNN baseline...")
     fcnn_model = tf.keras.Sequential([
         layers.Input(shape=(T * F,)),
         layers.Dense(10, activation='relu'),
@@ -158,9 +153,9 @@ def main():
         validation_data=(X_flat[idx_val], y_val), callbacks=[early_stop, lr_sched], verbose=0
     )
 
-    # 3. Đánh giá Machine Learning
+    # 3. Classification metrics
     print(f"\n{'='*80}")
-    print("     PHẦN 1: CHỈ SỐ PHÂN LOẠI TRÊN TẬP TEST")
+    print("     PART 1: TEST SET CLASSIFICATION METRICS")
     print(f"{'='*80}")
 
     y_pred_prob = best_model.predict(X_seq[idx_test], verbose=0)
@@ -188,15 +183,15 @@ def main():
     tflite_kb = os.path.getsize(tflite_path) / 1024.0 if os.path.exists(tflite_path) else 0
     print(f"  TFLite Size: {tflite_kb:.2f} KB")
 
-    # 4. Mô phỏng hiệu năng mạng LoRa từ dữ liệu thực
+    # 4. Empirical LoRa simulation
     print(f"\n{'='*80}")
-    print("     PHẦN 2: CHỈ SỐ MẠNG LORA (DỮ LIỆU THỰC)")
+    print("     PART 2: LORA NETWORK METRICS (EMPIRICAL DATA)")
     print(f"{'='*80}")
 
-    # Đọc dữ liệu kênh thực tế
+    # Load per-channel empirical CSVs
     channel_data = {}
     for ch in channel_names:
-        # Thử nhiều pattern file name
+        # Try known filename prefixes
         for prefix in ["A_B_C_", ""]:
             f_path = os.path.join(IMPUTED_DIR, f"{prefix}{ch}.csv")
             if os.path.exists(f_path):
@@ -255,7 +250,7 @@ def main():
         print(sim_df.to_string(index=False))
         sim_df.to_csv(os.path.join(OUT_DIR, "best_model_network_simulation.csv"), index=False)
 
-    # 5. Vẽ biểu đồ tổng hợp (4 subplots)
+    # 5. Save 4-panel evaluation figure
     fig, axes = plt.subplots(2, 2, figsize=(16, 12))
 
     # (a) Confusion Matrix
@@ -314,10 +309,10 @@ def main():
     eval_fig = os.path.join(OUT_DIR, "best_model_evaluation.png")
     plt.savefig(eval_fig, dpi=300)
     plt.close()
-    print(f"\n[OK] Biểu đồ đánh giá: {eval_fig}")
+    print(f"\n[OK] Saved evaluation figure: {eval_fig}")
 
     print(f"\n{'='*80}")
-    print("     HOÀN TẤT ĐÁNH GIÁ")
+    print("     EVALUATION COMPLETE")
     print(f"{'='*80}")
 
 

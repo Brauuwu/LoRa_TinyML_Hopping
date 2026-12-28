@@ -198,7 +198,7 @@ void LoRaTinyMLRadio::handleDownlinkCommand(const String& rxData, TelemetryHisto
       if (isTargetMatched(targetNode, NODE_ID)) {
         if (newSize == 0 || (newSize >= 4 && newSize <= 242)) {
           telemetry.setConfiguredPayloadSize((uint8_t)newSize);
-          Serial.printf("[DOWNLINK] Cấu hình Payload size -> %d B (%s)\n",
+          Serial.printf("[DOWNLINK] Payload size -> %d B (%s)\n",
                         newSize, (newSize == 0) ? "AUTO 6-Tier Sweep" : "Fixed");
           char ackSize[64];
           snprintf(ackSize, sizeof(ackSize), "CTRL:ACK:SIZE:%c:%d", NODE_ID, newSize);

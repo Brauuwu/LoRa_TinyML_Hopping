@@ -208,7 +208,7 @@ static void vTaskSensorApp(void* pvParameters) {
           Serial.printf("[CMD] Configured Payload Size = %d B (%s)\n",
                         sz, (sz == 0) ? "AUTO 6-Tier Sweep" : "Fixed");
         } else {
-          Serial.println("[CMD] Kích thước không hợp lệ (hợp lệ: 0 cho Tự động, hoặc 4..242)");
+          Serial.println("[CMD] Invalid payload size (valid: 0 for Auto, or 4..242)");
         }
       } else if (cmd == "RESET") {
         s_ctx.telemetry->reset();

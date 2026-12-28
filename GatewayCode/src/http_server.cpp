@@ -23,7 +23,7 @@ HttpServer::~HttpServer() {
 bool HttpServer::start() {
     m_serverFd = socket(AF_INET, SOCK_STREAM, 0);
     if (m_serverFd < 0) {
-        perror("[HTTP] Không thể tạo socket");
+        perror("[HTTP] Failed to create socket");
         return false;
     }
 
@@ -33,18 +33,18 @@ bool HttpServer::start() {
     struct sockaddr_in address;
     memset(&address, 0, sizeof(address));
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = INADDR_ANY; // Lắng nghe trên mọi interface (0.0.0.0)
+    address.sin_addr.s_addr = INADDR_ANY; // Listen on all interfaces
     address.sin_port = htons(m_port);
 
     if (bind(m_serverFd, (struct sockaddr*)&address, sizeof(address)) < 0) {
-        perror("[HTTP] Lỗi bind cổng");
+        perror("[HTTP] Bind failed");
         close(m_serverFd);
         m_serverFd = -1;
         return false;
     }
 
     if (listen(m_serverFd, 32) < 0) {
-        perror("[HTTP] Lỗi listen");
+        perror("[HTTP] Listen failed");
         close(m_serverFd);
         m_serverFd = -1;
         return false;
@@ -52,7 +52,7 @@ bool HttpServer::start() {
 
     m_running = true;
     m_thread = std::thread(&HttpServer::serverLoop, this);
-    printf("[HTTP] Webserver Daemon đã khởi động trên cổng %d (http://0.0.0.0:%d)\n", m_port, m_port);
+    printf("[HTTP] Web server daemon listening on port %d (http://0.0.0.0:%d)\n", m_port, m_port);
     return true;
 }
 
@@ -67,7 +67,7 @@ void HttpServer::stop() {
         if (m_thread.joinable()) {
             m_thread.join();
         }
-        printf("[HTTP] Webserver Daemon đã tắt.\n");
+        printf("[HTTP] Web server daemon stopped.\n");
     }
 }
 
@@ -83,14 +83,14 @@ void HttpServer::serverLoop() {
             continue;
         }
 
-        // Xử lý client trên thread độc lập (detach)
+        // Handle client on detached thread
         std::thread([this, clientFd]() {
             this->handleClient(clientFd);
         }).detach();
     }
 }
 
-// Hàm đọc file tĩnh từ thư mục web/
+// Read static asset from web/ directory
 static bool readStaticFile(const std::string& relativePath, std::string& outContent, std::string& outMime) {
     std::string filePath = "web/" + relativePath;
     if (relativePath == "" || relativePath == "/") {
@@ -108,7 +108,7 @@ static bool readStaticFile(const std::string& relativePath, std::string& outCont
 
     std::ifstream file(filePath, std::ios::binary);
     if (!file.is_open()) {
-        // Thử tìm tại /var/www/loragw/ nếu web/ cục bộ không có
+        // Fall back to /var/www/loragw/ if local web/ is absent
         std::string fallbackPath = "/var/www/loragw/" + relativePath;
         if (relativePath == "" || relativePath == "/") fallbackPath = "/var/www/loragw/index.html";
         file.open(fallbackPath, std::ios::binary);
@@ -121,7 +121,7 @@ static bool readStaticFile(const std::string& relativePath, std::string& outCont
     return true;
 }
 
-// Trích xuất giá trị trường JSON đơn giản từ chuỗi raw
+// Extract a simple JSON field value from raw request body
 static std::string extractJsonField(const std::string& json, const std::string& key) {
     std::string needle = "\"" + key + "\"";
     size_t pos = json.find(needle);
@@ -147,7 +147,7 @@ static std::string extractJsonField(const std::string& json, const std::string& 
 HttpResponse HttpServer::processRequest(const HttpRequest& req) {
     HttpResponse res;
 
-    // 1. OPTIONS CORS Preflight
+    // 1. OPTIONS CORS preflight
     if (req.method == "OPTIONS") {
         res.statusCode = 204;
         res.contentType = "text/plain";
@@ -155,7 +155,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 2. GET /api/status - Trạng thái Gateway, các Node, và Kênh
+    // 2. GET /api/status - Gateway, nodes, and channels status
     if (req.method == "GET" && (req.path == "/api/status" || req.path == "/api/status/")) {
         res.statusCode = 200;
         res.contentType = "application/json; charset=utf-8";
@@ -167,7 +167,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 3. POST /api/session - Đổi tên phiên đo đạc (Session Name)
+    // 3. POST /api/session - Change active session name
     if (req.method == "POST" && (req.path == "/api/session" || req.path == "/api/session/")) {
         std::string name = extractJsonField(req.body, "name");
         std::string msg;
@@ -175,7 +175,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         if (m_sessionHandler && !name.empty()) {
             ok = m_sessionHandler(name, msg);
         } else {
-            msg = "Thiếu tên phiên đo 'name'";
+            msg = "Missing session field 'name'";
         }
         res.statusCode = ok ? 200 : 400;
         res.contentType = "application/json; charset=utf-8";
@@ -184,10 +184,10 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 4. POST /api/node/trigger - Kích hoạt phát (START) hoặc Dừng/Reset (STOP)
+    // 4. POST /api/node/trigger - Start or stop/reset nodes
     if (req.method == "POST" && (req.path == "/api/node/trigger" || req.path == "/api/node/trigger/")) {
         std::string target = extractJsonField(req.body, "target"); // "ALL", "A", "B", "A,B", ...
-        std::string action = extractJsonField(req.body, "action"); // "START" hoặc "STOP"
+        std::string action = extractJsonField(req.body, "action"); // "START" or "STOP"
         if (target.empty()) target = "ALL";
         if (action.empty()) action = "START";
 
@@ -204,7 +204,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 5. POST /api/node/config - Cấu hình tần số OTA cho Node
+    // 5. POST /api/node/config - Configure node frequency OTA
     if (req.method == "POST" && (req.path == "/api/node/config" || req.path == "/api/node/config/")) {
         std::string nodeStr = extractJsonField(req.body, "node"); // "A", "B", "C"
         std::string freqStr = extractJsonField(req.body, "freq"); // "433.175"
@@ -224,7 +224,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 6. POST /api/node/ping - Kiểm tra trạng thái Online / Offline
+    // 6. POST /api/node/ping - Ping nodes for online status
     if (req.method == "POST" && (req.path == "/api/node/ping" || req.path == "/api/node/ping/")) {
         std::string target = extractJsonField(req.body, "target");
         if (target.empty()) target = "ALL";
@@ -240,7 +240,7 @@ HttpResponse HttpServer::processRequest(const HttpRequest& req) {
         return res;
     }
 
-    // 7. Fallback: Trả về file tĩnh Web UI nếu truy cập trực tiếp cổng 8080
+    // 7. Fallback: serve static UI on direct port 8080 access
     std::string staticContent, mimeType;
     std::string relPath = req.path;
     if (relPath.length() > 0 && relPath[0] == '/') relPath = relPath.substr(1);
@@ -276,7 +276,7 @@ void HttpServer::handleClient(int clientFd) {
     req.method = method;
     req.path = path;
 
-    // Tách body (nếu có sau \r\n\r\n)
+    // Extract request body after CRLF CRLF
     const char* bodyStart = strstr(buffer, "\r\n\r\n");
     if (bodyStart) {
         req.body = bodyStart + 4;
@@ -284,7 +284,7 @@ void HttpServer::handleClient(int clientFd) {
 
     HttpResponse res = processRequest(req);
 
-    // Gửi Header và Body
+    // Send headers and body
     std::string responseStr;
     responseStr += "HTTP/1.1 " + std::to_string(res.statusCode) + " OK\r\n";
     responseStr += "Content-Type: " + res.contentType + "\r\n";

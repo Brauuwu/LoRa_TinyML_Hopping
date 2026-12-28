@@ -2,24 +2,15 @@
 # -*- coding: utf-8 -*-
 """
 01_data_parser.py
-Trích xuất và chuẩn hóa log dữ liệu từ Gateway thành các file CSV chuẩn.
-Mỗi file log .txt / .log đầu vào được parse thành một file .csv tương ứng (1-to-1 mapping).
+Parse and normalize Gateway log files into standardized CSV files (1-to-1 mapping).
 
-Ví dụ:
-  logs/A_433_175.txt     -> parsed/A_433_175.csv
-  logs/A_B_433_175.txt   -> parsed/A_B_433_175.csv
-  logs/A_B_C_433_575.txt -> parsed/A_B_C_433_575.csv
-
-Hỗ trợ các định dạng:
-  1. Log text Gateway txt file:
+Supported formats:
+  1. Gateway text logs:
      "11:45:51.918 -> A0*152087041786616005564650518 size_of_message 30 RSSI -88 SNR 10 Frequency 433.175"
-  2. Log console Gateway dạng pipe:
-     " 12:00:00.123 |  433.175 |   A  |      0 |   30 |        -75 |     9.0"
-     " 12:00:00.123 | A    | 0      |   30 B |  -75 |   9.0 | 433.175"
-  3. File CSV thô (chuẩn hóa tên cột và kiểu dữ liệu).
+  2. Pipe-delimited Gateway console logs.
+  3. Raw CSV logs (normalizes column names and types).
 
-Cách chạy:
-  python 01_data_parser.py
+Usage:
   python 01_data_parser.py [input_dir] [output_dir]
 """
 
@@ -35,7 +26,7 @@ if sys.platform == "win32":
         pass
 
 # Regex patterns for log formats
-# Cú pháp: "11:45:51.918 -> A0*... size_of_message 30 RSSI -88 SNR 10 Frequency 433.175"
+# Format: "11:45:51.918 -> A0*... size_of_message 30 RSSI -88 SNR 10 Frequency 433.175"
 PATTERN_TEXT_LOG = re.compile(
     r"(?P<time_slot>\d{2}:\d{2}:\d{2}[.:]\d{3})\s*->\s*"
     r"(?P<source>[A-Za-z])(?P<packet_ID>\d+)(?:[* ].*?)?"
@@ -46,7 +37,7 @@ PATTERN_TEXT_LOG = re.compile(
     re.IGNORECASE
 )
 
-# Regex 1b: Fallback cho gói tin text có ký tự nhiễu ở packet_ID
+# Fallback regex for text packets with noisy characters around packet_ID
 PATTERN_TEXT_LOG_FALLBACK = re.compile(
     r"(?P<time_slot>\d{2}:\d{2}:\d{2}[.:]\d{3})\s*->\s*"
     r"(?P<source>[A-Za-z])(?P<packet_ID>\d*).*?"
@@ -57,7 +48,7 @@ PATTERN_TEXT_LOG_FALLBACK = re.compile(
     re.IGNORECASE
 )
 
-# Regex 2: Log console Gateway dạng pipe (chuẩn main_gw.cpp)
+# Pipe-delimited console log (main_gw.cpp format)
 # " 12:00:00.123 |  433.175 |   A  |      0 |   30 |        -75 |     9.0"
 PATTERN_PIPE_GW = re.compile(
     r"(?P<time_slot>\d{2}:\d{2}:\d{2}[.:]\d{3})\s*\|\s*"
@@ -69,7 +60,7 @@ PATTERN_PIPE_GW = re.compile(
     r"(?P<SNR>-?\d+(?:\.\d+)?)"
 )
 
-# Regex 3: Log console dạng pipe hoán đổi vị trí tần số
+# Alternate pipe format with trailing frequency
 # " 12:00:00.123 | A    | 0      |   30 B |  -75 |   9.0 | 433.175"
 PATTERN_PIPE_ALT = re.compile(
     r"(?P<time_slot>\d{2}:\d{2}:\d{2}[.:]\d{3})\s*\|\s*"
@@ -85,13 +76,10 @@ REQUIRED_COLUMNS = ['time_slot', 'source', 'packet_ID', 'size_of_message', 'RSSI
 
 
 def parse_single_file(input_path: str, output_path: str) -> int:
-    """
-    Parse một file log (.txt, .log hoặc .csv) và lưu thành file CSV tương ứng.
-    Trả về số lượng bản ghi gói tin hợp lệ được trích xuất.
-    """
+    """Parse a single .txt/.log/.csv file to CSV and return the valid packet count."""
     ext = os.path.splitext(input_path)[1].lower()
 
-    # 1. Nếu đã là file CSV, đọc bằng pandas và chuẩn hóa cột
+    # Normalize existing CSV input
     if ext == ".csv":
         try:
             df_csv = pd.read_csv(input_path)
@@ -110,14 +98,14 @@ def parse_single_file(input_path: str, output_path: str) -> int:
                 df_csv.to_csv(output_path, index=False, float_format='%.3f')
                 return len(df_csv)
         except Exception:
-            pass  # Nếu đọc CSV thất bại, tiếp tục thử parse dạng text
+            pass  # Fall back to text regex parsing
 
-    # 2. Xử lý file Text log (.txt, .log) theo từng dòng
+    # Parse text log line-by-line
     data = []
     with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
         for line in f:
             line_str = line.strip()
-            # Bỏ qua các dòng phân cách, tiêu đề, dòng trống
+            # Skip separator, header, and empty lines
             if not line_str or line_str.startswith("---") or line_str.startswith("===") or "Time" in line_str:
                 continue
 
@@ -153,12 +141,10 @@ def parse_single_file(input_path: str, output_path: str) -> int:
 
 
 def resolve_directories(input_arg=None, output_arg=None):
-    """
-    Xác định đường dẫn thư mục đầu vào và đầu ra dựa trên tham số hoặc cấu trúc dự án.
-    """
+    """Resolve input and output directories from CLI args or repository layout."""
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # 1. Xác định INPUT_DIR
+    # Resolve input directory
     if input_arg:
         input_dir = os.path.abspath(input_arg)
     else:
@@ -176,7 +162,7 @@ def resolve_directories(input_arg=None, output_arg=None):
                     input_dir = c
                     break
 
-    # 2. Xác định OUTPUT_DIR tương ứng
+    # Resolve output directory
     if output_arg:
         output_dir = os.path.abspath(output_arg)
     else:
@@ -193,7 +179,7 @@ def resolve_directories(input_arg=None, output_arg=None):
 
 def main():
     print("=" * 72)
-    print(" BƯỚC 1: TRÍCH XUẤT VÀ CHUẨN HÓA LOG GATEWAY (1 FILE TXT -> 1 FILE CSV)")
+    print(" STEP 1: PARSE AND NORMALIZE GATEWAY LOGS (1 LOG -> 1 CSV)")
     print("=" * 72)
 
     in_arg = sys.argv[1] if len(sys.argv) > 1 else None
@@ -201,14 +187,14 @@ def main():
 
     input_dir, output_dir = resolve_directories(in_arg, out_arg)
 
-    print(f" [+] Thư mục Input  (chứa file .txt/.log): {input_dir}")
-    print(f" [+] Thư mục Output (chứa file .csv)    : {output_dir}")
+    print(f" [+] Input directory  (.txt/.log/.csv): {input_dir}")
+    print(f" [+] Output directory (.csv)          : {output_dir}")
     print("-" * 72)
 
     if not os.path.exists(input_dir):
         os.makedirs(input_dir, exist_ok=True)
-        print(f"[INFO] Thư mục nguồn chưa tồn tại. Đã tự động tạo: {input_dir}")
-        print(f"[INFO] Vui lòng chép các file log (.txt, .log) vào thư mục trên rồi chạy lại script.")
+        print(f"[INFO] Created missing input directory: {input_dir}")
+        print("[INFO] Copy Gateway log files (.txt, .log) into the directory above and re-run.")
         return
 
     os.makedirs(output_dir, exist_ok=True)
@@ -216,8 +202,8 @@ def main():
     files = [f for f in sorted(os.listdir(input_dir)) if f.lower().endswith((".txt", ".log", ".csv"))]
 
     if not files:
-        print(f"[INFO] Không tìm thấy file log (.txt, .log, .csv) nào trong: {input_dir}")
-        print(f"[INFO] Vui lòng copy các file log từ Gateway vào thư mục trên.")
+        print(f"[INFO] No log files (.txt, .log, .csv) found in: {input_dir}")
+        print("[INFO] Copy Gateway log files into the directory above.")
         return
 
     total_parsed_files = 0
@@ -232,14 +218,14 @@ def main():
         if count > 0:
             total_parsed_files += 1
             total_records += count
-            print(f"  [OK] Đã chuyển đổi: {filename} -> {os.path.basename(out_file)} ({count} gói tin)")
+            print(f"  [OK] Converted: {filename} -> {os.path.basename(out_file)} ({count} packets)")
         else:
-            print(f"  [CẢNH BÁO] Bỏ qua file do không có dữ liệu hợp lệ: {filename}")
+            print(f"  [WARN] Skipped file with no valid records: {filename}")
 
     print("-" * 72)
-    print(f"[HOÀN THÀNH] Đã xử lý thành công: {total_parsed_files}/{len(files)} file log")
-    print(f"             Tổng số gói tin thu được: {total_records:,} gói tin")
-    print(f"             Toàn bộ file CSV lưu tại: {output_dir}")
+    print(f"[DONE] Processed: {total_parsed_files}/{len(files)} log files")
+    print(f"       Total valid packets: {total_records:,}")
+    print(f"       Saved CSV files to : {output_dir}")
     print("=" * 72)
 
 

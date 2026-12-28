@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 02_add_missed_packets.py
-Phát hiện gói tin bị mất và bổ sung dòng dữ liệu với RSSI = -1000, SNR = -1000.
-Gói bị mất là gói có packet_ID nằm trong khoảng min..max nhưng không xuất hiện.
+Detect missing packet IDs (0..99 per source and payload size) and impute rows with RSSI=-1000, SNR=-1000.
 """
 
 import os
@@ -28,13 +27,13 @@ def process_file(input_file, output_file):
     df = df.dropna(subset=['packet_ID'])
     df['packet_ID'] = df['packet_ID'].astype(int)
 
-    # Lọc bỏ các gói rác/nhiễu ngoại lai
+    # Filter valid payload tiers and packet ID range
     valid_sizes = [30, 74, 118, 162, 206, 242]
     df = df[(df['size_of_message'].isin(valid_sizes)) & (df['packet_ID'] >= 0) & (df['packet_ID'] < 100)]
 
     new_rows = []
 
-    # Nhóm theo (source, size_of_message) để xác định gói mất
+    # Group by (source, size_of_message) to identify missing IDs
     for (source, size), subset in df.groupby(['source', 'size_of_message']):
         if subset.empty:
             continue
@@ -45,7 +44,7 @@ def process_file(input_file, output_file):
         missing_ids = all_ids - existing_ids
 
         for m_id in missing_ids:
-            # Tìm mốc thời gian và tần số từ node khác nếu có
+            # Reuse timestamp/frequency from a co-transmitting node when available
             match_row = df[(df['packet_ID'] == m_id) & (df['source'] != source)]
 
             if not match_row.empty:
@@ -71,18 +70,18 @@ def process_file(input_file, output_file):
     df = df.sort_values(by=['source', 'size_of_message', 'packet_ID']).reset_index(drop=True)
     df['frequency'] = df['frequency'].round(3)
     df.to_csv(output_file, index=False, float_format='%.3f')
-    print(f"[OK] Bổ sung {len(new_rows)} gói mất -> {os.path.basename(output_file)} (Tổng {len(df)} dòng)")
+    print(f"[OK] Imputed {len(new_rows)} missing packets -> {os.path.basename(output_file)} ({len(df)} rows)")
 
 
 def main():
-    print("=== BƯỚC 2: PHÁT HIỆN VÀ GÁN NHÃN GÓI MẤT ===")
+    print("=== STEP 2: DETECT AND IMPUTE MISSING PACKETS ===")
     if not os.path.exists(INPUT_DIR):
-        print(f"[ERROR] Chưa có thư mục {INPUT_DIR}. Chạy 01_data_parser.py trước!")
+        print(f"[ERROR] Missing directory {INPUT_DIR}. Run 01_data_parser.py first.")
         return
 
     files = [f for f in os.listdir(INPUT_DIR) if f.endswith(".csv")]
     if not files:
-        print("[WARN] Chưa có file CSV trong parsed/.")
+        print("[WARN] No CSV files found in input directory.")
         return
 
     for filename in files:

@@ -6,12 +6,12 @@ CXX = g++
 CXXFLAGS = -O3 -Wall -std=c++11 -Iinclude
 LDFLAGS = -lwiringPi -lpthread
 
-# ── Gateway chính (3 kênh) ──
+# Primary 3-channel gateway
 TARGET_GW = lora_gw_3ch
 SRCS_GW = src/main_gw.cpp src/sx1278_wiringpi.cpp src/http_server.cpp src/lorawan.cpp src/gw_utils.cpp src/gw_state.cpp src/gw_rf_tasks.cpp src/gw_logger.cpp src/gw_web_api.cpp
 OBJS_GW = $(SRCS_GW:.cpp=.o)
 
-# ── Chương trình test truyền thông ──
+# Communication test utility
 TARGET_TEST = test_comm
 SRCS_TEST = src/test_comm.cpp src/sx1278_wiringpi.cpp src/lorawan.cpp src/gw_utils.cpp src/test_comm_tasks.cpp
 OBJS_TEST = $(SRCS_TEST:.cpp=.o)
@@ -31,10 +31,10 @@ $(TARGET_TEST): $(OBJS_TEST)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# Build chỉ gateway
+# Build gateway only
 gateway: $(TARGET_GW)
 
-# Build chỉ test
+# Build test utility only
 test: $(TARGET_TEST)
 
 clean:

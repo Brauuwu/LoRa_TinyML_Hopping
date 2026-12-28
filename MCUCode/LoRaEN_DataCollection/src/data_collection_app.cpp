@@ -26,29 +26,29 @@ void DataCollectionApp::begin() {
   Serial.println("==================================================");
   Serial.println("   LORA END-NODE - DATA COLLECTION TRAFFIC GENERATOR");
   Serial.printf("   Node ID       : [%c]\n", NODE_ID);
-  Serial.printf("   Tần số mặc định: %.3f MHz (Kênh %d)\n", m_currentFrequency, m_currentChannelNum);
-  Serial.printf("   Số gói/mức    : %d gói tin\n", SAMPLES_PER_BURST);
-  Serial.printf("   Tổng số gói   : %d mức x %d = %d gói tin\n",
+  Serial.printf("   Default freq  : %.3f MHz (CH%d)\n", m_currentFrequency, m_currentChannelNum);
+  Serial.printf("   Pkts/size     : %d packets\n", SAMPLES_PER_BURST);
+  Serial.printf("   Total packets : %d sizes x %d = %d packets\n",
                 NUM_SIZES, SAMPLES_PER_BURST, NUM_SIZES * SAMPLES_PER_BURST);
-  Serial.println("   CHẾ ĐỘ        : ĐANG CHỜ LỆNH TỪ WEBSERVER GATEWAY...");
+  Serial.println("   MODE          : WAITING FOR GATEWAY COMMAND...");
   Serial.println("==================================================");
 
   if (m_oled.begin()) {
     m_oled.showWaitingCommand(0, m_currentFrequency, m_currentChannelNum);
   }
 
-  Serial.printf("[INIT] Đang khởi động SX1278 trên tần số %.3f MHz...\n", m_currentFrequency);
+  Serial.printf("[INIT] Starting SX1278 at %.3f MHz...\n", m_currentFrequency);
   int state = m_radio.begin(m_currentFrequency);
   if (state == RADIOLIB_ERR_NONE) {
-    Serial.println("[INIT] SX1278 Khởi tạo THÀNH CÔNG!");
+    Serial.println("[INIT] SX1278 initialized successfully!");
     int rxState = m_radio.startReceive();
     if (rxState == RADIOLIB_ERR_NONE) {
-      Serial.println("[INIT] Đang lắng nghe Downlink trên kênh...");
+      Serial.println("[INIT] Listening for downlink commands...");
     } else {
-      Serial.printf("[WARN] startReceive trả về mã: %d\n", rxState);
+      Serial.printf("[WARN] startReceive returned code: %d\n", rxState);
     }
   } else {
-    Serial.printf("[ERROR] SX1278 Khởi tạo THẤT BẠI! Mã lỗi: %d\n", state);
+    Serial.printf("[ERROR] SX1278 init failed! Code: %d\n", state);
     m_oled.showError("SX1278 INIT ERROR!");
     while (true) {
       delay(1000);
@@ -58,7 +58,7 @@ void DataCollectionApp::begin() {
   randomSeed(analogRead(34) + (uint8_t)NODE_ID + micros());
   delay(500);
   Serial.println();
-  Serial.println("[READY] Node đã sẵn sàng ở chế độ CHỜ LỆNH...");
+  Serial.println("[READY] Node ready in WAIT mode...");
 }
 
 bool DataCollectionApp::isTargetMatched(String targetStr, char myNodeId) {
@@ -122,7 +122,7 @@ bool DataCollectionApp::handleDownlinkPacket(const String& rxData, String& cmdRe
       float newFreq = payload.substring(secondColon + 1).toFloat();
 
       if (isTargetMatched(targetNode, NODE_ID) && newFreq > 400.0f && newFreq < 450.0f) {
-        Serial.printf("[OTA] Nhận yêu cầu đổi tần số sang %.3f MHz...\n", newFreq);
+        Serial.printf("[OTA] Frequency change request -> %.3f MHz...\n", newFreq);
         int res = m_radio.setFrequency(newFreq);
         if (res == RADIOLIB_ERR_NONE) {
           m_currentFrequency = newFreq;
@@ -142,7 +142,7 @@ bool DataCollectionApp::handleDownlinkPacket(const String& rxData, String& cmdRe
             m_oled.showWaitingCommand(0, m_currentFrequency, m_currentChannelNum);
           }
         } else {
-          Serial.printf("[OTA FAIL] Không thể thiết lập tần số! Mã lỗi: %d\n", res);
+          Serial.printf("[OTA FAIL] Failed to set frequency! Code: %d\n", res);
         }
       }
     }
@@ -168,7 +168,7 @@ bool DataCollectionApp::handleDownlinkPacket(const String& rxData, String& cmdRe
 
       if (wasRunning || millis() - lastAckStopTime > 2000) {
         lastAckStopTime = millis();
-        Serial.println("[DOWNLINK] >>> NHẬN LỆNH DỪNG/RESET TỪ GATEWAY! <<<");
+        Serial.println("[DOWNLINK] >>> STOP/RESET COMMAND RECEIVED FROM GATEWAY! <<<");
         char ackStop[64];
         snprintf(ackStop, sizeof(ackStop), "CTRL:ACK:STOP:%c", NODE_ID);
         delay(random(30, 100));
@@ -188,14 +188,14 @@ bool DataCollectionApp::handleDownlinkPacket(const String& rxData, String& cmdRe
 
     if (isTargetMatched(target, NODE_ID)) {
       cmdReceived = (target == "ALL" || target == "*") ? "START:ALL" : (String("START:") + NODE_ID);
-      Serial.printf("[DOWNLINK] >>> KHỚP ĐÍCH ĐẾN! Node [%c] được yêu cầu phát (target='%s') <<<\n",
+      Serial.printf("[DOWNLINK] >>> TARGET MATCHED! Node [%c] starting TX (target='%s') <<<\n",
                     NODE_ID, target.c_str());
       char ackStart[64];
       snprintf(ackStart, sizeof(ackStart), "CTRL:ACK:START:%c", NODE_ID);
       m_radio.sendControlResponse(ackStart);
       return true;
     }
-    Serial.printf("[DOWNLINK] Lệnh START cho Node khác (target='%s'), Node [%c] KHÔNG phát.\n",
+    Serial.printf("[DOWNLINK] START aimed at another node (target='%s'), Node [%c] stays idle.\n",
                   target.c_str(), NODE_ID);
     return false;
   }
@@ -246,9 +246,9 @@ void DataCollectionApp::handleWaitCmdState() {
   if (!triggered && digitalRead(BOOT_PIN) == LOW) {
     delay(50);
     if (digitalRead(BOOT_PIN) == LOW) {
-      Serial.println("[MANUAL] >>> Nút BOOT được nhấn! Kích hoạt phát thủ công. <<<");
+      Serial.println("[MANUAL] >>> BOOT button pressed! Starting manual TX. <<<");
       triggered = true;
-      cmdReceived = "NUT BOOT";
+      cmdReceived = "BOOT BTN";
       while (digitalRead(BOOT_PIN) == LOW) delay(10);
     }
   }
@@ -257,9 +257,9 @@ void DataCollectionApp::handleWaitCmdState() {
     m_radio.standby();
     Serial.println();
     Serial.println("==================================================");
-    Serial.printf(" >>> [KÍCH HOẠT THÀNH CÔNG] Node [%c] BẮT ĐẦU PHÁT DỮ LIỆU! <<<\n", NODE_ID);
-    Serial.printf(" Nguồn kích hoạt : %s\n", cmdReceived.c_str());
-    Serial.printf(" Tần số làm việc : %.3f MHz (Kênh %d)\n", m_currentFrequency, m_currentChannelNum);
+    Serial.printf(" >>> [TRIGGERED] Node [%c] STARTED TRANSMITTING! <<<\n", NODE_ID);
+    Serial.printf(" Trigger source  : %s\n", cmdReceived.c_str());
+    Serial.printf(" Operating freq  : %.3f MHz (CH%d)\n", m_currentFrequency, m_currentChannelNum);
     Serial.println("==================================================");
 
     m_oled.showTriggered(cmdReceived.c_str(), m_currentFrequency);
@@ -348,12 +348,12 @@ void DataCollectionApp::handleTransmittingState() {
         m_nodeState = STATE_FINISHED;
         Serial.println();
         Serial.println("==================================================");
-        Serial.printf(" >>> [HOÀN THÀNH KỊCH BẢN] Node [%c] ĐÃ PHÁT ĐỦ %u GÓI TIN! <<<\n",
+        Serial.printf(" >>> [COMPLETE] Node [%c] TRANSMITTED ALL %u PACKETS! <<<\n",
                       NODE_ID, m_totalPacketsSent);
-        Serial.printf(" Tần số làm việc : %.3f MHz (Kênh %d)\n", m_currentFrequency, m_currentChannelNum);
-        Serial.printf(" Chi tiết        : 6 mức kích thước (30B -> 242B) x %d gói\n", SAMPLES_PER_BURST);
-        Serial.println(" >>> NODE ĐÃ HOÀN THÀNH VÀ DỪNG PHÁT DỮ LIỆU! <<<");
-        Serial.println(" (Tiếp tục lắng nghe lệnh RESET/START mới từ Web Gateway)");
+        Serial.printf(" Operating freq  : %.3f MHz (CH%d)\n", m_currentFrequency, m_currentChannelNum);
+        Serial.printf(" Details         : 6 payload tiers (30B -> 242B) x %d pkts\n", SAMPLES_PER_BURST);
+        Serial.println(" >>> NODE FINISHED AND STOPPED TRANSMITTING! <<<");
+        Serial.println(" (Listening for new RESET/START commands from Gateway)");
         Serial.println("==================================================");
 
         m_oled.showFinished(m_currentFrequency, m_currentChannelNum, m_totalPacketsSent);
@@ -367,7 +367,7 @@ void DataCollectionApp::handleTransmittingState() {
 
       Serial.println();
       Serial.println("--------------------------------------------------");
-      Serial.printf("[TIẾN TRÌNH] Chuyển sang kích thước tiếp theo: %d bytes (100 gói)...\n",
+      Serial.printf("[PROGRESS] Advancing to next payload size: %d bytes (100 pkts)...\n",
                     PAYLOAD_SIZES[m_sizeIndex]);
       Serial.println("--------------------------------------------------");
       delay(2000);
